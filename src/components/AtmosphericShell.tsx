@@ -21,11 +21,16 @@ function formatMoodLabel(mood: CityMood): string {
   return mood.atmosphere.label;
 }
 
-export function AtmosphericShell() {
+interface AtmosphericShellProps {
+  visible?: boolean;
+}
+
+export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    if (!visible) return;
     const stop = startCityMoodClock(15_000);
     const unsub = subscribeCityMood(setMood);
     const t = requestAnimationFrame(() => setReady(true));
@@ -34,7 +39,9 @@ export function AtmosphericShell() {
       unsub();
       cancelAnimationFrame(t);
     };
-  }, []);
+  }, [visible]);
+
+  if (!visible) return null;
 
   const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(2, 8, 18, 0.45)";
   const horizonTint = mood?.atmosphere.horizonTint ?? "#102038";
@@ -45,15 +52,15 @@ export function AtmosphericShell() {
         className="absolute inset-0 transition-[background] duration-[1600ms] ease-out"
         style={{
           background: `
-            radial-gradient(120% 80% at 50% -10%, ${horizonTint}55 0%, transparent 55%),
-            linear-gradient(180deg, ${overlayTint} 0%, transparent 38%, ${overlayTint} 100%)
+            radial-gradient(120% 80% at 50% -10%, ${horizonTint}40 0%, transparent 55%),
+            linear-gradient(180deg, ${overlayTint} 0%, transparent 42%, ${overlayTint} 100%)
           `,
         }}
         aria-hidden
       />
 
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
-      <div className="atmosphere-grain absolute inset-0 opacity-[0.07]" aria-hidden />
+      <div className="atmosphere-grain absolute inset-0 opacity-[0.06]" aria-hidden />
 
       <header
         className={`absolute inset-x-0 top-0 flex flex-col items-start gap-3 px-6 pt-8 sm:px-10 sm:pt-12 md:px-14 md:pt-14 transition-all duration-1000 ease-out ${
@@ -68,8 +75,8 @@ export function AtmosphericShell() {
           The city, lit by the real sun.
         </h1>
         <p className="max-w-[36ch] font-[family-name:var(--font-body)] text-[0.95rem] leading-relaxed text-[var(--text-muted)] sm:text-base">
-          A drone view over the harbour — 3D buildings, solar shadows, demo mode
-          with zero API keys.
+          Soft harbour massing, landmark glow, solar atmosphere — demo mode,
+          zero API keys.
         </p>
       </header>
 

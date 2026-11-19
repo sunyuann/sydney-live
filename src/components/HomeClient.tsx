@@ -1,13 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { SydneyMap } from "@/components/SydneyMap";
 import { AtmosphericShell } from "@/components/AtmosphericShell";
+import { HarbourIntro } from "@/components/harbour/HarbourIntro";
 
 export function HomeClient() {
+  const [introDone, setIntroDone] = useState(false);
+
   return (
-    <main className="relative h-dvh w-full overflow-hidden">
-      <SydneyMap className="absolute inset-0 h-full w-full" />
-      <AtmosphericShell />
+    <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)]">
+      <SydneyMap
+        className={`absolute inset-0 h-full w-full transition-opacity duration-[1100ms] ease-out ${
+          introDone ? "opacity-100" : "opacity-0"
+        }`}
+        enterCity={introDone}
+      />
+      <AtmosphericShell visible={introDone} />
+      {!introDone && (
+        <HarbourIntro onComplete={() => setIntroDone(true)} autoMs={7500} />
+      )}
     </main>
   );
 }

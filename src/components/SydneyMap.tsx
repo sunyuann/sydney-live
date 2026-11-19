@@ -12,96 +12,32 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 // Turbopack does not resolve MapLibre's inline worker blob; serve it from /public.
 setWorkerUrl("/maplibre-gl-worker.js");
-import {
-  OPENFREEMAP_DARK_STYLE,
-  SYDNEY,
-} from "@/lib/sydney";
+
+import { OPENFREEMAP_DARK_STYLE, SYDNEY } from "@/lib/sydney";
 import {
   subscribeCityMood,
   startCityMoodClock,
   type CityMood,
 } from "@/lib/cityMood";
-import { applySunLighting, buildingPaintForMood } from "@/lib/sunLighting";
-
-const BUILDING_LAYER_ID = "sydney-3d-buildings";
-
-function ensureBuildingExtrusions(map: MapLibreMapType, mood: CityMood): void {
-  const paint = buildingPaintForMood(mood);
-
-  if (map.getLayer("building")) {
-    map.setLayoutProperty("building", "visibility", "none");
-  }
-
-  if (!map.getLayer(BUILDING_LAYER_ID)) {
-    const beforeId = map
-      .getStyle()
-      .layers?.find((l) => l.type === "symbol")?.id;
-
-    map.addLayer(
-      {
-        id: BUILDING_LAYER_ID,
-        type: "fill-extrusion",
-        source: "openmaptiles",
-        "source-layer": "building",
-        minzoom: 13,
-        filter: [
-          "all",
-          ["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false],
-        ],
-        paint: {
-          "fill-extrusion-color": paint.color,
-          "fill-extrusion-opacity": paint.opacity,
-          "fill-extrusion-vertical-gradient": true,
-          "fill-extrusion-height": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            13,
-            0,
-            13.5,
-            [
-              "case",
-              ["has", "render_height"],
-              ["get", "render_height"],
-              ["has", "height"],
-              ["get", "height"],
-              12,
-            ],
-          ],
-          "fill-extrusion-base": [
-            "case",
-            ["has", "render_min_height"],
-            ["get", "render_min_height"],
-            ["has", "min_height"],
-            ["get", "min_height"],
-            0,
-          ],
-        },
-      },
-      beforeId,
-    );
-  } else {
-    map.setPaintProperty(BUILDING_LAYER_ID, "fill-extrusion-color", paint.color);
-    map.setPaintProperty(
-      BUILDING_LAYER_ID,
-      "fill-extrusion-opacity",
-      paint.opacity,
-    );
-  }
-}
+import { applySunLighting } from "@/lib/sunLighting";
+import { applyMapAtmosphere } from "@/lib/mapAtmosphere";
 
 function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
   applySunLighting(map, mood);
-  ensureBuildingExtrusions(map, mood);
+  applyMapAtmosphere(map, mood);
 }
 
 interface SydneyMapProps {
   className?: string;
+  /** When true, ease from a harbour overview into the city camera. */
+  enterCity?: boolean;
 }
 
-export function SydneyMap({ className }: SydneyMapProps) {
+export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
+  const readyRef = useRef(false);
+  const enteredRef = useRef(false);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -109,20 +45,30 @@ export function SydneyMap({ className }: SydneyMapProps) {
     const map = new MapLibreMap({
       container: containerRef.current,
       style: OPENFREEMAP_DARK_STYLE,
-      center: SYDNEY.mapCenter,
-      zoom: SYDNEY.defaultZoom,
-      pitch: SYDNEY.defaultPitch,
-      bearing: SYDNEY.defaultBearing,
+      // Start slightly wider over the harbour; city arrival eases in after intro.
+      center: [151.214, -33.855],
+      zoom: 13.2,
+      pitch: 42,
+      bearing: -12,
       attributionControl: false,
-      maxPitch: 75,
+      maxPitch: 68,
+      // Smoother feel
+      dragRotate: true,
+      pitchWithRotate: true,
+      fadeDuration: 400,
     });
+
+    // Calmer inertia / interaction
+    map.dragPan.enable();
+    map.scrollZoom.setZoomRate(1 / 200);
+    map.scrollZoom.setWheelZoomRate(1 / 450);
 
     map.addControl(
       new AttributionControl({ compact: true }),
       "bottom-right",
     );
     map.addControl(
-      new NavigationControl({ visualizePitch: true }),
+      new NavigationControl({ visualizePitch: true, showCompass: true }),
       "bottom-right",
     );
 
@@ -132,6 +78,7 @@ export function SydneyMap({ className }: SydneyMapProps) {
     let unsubscribe: (() => void) | undefined;
 
     map.on("load", () => {
+      readyRef.current = true;
       unsubscribe = subscribeCityMood((mood) => {
         if (!mapRef.current) return;
         applyMoodToMap(mapRef.current, mood);
@@ -143,8 +90,38 @@ export function SydneyMap({ className }: SydneyMapProps) {
       unsubscribe?.();
       map.remove();
       mapRef.current = null;
+      readyRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!enterCity || enteredRef.current) return;
+    const map = mapRef.current;
+    if (!map) return;
+
+    const fly = () => {
+      if (enteredRef.current || !mapRef.current) return;
+      enteredRef.current = true;
+      mapRef.current.easeTo({
+        center: SYDNEY.cityArrival.center,
+        zoom: SYDNEY.cityArrival.zoom,
+        pitch: SYDNEY.cityArrival.pitch,
+        bearing: SYDNEY.cityArrival.bearing,
+        duration: SYDNEY.cityArrival.duration,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
+      });
+    };
+
+    if (readyRef.current) {
+      // Brief beat so the intro fade and map reveal overlap cleanly.
+      const t = window.setTimeout(fly, 180);
+      return () => window.clearTimeout(t);
+    }
+
+    map.once("load", () => {
+      window.setTimeout(fly, 180);
+    });
+  }, [enterCity]);
 
   return (
     <div

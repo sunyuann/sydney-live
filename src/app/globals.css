@@ -198,3 +198,47 @@ body {
     opacity: 0.55;
   }
 }
+
+/* Harbour cinematic intro */
+.harbour-intro {
+  background: #060b14;
+}
+
+.harbour-intro-veil {
+  background:
+    radial-gradient(ellipse 70% 55% at 55% 48%, transparent 30%, rgba(4, 8, 16, 0.45) 100%),
+    linear-gradient(180deg, rgba(4, 10, 18, 0.35) 0%, transparent 28%, rgba(4, 10, 18, 0.55) 100%);
+}
+
+.enter-city-btn {
+  appearance: none;
+  border: 1px solid rgba(61, 222, 191, 0.35);
+  background: rgba(8, 22, 34, 0.65);
+  color: var(--text-primary);
+  padding: 0.7rem 1.25rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 0 24px rgba(61, 222, 191, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+  cursor: pointer;
+}
+
+.enter-city-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(61, 222, 191, 0.65);
+  box-shadow:
+    0 0 32px rgba(61, 222, 191, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.enter-city-btn:focus-visible {
+  outline: 2px solid var(--accent-live);
+  outline-offset: 3px;
+}
