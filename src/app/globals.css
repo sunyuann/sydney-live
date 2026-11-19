@@ -199,21 +199,58 @@ body {
   }
 }
 
-/* Harbour cinematic intro */
+/* Harbour cinematic intro — real drone footage */
 .harbour-intro {
-  background: #1a100c;
+  background: #0c1218;
+}
+
+.harbour-drone-stage {
+  transform-origin: 55% 45%;
+  will-change: transform;
+}
+
+.harbour-drone-drift {
+  animation: harbour-drone-drift 18s ease-in-out forwards;
+}
+
+.harbour-drone-depart {
+  animation: harbour-drone-depart 1.05s ease-in forwards;
+}
+
+.harbour-drone-video {
+  filter: saturate(0.95) contrast(1.02) brightness(1.06);
+}
+
+@keyframes harbour-drone-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes harbour-drone-depart {
+  from {
+    transform: scale(1.08);
+    filter: none;
+  }
+  to {
+    transform: scale(1.18);
+    filter: brightness(0.55);
+  }
 }
 
 .harbour-intro-veil {
   background:
-    radial-gradient(ellipse 70% 55% at 55% 48%, transparent 30%, rgba(24, 10, 6, 0.4) 100%),
-    linear-gradient(180deg, rgba(40, 18, 8, 0.28) 0%, transparent 28%, rgba(20, 10, 6, 0.5) 100%);
+    radial-gradient(ellipse 80% 65% at 50% 42%, transparent 48%, rgba(8, 14, 22, 0.22) 100%),
+    linear-gradient(180deg, rgba(12, 18, 28, 0.22) 0%, transparent 26%, rgba(8, 12, 18, 0.28) 100%);
 }
 
 .harbour-intro-grade {
   background:
-    linear-gradient(180deg, rgba(255, 140, 60, 0.14) 0%, transparent 42%),
-    linear-gradient(0deg, rgba(80, 30, 10, 0.22) 0%, transparent 38%);
+    linear-gradient(115deg, rgba(255, 190, 120, 0.06) 0%, transparent 42%),
+    linear-gradient(0deg, rgba(30, 55, 80, 0.06) 0%, transparent 38%);
   mix-blend-mode: soft-light;
   pointer-events: none;
 }
