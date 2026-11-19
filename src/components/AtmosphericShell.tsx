@@ -43,8 +43,8 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
 
   if (!visible) return null;
 
-  const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(2, 8, 18, 0.45)";
-  const horizonTint = mood?.atmosphere.horizonTint ?? "#102038";
+  const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(40, 18, 8, 0.22)";
+  const horizonTint = mood?.atmosphere.horizonTint ?? "#ff9a4a";
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -52,7 +52,7 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
         className="absolute inset-0 transition-[background] duration-[1600ms] ease-out"
         style={{
           background: `
-            radial-gradient(120% 80% at 50% -10%, ${horizonTint}35 0%, transparent 55%),
+            radial-gradient(120% 80% at 50% -10%, ${horizonTint}30 0%, transparent 55%),
             linear-gradient(180deg, ${overlayTint} 0%, transparent 42%, ${overlayTint} 100%)
           `,
         }}
@@ -64,25 +64,21 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
       <div className="atmosphere-grain absolute inset-0 opacity-[0.05]" aria-hidden />
 
       <header
-        className={`absolute inset-x-0 top-0 flex flex-col items-start gap-3 px-6 pt-8 sm:px-10 sm:pt-12 md:px-14 md:pt-14 transition-all duration-1000 ease-out ${
+        className={`absolute inset-x-0 top-0 flex flex-col items-start gap-2.5 px-6 pt-8 sm:px-10 sm:pt-12 md:px-14 md:pt-14 transition-all duration-1000 ease-out ${
           ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
         }`}
       >
-        <p className="brand-mark font-[family-name:var(--font-display)] text-[clamp(2.6rem,7vw,5.5rem)] leading-[0.92] tracking-[-0.04em] text-[var(--text-primary)]">
+        <p className="brand-mark font-[family-name:var(--font-display)] text-[clamp(2.2rem,5.5vw,3.8rem)] leading-[0.95] tracking-[-0.04em] text-[var(--text-primary)]">
           Sydney{" "}
           <span className="brand-live text-[var(--accent-live)]">Live</span>
         </p>
-        <h1 className="max-w-[18ch] font-[family-name:var(--font-display)] text-[clamp(1.15rem,2.4vw,1.75rem)] font-medium leading-snug tracking-[-0.02em] text-[var(--text-primary)]/90">
+        <p className="max-w-[28ch] font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)] sm:text-[0.95rem]">
           The city, lit by the real sun.
-        </h1>
-        <p className="max-w-[36ch] font-[family-name:var(--font-body)] text-[0.95rem] leading-relaxed text-[var(--text-muted)] sm:text-base">
-          Soft harbour massing, landmark glow, solar atmosphere — demo mode,
-          zero API keys.
         </p>
       </header>
 
       <aside
-        className={`absolute bottom-6 left-6 right-6 flex max-w-md flex-col gap-2 sm:bottom-8 sm:left-10 md:left-14 transition-all delay-200 duration-1000 ease-out ${
+        className={`absolute bottom-6 left-6 right-6 flex max-w-sm flex-col gap-2 sm:bottom-8 sm:left-10 md:left-14 transition-all delay-200 duration-1000 ease-out ${
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
@@ -91,7 +87,7 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
             <div className="flex items-center gap-2.5">
               <span className="status-pulse" aria-hidden />
               <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                Demo · {mood ? formatMoodLabel(mood) : "Syncing"}
+                {mood ? formatMoodLabel(mood) : "Syncing"}
               </span>
             </div>
             <time
@@ -101,11 +97,12 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
               {mood ? formatLocalTime(mood.at) : "--:--:--"}
             </time>
           </div>
-          <p className="mt-2 font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)]">
-            {mood
-              ? `Sun ${mood.solarElevationDeg.toFixed(1)}° · az ${Math.round(mood.solarAzimuthDeg)}° · network ${mood.networkHealth}`
-              : "Reading Sydney solar position…"}
-          </p>
+          {mood && (
+            <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.7rem] tabular-nums text-[var(--text-muted)]">
+              Sun {mood.solarElevationDeg.toFixed(1)}° · az{" "}
+              {Math.round(mood.solarAzimuthDeg)}°
+            </p>
+          )}
         </div>
       </aside>
     </div>

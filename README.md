@@ -1,6 +1,6 @@
 # Sydney Live
 
-A real-time 3D window onto Sydney — cinematic harbour intro, solar-lit city massing, atmospheric chrome, demo mode with **zero API keys**.
+A real-time 3D window onto Sydney — cinematic harbour intro under **golden sunset**, solar-lit city massing, atmospheric chrome, demo mode with **zero API keys**.
 
 Stage 1 ships the map shell (+ polish) only. Live transit, Open-Meteo weather, sunset score UI, and sound mode come later.
 
@@ -37,16 +37,21 @@ No Mapbox token. No TfNSW key. No weather API key.
 ## Demo mode
 
 - Map tiles: public OpenFreeMap (`tiles.openfreemap.org`) — no key.
-- Harbour intro: procedural Three.js scene (Opera House sails + Bridge silhouette). No third-party GLTF — avoided licence ambiguity; still zero keys.
-- Lighting: computed from the clock and Sydney coordinates.
+- Harbour intro: real **CC-BY** GLB landmarks (Opera House + Harbour Bridge) in a Three.js vignette under golden-hour lighting. See [public/models/ATTRIBUTION.md](public/models/ATTRIBUTION.md). Still zero API keys.
+- Lighting: Stage 1 demo forces a golden sunset look (`DEMO_LOOK`); solar elevation/azimuth stay real for later stages.
 - Weather / sunset score / network health: placeholders on `cityMood` until later stages.
 - **TfNSW API key arrives in a later stage** for live transit. Do not put secrets in the client.
 
 ## First load
 
-1. Cinematic harbour vignette (gentle camera roam, water motion, ambient ferry/car lights).
-2. **Enter city** or auto-continue after ~7.5s.
-3. Camera eases into the live MapLibre dusk city with softer massing and landmark glow.
+1. Quiet harbour vignette — Opera House + Harbour Bridge under golden hour.
+2. **Enter city** (primary) pulls back, then eases into MapLibre. **Skip** or a soft auto-continue after ~24s.
+3. City continues golden-hour lighting from `cityMood` / solar position — “the city, lit by the real sun.”
+
+### Landmark credits (CC BY 4.0)
+
+- Opera House — Brian Trepanier ([Sketchfab](https://sketchfab.com/3d-models/sydney-opera-house-sydney-australia-73267b70f8fd46a8a175bd51f1c77b1c))
+- Harbour Bridge — Rory Squires / bobthebuilder12 ([Thingiverse](https://www.thingiverse.com/thing:4141871))
 
 ## Project layout
 
@@ -59,8 +64,9 @@ src/
     AtmosphericShell.tsx
   lib/
     cityMood/          # Mood state + subscribe/clock for future sound
-    mapAtmosphere.ts   # Dusk palette, building filter, landmark pins
+    mapAtmosphere.ts   # Golden-hour palette, building filter, landmark pins
     sunLighting.ts
+    demoLook.ts        # Stage 1 presentation bias (force golden hour)
     landmarks.ts
     sydney.ts
 ```

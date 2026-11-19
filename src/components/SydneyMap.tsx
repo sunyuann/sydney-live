@@ -99,7 +99,7 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     const fly = () => {
       if (enteredRef.current || !mapRef.current) return;
       enteredRef.current = true;
-      // Smooth cinematic pull into the city — easeInOut quint-ish.
+      // Aesthetic zoom/pan from harbour overview into the sunlit city.
       mapRef.current.easeTo({
         center: SYDNEY.cityArrival.center,
         zoom: SYDNEY.cityArrival.zoom,
@@ -112,12 +112,13 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     };
 
     if (readyRef.current) {
-      const t = window.setTimeout(fly, 280);
+      // Brief beat so the intro fade and map opacity settle together
+      const t = window.setTimeout(fly, 420);
       return () => window.clearTimeout(t);
     }
 
     map.once("load", () => {
-      window.setTimeout(fly, 280);
+      window.setTimeout(fly, 420);
     });
   }, [enterCity]);
 

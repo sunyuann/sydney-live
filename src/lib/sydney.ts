@@ -10,18 +10,18 @@ export const SYDNEY = {
   defaultBearing: -16,
   /** Intro ends by easing into this city camera. */
   cityArrival: {
-    center: [151.212, -33.861] as [number, number],
-    zoom: 14.2,
-    pitch: 46,
-    bearing: -16,
-    duration: 4800,
+    center: [151.2115, -33.862] as [number, number],
+    zoom: 14.35,
+    pitch: 48,
+    bearing: -18,
+    duration: 5600,
   },
-  /** Wide harbour hold used as the pre-arrival camera. */
+  /** Wide harbour hold used as the pre-arrival camera (matches intro pull-back). */
   harbourOverview: {
-    center: [151.2145, -33.8555] as [number, number],
-    zoom: 13.55,
-    pitch: 40,
-    bearing: -10,
+    center: [151.2155, -33.854] as [number, number],
+    zoom: 12.9,
+    pitch: 38,
+    bearing: -8,
   },
   timezone: "Australia/Sydney",
 } as const;

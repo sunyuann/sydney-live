@@ -14,39 +14,39 @@ export const LANDMARK_GLOW_LAYER_ID = "sydney-landmark-glow";
 export const LANDMARK_HALO_LAYER_ID = "sydney-landmark-halo";
 export const LANDMARK_CORE_LAYER_ID = "sydney-landmark-core";
 
-/** Soft dusk / night city palette — intentional monitor look, not raw OSM. */
+/** Golden-hour city palette — warm amber harbour, soft peach haze. */
 const BASE_PAINT: Record<string, Record<string, unknown>> = {
-  background: { "background-color": "#060b14" },
+  background: { "background-color": "#1c1410" },
   water: {
-    "fill-color": "#07101c",
+    "fill-color": "#2a3848",
     "fill-opacity": 1,
   },
   waterway: {
-    "line-color": "#0a1624",
-    "line-opacity": 0.4,
+    "line-color": "#4a5868",
+    "line-opacity": 0.38,
   },
   landcover_grass: {
-    "fill-color": "#0c141c",
-    "fill-opacity": 0.3,
-  },
-  landcover_wood: {
-    "fill-color": "#0a1218",
-    "fill-opacity": 0.35,
-  },
-  park: {
-    "fill-color": "#0d161e",
+    "fill-color": "#242018",
     "fill-opacity": 0.4,
   },
-  landuse_residential: {
-    "fill-color": "#0a1018",
+  landcover_wood: {
+    "fill-color": "#1e1c14",
+    "fill-opacity": 0.4,
+  },
+  park: {
+    "fill-color": "#262218",
     "fill-opacity": 0.45,
+  },
+  landuse_residential: {
+    "fill-color": "#1c1612",
+    "fill-opacity": 0.5,
   },
 };
 
-const ROAD_LINE_COLOR = "#152030";
-const ROAD_CASING_COLOR = "#0e1620";
-const LABEL_COLOR = "#5a7388";
-const LABEL_HALO = "#060b14";
+const ROAD_LINE_COLOR = "#3a322c";
+const ROAD_CASING_COLOR = "#1e1814";
+const LABEL_COLOR = "#d4b090";
+const LABEL_HALO = "#1c1410";
 
 function safeSetPaint(
   map: MapLibreMap,
@@ -76,7 +76,7 @@ function safeSetLayout(
   }
 }
 
-/** Mute / recolour OpenFreeMap dark into a calmer harbour-night look. */
+/** Mute / recolour OpenFreeMap dark into a golden-hour harbour look. */
 export function applyCityBaseStyle(map: MapLibreMap): void {
   for (const [id, props] of Object.entries(BASE_PAINT)) {
     for (const [prop, value] of Object.entries(props)) {
@@ -188,6 +188,7 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
     ],
   ] as FilterSpecification;
 
+  // Warm stone → lit amber towers (no cold blue massing)
   const colorRamp: ExpressionSpecification = [
     "interpolate",
     ["linear"],
@@ -195,11 +196,11 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
     14,
     paint.color,
     60,
-    paint.color,
+    "#d0a878",
     140,
-    "#8fa4b4",
+    "#e0b888",
     220,
-    "#a8bccc",
+    "#f0c898",
   ];
 
   if (!map.getLayer(BUILDING_LAYER_ID)) {

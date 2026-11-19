@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  /* Harbour-night monitor — teal-cyan glass, amber live accent */
-  --bg-deep: #040a12;
-  --bg-panel: rgba(8, 18, 32, 0.55);
-  --bg-panel-border: rgba(140, 190, 220, 0.18);
-  --text-primary: #e8f2f8;
-  --text-muted: rgba(180, 205, 220, 0.72);
+  /* Golden-hour monitor — warm amber sky wash, teal live accent */
+  --bg-deep: #120e0c;
+  --bg-panel: rgba(28, 18, 12, 0.55);
+  --bg-panel-border: rgba(240, 170, 100, 0.22);
+  --text-primary: #f5efe6;
+  --text-muted: rgba(220, 190, 160, 0.75);
   --accent-live: #3ddebf;
   --accent-warm: #f0a060;
   --glow-live: rgba(61, 222, 191, 0.45);
-  --glow-warm: rgba(240, 160, 96, 0.35);
+  --glow-warm: rgba(240, 160, 96, 0.45);
   --font-display: var(--font-syne), "Syne", sans-serif;
   --font-body: var(--font-outfit), "Outfit", sans-serif;
   --font-mono: var(--font-ibm-mono), "IBM Plex Mono", monospace;
@@ -46,18 +46,18 @@ body {
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(4, 10, 18, 0.55) !important;
-  color: rgba(180, 205, 220, 0.65) !important;
+  background: rgba(28, 16, 10, 0.55) !important;
+  color: rgba(220, 190, 160, 0.65) !important;
   font-size: 10px !important;
   backdrop-filter: blur(8px);
 }
 
 .maplibregl-ctrl-attrib a {
-  color: rgba(200, 230, 240, 0.85) !important;
+  color: rgba(240, 200, 160, 0.85) !important;
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(8, 18, 32, 0.72) !important;
+  background: rgba(28, 18, 12, 0.72) !important;
   border: 1px solid var(--bg-panel-border) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important;
   backdrop-filter: blur(12px);
@@ -77,7 +77,7 @@ body {
 
 .brand-mark {
   text-shadow:
-    0 0 40px rgba(4, 10, 18, 0.85),
+    0 0 40px rgba(40, 16, 6, 0.85),
     0 2px 24px rgba(0, 0, 0, 0.55);
 }
 
@@ -139,8 +139,8 @@ body {
 
 .atmosphere-vignette {
   background:
-    radial-gradient(ellipse 85% 70% at 50% 45%, transparent 40%, rgba(2, 6, 14, 0.55) 100%),
-    linear-gradient(90deg, rgba(2, 8, 16, 0.35) 0%, transparent 18%, transparent 82%, rgba(2, 8, 16, 0.35) 100%);
+    radial-gradient(ellipse 85% 70% at 50% 45%, transparent 40%, rgba(18, 8, 4, 0.5) 100%),
+    linear-gradient(90deg, rgba(20, 10, 6, 0.32) 0%, transparent 18%, transparent 82%, rgba(20, 10, 6, 0.32) 100%);
   pointer-events: none;
 }
 
@@ -201,27 +201,27 @@ body {
 
 /* Harbour cinematic intro */
 .harbour-intro {
-  background: #060b14;
+  background: #1a100c;
 }
 
 .harbour-intro-veil {
   background:
-    radial-gradient(ellipse 70% 55% at 55% 48%, transparent 30%, rgba(4, 8, 16, 0.45) 100%),
-    linear-gradient(180deg, rgba(4, 10, 18, 0.35) 0%, transparent 28%, rgba(4, 10, 18, 0.55) 100%);
+    radial-gradient(ellipse 70% 55% at 55% 48%, transparent 30%, rgba(24, 10, 6, 0.4) 100%),
+    linear-gradient(180deg, rgba(40, 18, 8, 0.28) 0%, transparent 28%, rgba(20, 10, 6, 0.5) 100%);
 }
 
 .harbour-intro-grade {
   background:
-    linear-gradient(180deg, rgba(20, 40, 70, 0.12) 0%, transparent 40%),
-    linear-gradient(0deg, rgba(40, 20, 10, 0.18) 0%, transparent 35%);
+    linear-gradient(180deg, rgba(255, 140, 60, 0.14) 0%, transparent 42%),
+    linear-gradient(0deg, rgba(80, 30, 10, 0.22) 0%, transparent 38%);
   mix-blend-mode: soft-light;
   pointer-events: none;
 }
 
 .city-color-grade {
   background:
-    radial-gradient(ellipse 90% 70% at 50% 40%, transparent 35%, rgba(4, 8, 16, 0.5) 100%),
-    linear-gradient(165deg, rgba(30, 55, 80, 0.12) 0%, transparent 45%, rgba(40, 22, 12, 0.14) 100%);
+    radial-gradient(ellipse 90% 70% at 50% 40%, transparent 35%, rgba(20, 10, 6, 0.45) 100%),
+    linear-gradient(165deg, rgba(255, 140, 60, 0.1) 0%, transparent 42%, rgba(60, 24, 8, 0.16) 100%);
   mix-blend-mode: soft-light;
   pointer-events: none;
 }
@@ -253,7 +253,7 @@ body {
 .enter-city-btn {
   appearance: none;
   border: 1px solid rgba(61, 222, 191, 0.35);
-  background: rgba(8, 22, 34, 0.65);
+  background: rgba(28, 16, 10, 0.7);
   color: var(--text-primary);
   padding: 0.7rem 1.25rem;
   border-radius: 999px;

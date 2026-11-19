@@ -10,15 +10,16 @@ export function HomeClient() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)]">
+      {/* Map warms under the intro so the handoff reads as a continuous zoom */}
       <SydneyMap
-        className={`absolute inset-0 h-full w-full transition-opacity duration-[1400ms] ease-out ${
-          introDone ? "opacity-100" : "opacity-[0.02]"
+        className={`absolute inset-0 h-full w-full transition-opacity duration-[1200ms] ease-out ${
+          introDone ? "opacity-100" : "opacity-[0.08]"
         }`}
         enterCity={introDone}
       />
       <AtmosphericShell visible={introDone} />
       {!introDone && (
-        <HarbourIntro onComplete={() => setIntroDone(true)} autoMs={9000} />
+        <HarbourIntro onComplete={() => setIntroDone(true)} autoMs={24000} />
       )}
     </main>
   );

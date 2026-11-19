@@ -1,5 +1,6 @@
 import { getPosition } from "suncalc";
 import { SYDNEY } from "@/lib/sydney";
+import { DEMO_LOOK } from "@/lib/demoLook";
 import type {
   CityAtmosphere,
   CityMood,
@@ -47,13 +48,13 @@ function atmosphereFor(
       };
     case "golden":
       return {
-        label: "Golden hour",
-        ambientIntensity: 0.62,
-        glowWarmth: 0.92,
-        skyTint: "#2a3a55",
+        label: DEMO_LOOK.label,
+        ambientIntensity: 0.58,
+        glowWarmth: 0.95,
+        skyTint: "#2a1828",
         horizonTint: "#ff9a4a",
         buildingTint: "#f0b070",
-        overlayTint: "rgba(60, 28, 8, 0.28)",
+        overlayTint: "rgba(60, 28, 8, 0.22)",
       };
     case "dusk":
       return {
@@ -103,7 +104,11 @@ export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
   const pos = getPosition(at, lat, lng);
   const solarElevationDeg = pos.altitude;
   const solarAzimuthDeg = ((pos.azimuth % 360) + 360) % 360;
-  const timeOfDay = classifyTimeOfDay(solarElevationDeg);
+  const realTimeOfDay = classifyTimeOfDay(solarElevationDeg);
+  // Stage 1 demo presents a golden sunset look; solar numbers stay real.
+  const timeOfDay: TimeOfDay = DEMO_LOOK.forceGoldenHour
+    ? "golden"
+    : realTimeOfDay;
 
   return {
     at,
