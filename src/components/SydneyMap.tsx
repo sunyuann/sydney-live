@@ -29,15 +29,11 @@ function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
 
 interface SydneyMapProps {
   className?: string;
-  /** When true, ease from a harbour overview into the city camera. */
-  enterCity?: boolean;
 }
 
-export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
+export function SydneyMap({ className }: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
-  const readyRef = useRef(false);
-  const enteredRef = useRef(false);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -45,10 +41,10 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     const map = new MapLibreMap({
       container: containerRef.current,
       style: OPENFREEMAP_DARK_STYLE,
-      center: SYDNEY.harbourOverview.center,
-      zoom: SYDNEY.harbourOverview.zoom,
-      pitch: SYDNEY.harbourOverview.pitch,
-      bearing: SYDNEY.harbourOverview.bearing,
+      center: SYDNEY.cityArrival.center,
+      zoom: SYDNEY.cityArrival.zoom,
+      pitch: SYDNEY.cityArrival.pitch,
+      bearing: SYDNEY.cityArrival.bearing,
       attributionControl: false,
       maxPitch: 65,
       dragRotate: true,
@@ -75,7 +71,6 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     let unsubscribe: (() => void) | undefined;
 
     map.on("load", () => {
-      readyRef.current = true;
       unsubscribe = subscribeCityMood((mood) => {
         if (!mapRef.current) return;
         applyMoodToMap(mapRef.current, mood);
@@ -87,40 +82,8 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
       unsubscribe?.();
       map.remove();
       mapRef.current = null;
-      readyRef.current = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (!enterCity || enteredRef.current) return;
-    const map = mapRef.current;
-    if (!map) return;
-
-    const fly = () => {
-      if (enteredRef.current || !mapRef.current) return;
-      enteredRef.current = true;
-      // Aesthetic zoom/pan from harbour overview into the sunlit city.
-      mapRef.current.easeTo({
-        center: SYDNEY.cityArrival.center,
-        zoom: SYDNEY.cityArrival.zoom,
-        pitch: SYDNEY.cityArrival.pitch,
-        bearing: SYDNEY.cityArrival.bearing,
-        duration: SYDNEY.cityArrival.duration,
-        easing: (t) =>
-          t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2,
-      });
-    };
-
-    if (readyRef.current) {
-      // Brief beat so the intro fade and map opacity settle together
-      const t = window.setTimeout(fly, 420);
-      return () => window.clearTimeout(t);
-    }
-
-    map.once("load", () => {
-      window.setTimeout(fly, 420);
-    });
-  }, [enterCity]);
 
   return (
     <div

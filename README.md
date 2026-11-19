@@ -1,8 +1,8 @@
 # Sydney Live
 
-A real-time 3D window onto Sydney — cinematic harbour intro under **golden sunset**, solar-lit city massing, atmospheric chrome, demo mode with **zero API keys**.
+A real-time 3D window onto Sydney — solar-lit city massing, atmospheric chrome, demo mode with **zero API keys**.
 
-Stage 1 ships the map shell (+ polish) only. Live transit, Open-Meteo weather, sunset score UI, and sound mode come later.
+Stage 1 ships the **city map shell** only (no harbour intro). Live transit, Open-Meteo weather, sunset score UI, and sound mode come later.
 
 ## Run locally
 
@@ -25,7 +25,6 @@ npm start
 | Layer | Choice |
 | --- | --- |
 | App | Next.js App Router + TypeScript + Tailwind CSS |
-| Intro | Interactive stylised Opera harbour (orbit) → Enter city → MapLibre |
 | Map | MapLibre GL (free OpenFreeMap vector tiles) |
 | Buildings | Filtered `fill-extrusion` massing + landmark glow markers |
 | Sun | `suncalc` → MapLibre light + sky from Sydney lat/lng |
@@ -37,16 +36,15 @@ No Mapbox token. No TfNSW key. No weather API key.
 ## Demo mode
 
 - Map tiles: public OpenFreeMap (`tiles.openfreemap.org`) — no key.
-- Harbour intro: interactive **stylised CGI** Opera model (magenta/violet/orange sunset, drag to orbit). Then **Enter city** → MapLibre. Zero API keys.
+- First paint: stylised MapLibre Sydney CBD + atmospheric chrome (`AtmosphericShell` + `cityMood`).
 - Lighting: Stage 1 demo forces a golden sunset look (`DEMO_LOOK`); solar elevation/azimuth stay real for later stages.
 - Weather / sunset score / network health: placeholders on `cityMood` until later stages.
 - **TfNSW API key arrives in a later stage** for live transit. Do not put secrets in the client.
 
 ## First load
 
-1. Interactive Opera harbour model — cool epic sunset sky, drag to orbit.
-2. **Enter city** (primary) pulls back into MapLibre. **Skip** or soft auto-continue.
-3. City continues golden-hour lighting from `cityMood` / solar position — “the city, lit by the real sun.”
+1. MapLibre city opens immediately at the harbour-facing CBD camera.
+2. Golden-hour lighting from `cityMood` / solar position — “the city, lit by the real sun.”
 
 ## Project layout
 
@@ -54,7 +52,6 @@ No Mapbox token. No TfNSW key. No weather API key.
 src/
   app/                 # Next.js App Router pages
   components/
-    harbour/           # Three.js intro vignette
     SydneyMap.tsx      # Restyled MapLibre city + landmarks
     AtmosphericShell.tsx
   lib/
