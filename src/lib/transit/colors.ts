@@ -31,18 +31,18 @@ export function colorForVehicle(
   const b = parseInt(hex.slice(5, 7), 16);
 
   if (delaySec >= DELAY_RED_SEC) {
-    return [220, 48, 48, 230];
+    return [240, 72, 72, 245];
   }
   if (delaySec >= DELAY_AMBER_SEC) {
     // Blend toward amber while keeping mode identity
     return [
       Math.round(r * 0.35 + 255 * 0.65),
-      Math.round(g * 0.35 + 170 * 0.65),
-      Math.round(b * 0.35 + 40 * 0.65),
-      230,
+      Math.round(g * 0.35 + 180 * 0.65),
+      Math.round(b * 0.35 + 50 * 0.65),
+      240,
     ];
   }
-  return [r, g, b, 220];
+  return [r, g, b, 235];
 }
 
 export function formatDelay(delaySec: number): string {
