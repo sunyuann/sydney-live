@@ -40,6 +40,7 @@ function networkLabel(h: NetworkHealth): string | null {
 interface AtmosphericShellProps {
   visible?: boolean;
   networkHealth?: NetworkHealth;
+  sunsetSlot?: ReactNode;
   weatherSlot?: ReactNode;
   transitSlot?: ReactNode;
 }
@@ -47,6 +48,7 @@ interface AtmosphericShellProps {
 export function AtmosphericShell({
   visible = true,
   networkHealth,
+  sunsetSlot,
   weatherSlot,
   transitSlot,
 }: AtmosphericShellProps) {
@@ -108,6 +110,7 @@ export function AtmosphericShell({
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
+        {sunsetSlot}
         {weatherSlot}
         {transitSlot}
 

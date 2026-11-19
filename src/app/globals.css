@@ -218,6 +218,17 @@ body {
     var(--bg-panel);
 }
 
+/* Stage 4 sunset panel accent */
+.sunset-panel {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(255, 176, 96, 0.1) 0%,
+      transparent 48%
+    ),
+    var(--bg-panel);
+}
+
 /* Stage 2 transit toggles */
 .transit-chip {
   appearance: none;

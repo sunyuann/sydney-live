@@ -9,6 +9,8 @@ export type WeatherPlaceholder = WeatherCondition;
 /** Populated by Stage 2 transit aggregate (`/api/transit`). */
 export type NetworkHealth = "demo" | "healthy" | "degraded" | "offline";
 
+export type SunsetGrade = "Poor" | "Fair" | "Good" | "Great" | "Epic";
+
 export interface WeatherNow {
   condition: WeatherCondition;
   label: string;
@@ -16,6 +18,19 @@ export interface WeatherNow {
   feelsLikeC: number;
   windKmh: number;
   windDirDeg: number;
+  source: "live" | "demo";
+  updatedAt: number;
+}
+
+/** Stage 4 sunset predictor snapshot. */
+export interface SunsetNow {
+  score: number;
+  grade: SunsetGrade;
+  reason: string;
+  sunsetAt: string;
+  goldenHourAt: string;
+  msToSunset: number;
+  msToGoldenHour: number;
   source: "live" | "demo";
   updatedAt: number;
 }
@@ -46,8 +61,10 @@ export interface CityMood {
   weather: WeatherCondition;
   /** Live or demo observation detail (Stage 3). */
   weatherNow: WeatherNow | null;
-  /** Reserved for a later sunset-score stage. */
+  /** 0–100 sunset quality score (Stage 4). */
   sunsetScore: number | null;
+  /** Full predictor detail (Stage 4). */
+  sunsetNow: SunsetNow | null;
   networkHealth: NetworkHealth;
   atmosphere: CityAtmosphere;
 }

@@ -1,11 +1,12 @@
 # Sydney Live
 
-A real-time 3D window onto Sydney — solar-lit city massing, live transit, live weather, atmospheric chrome, demo mode with **zero API keys**.
+A real-time 3D window onto Sydney — solar-lit city massing, live transit, live weather, sunset predictor, atmospheric chrome, demo mode with **zero API keys**.
 
 Stage 1: city map shell.  
-Stage 2: live transit (trains, metro, light rail, ferry, bus).  
-Stage 3: **live weather** (Open-Meteo) → map mood.  
-Sunset score / sound come later.
+Stage 2: live transit.  
+Stage 3: live weather (Open-Meteo).  
+Stage 4: **sunset predictor** (score + cloud-layer reason).  
+Catch-the-sunset spots / sound come later.
 
 ## Run locally
 
@@ -16,73 +17,40 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Production build:
-
-```bash
-npm run build
-npm start
-```
-
 ### Demo mode (default)
 
 No keys required.
 
-- `/api/transit` — GTFS-RT-style **demo simulator** (or TfNSW when keyed).
-- `/api/weather` — **Open-Meteo** (free, keyless). If the request fails, a deterministic demo observation is returned.
+- `/api/transit` — demo GTFS-RT simulator (or TfNSW when keyed)
+- `/api/weather` — Open-Meteo (demo fallback)
+- `/api/sunset` — Open-Meteo cloud layers → sunset score (demo fallback)
 
 ### Live TfNSW feeds (optional)
 
-1. Create an account at [Open Data Transport NSW](https://opendata.transport.nsw.gov.au/).
-2. Subscribe to **Public Transport — Realtime Vehicle Positions** (GTFS-R).
-3. Copy your API key.
-4. Set a **server-only** env var (never `NEXT_PUBLIC_*`):
-
 ```bash
-# .env.local
+# .env.local — server only, never NEXT_PUBLIC_*
 TFNSW_API_KEY=your_key_here
 ```
 
-5. Restart `npm run dev`. The key never reaches the browser.
+Get a key: [Open Data Transport NSW](https://opendata.transport.nsw.gov.au/).
 
 ## Stack
 
 | Layer | Choice |
 | --- | --- |
-| App | Next.js App Router + TypeScript + Tailwind CSS |
-| Map | MapLibre GL (OpenFreeMap vector tiles) |
+| Map | MapLibre + OpenFreeMap |
 | Transit | deck.gl + `/api/transit` |
-| Weather | Open-Meteo via `/api/weather` (demo fallback) |
-| Sun | `suncalc` → MapLibre light + sky |
-| Mood | `cityMood` — network from transit, weather from Open-Meteo |
+| Weather | Open-Meteo `/api/weather` |
+| Sunset | Open-Meteo cloud layers → `/api/sunset` score |
+| Mood | `cityMood` (network, weather, sunsetScore) |
 
-## Stage 3 features
+## Stage 4 features
 
-- Current temp, feels-like, conditions, wind in a glassy weather panel
-- `cityMood.weather` / `weatherNow` wired; overcast/rain greys the map mood
-- Transit keeps running independently
-
-## Project layout
-
-```
-src/
-  app/
-    api/transit/
-    api/weather/       # Open-Meteo + demo fallback
-  components/
-    weather/           # WeatherPanel
-    transit/
-  hooks/
-    useTransitFeed.ts
-    useWeatherFeed.ts
-  lib/
-    cityMood/
-    weather/
-    transit/
-```
+- Score /100 + grade (Poor → Epic)
+- Plain-English reason from **cloud type/placement** (low vs mid/high), not just “cloudy”
+- Countdown to golden hour + sunset
+- Glassy Sunset panel; weather + transit unchanged
 
 ## Scripts
 
-- `npm run dev` — development server
-- `npm run build` — production build
-- `npm run start` — serve production build
-- `npm run lint` — ESLint
+- `npm run dev` / `npm run build` / `npm start` / `npm run lint`
