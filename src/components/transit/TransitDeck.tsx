@@ -3,11 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IControl, Map as MapLibreMap } from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { ScatterplotLayer } from "@deck.gl/layers";
 import { colorForVehicle } from "@/lib/transit/colors";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
-import { bloomRadiusM, shapeForVehicle } from "@/lib/transit/vehicleShapes";
 
 interface TransitDeckProps {
   map: MapLibreMap | null;
@@ -16,9 +15,24 @@ interface TransitDeckProps {
   onHover: (vehicle: GlideVehicle | null, x: number, y: number) => void;
 }
 
+function radiusForMode(mode: TransitMode): number {
+  switch (mode) {
+    case "ferry":
+      return 7;
+    case "train":
+    case "metro":
+      return 6;
+    case "light_rail":
+      return 5.5;
+    case "bus":
+    default:
+      return 5;
+  }
+}
+
 /**
- * Premium sci-fi transit markers:
- * soft metre-scale bloom + oriented mode silhouettes (pills / diamonds / ferries).
+ * Soft glowy dots coloured by transit mode — bloom halo + bright core.
+ * No mode shapes; smooth glide + toggles stay in the feed/UI layer.
  */
 export function TransitDeck({
   map,
@@ -61,10 +75,7 @@ export function TransitDeck({
     if (!ready || !overlayRef.current) return;
 
     const positionTrigger = visible
-      .map(
-        (v) =>
-          `${v.id}:${v.displayLng.toFixed(5)},${v.displayLat.toFixed(5)},${Math.round(v.displayBearing ?? 0)}`,
-      )
+      .map((v) => `${v.id}:${v.displayLng.toFixed(5)},${v.displayLat.toFixed(5)}`)
       .join("|");
     const colorTrigger = visible.map((v) => `${v.id}:${v.delaySec}`).join("|");
 
@@ -82,25 +93,22 @@ export function TransitDeck({
       else onHover(null, 0, 0);
     };
 
-    // Soft sci-fi bloom (pixel halo — stays readable at all zooms)
+    // Soft outer glow
     const bloom = new ScatterplotLayer<GlideVehicle>({
       id: "sydney-transit-bloom",
       data: visible,
       pickable: false,
-      opacity: 0.85,
+      opacity: 0.9,
       stroked: false,
       filled: true,
       radiusUnits: "pixels",
-      radiusMinPixels: 10,
-      radiusMaxPixels: 26,
+      radiusMinPixels: 8,
+      radiusMaxPixels: 22,
       getPosition,
-      getRadius: (d) => {
-        const m = bloomRadiusM(d.mode);
-        return 10 + m / 12;
-      },
+      getRadius: (d) => radiusForMode(d.mode) * 2.4,
       getFillColor: (d) => {
         const c = colorForVehicle(d.mode, d.delaySec);
-        return [c[0], c[1], c[2], 48];
+        return [c[0], c[1], c[2], 55];
       },
       updateTriggers: {
         getFillColor: colorTrigger,
@@ -108,48 +116,33 @@ export function TransitDeck({
       },
     });
 
-    // Oriented mode bodies — elongated pills / diamonds / ferry chevrons
-    const bodies = new PolygonLayer<GlideVehicle>({
-      id: "sydney-transit-bodies",
+    // Mid glow ring
+    const mid = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-transit-mid",
       data: visible,
       pickable: true,
-      stroked: true,
+      opacity: 0.95,
+      stroked: false,
       filled: true,
-      extruded: false,
-      wireframe: false,
-      lineWidthUnits: "pixels",
-      lineWidthMinPixels: 1,
-      getPolygon: (d) =>
-        shapeForVehicle(
-          d.mode,
-          d.displayLng,
-          d.displayLat,
-          d.displayBearing,
-        ),
+      radiusUnits: "pixels",
+      radiusMinPixels: 4,
+      radiusMaxPixels: 12,
+      getPosition,
+      getRadius: (d) => radiusForMode(d.mode) * 1.15,
       getFillColor: (d) => {
         const c = colorForVehicle(d.mode, d.delaySec);
-        return [c[0], c[1], c[2], 210];
-      },
-      getLineColor: (d) => {
-        const c = colorForVehicle(d.mode, d.delaySec);
-        return [
-          Math.min(255, c[0] + 60),
-          Math.min(255, c[1] + 60),
-          Math.min(255, c[2] + 60),
-          230,
-        ];
+        return [c[0], c[1], c[2], 160];
       },
       onHover: onLayerHover,
       updateTriggers: {
-        getPolygon: positionTrigger,
         getFillColor: colorTrigger,
-        getLineColor: colorTrigger,
+        getPosition: positionTrigger,
       },
     });
 
-    // Bright core nub
-    const cores = new ScatterplotLayer<GlideVehicle>({
-      id: "sydney-transit-cores",
+    // Bright core
+    const core = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-transit-core",
       data: visible,
       pickable: false,
       opacity: 1,
@@ -157,15 +150,15 @@ export function TransitDeck({
       filled: true,
       radiusUnits: "pixels",
       radiusMinPixels: 2,
-      radiusMaxPixels: 4,
+      radiusMaxPixels: 5,
       getPosition,
-      getRadius: 2.5,
+      getRadius: (d) => radiusForMode(d.mode) * 0.45,
       getFillColor: (d) => {
         const c = colorForVehicle(d.mode, d.delaySec);
         return [
-          Math.min(255, c[0] + 80),
-          Math.min(255, c[1] + 80),
-          Math.min(255, c[2] + 80),
+          Math.min(255, c[0] + 70),
+          Math.min(255, c[1] + 70),
+          Math.min(255, c[2] + 70),
           255,
         ];
       },
@@ -175,7 +168,7 @@ export function TransitDeck({
       },
     });
 
-    overlayRef.current.setProps({ layers: [bloom, bodies, cores] });
+    overlayRef.current.setProps({ layers: [bloom, mid, core] });
   }, [visible, ready, onHover]);
 
   return null;
