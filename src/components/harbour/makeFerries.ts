@@ -1,46 +1,55 @@
 import * as THREE from "three";
 
-/** Ferry silhouette built from a clear side-profile shape. */
+/** Ferry silhouette — long hull, cabin, funnel (reads at harbour metre scale). */
 export function makeBoat(): THREE.Group {
   const boat = new THREE.Group();
 
   const hullMat = new THREE.MeshStandardMaterial({
-    color: 0xd2c6b4,
-    roughness: 0.5,
+    color: 0xd8cfc0,
+    roughness: 0.48,
     metalness: 0.08,
     emissive: 0xb86830,
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.16,
   });
   const cabinMat = new THREE.MeshStandardMaterial({
-    color: 0xe8e0d4,
-    roughness: 0.42,
+    color: 0xf0ebe2,
+    roughness: 0.4,
     metalness: 0.05,
     emissive: 0xffa060,
-    emissiveIntensity: 0.14,
+    emissiveIntensity: 0.12,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: 0x2a6a7a,
+    roughness: 0.45,
+    metalness: 0.15,
+    emissive: 0x1a4050,
+    emissiveIntensity: 0.2,
   });
 
-  // Build hull as a tapered box stack so orientation is unambiguous
-  const keel = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.34), hullMat);
-  keel.position.y = 0.05;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.42), hullMat);
+  hull.position.y = 0.08;
 
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.4, 6), hullMat);
+  const sheer = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.08, 0.38), hullMat);
+  sheer.position.y = 0.18;
+
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 7), hullMat);
   bow.rotation.z = -Math.PI / 2;
-  bow.scale.set(1, 1, 0.65);
-  bow.position.set(0.72, 0.07, 0);
+  bow.scale.set(1, 1, 0.7);
+  bow.position.set(0.9, 0.1, 0);
 
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.26), cabinMat);
-  cabin.position.set(-0.05, 0.2, 0);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.32), cabinMat);
+  cabin.position.set(-0.05, 0.36, 0);
 
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.28), cabinMat);
-  roof.position.set(-0.05, 0.3, 0);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.3), cabinMat);
+  bridge.position.set(0.28, 0.52, 0);
 
   const funnel = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.04, 0.05, 0.16, 8),
-    cabinMat,
+    new THREE.CylinderGeometry(0.05, 0.06, 0.22, 8),
+    accentMat,
   );
-  funnel.position.set(0.12, 0.4, 0);
+  funnel.position.set(0.05, 0.62, 0);
 
-  boat.add(keel, bow, cabin, roof, funnel);
+  boat.add(hull, sheer, bow, cabin, bridge, funnel);
   return boat;
 }
 
@@ -54,7 +63,6 @@ export function makeFerries(): THREE.Group {
   for (const lane of lanes) {
     const boat = makeBoat();
     boat.userData = lane;
-    // Slightly larger so silhouette reads
     boat.scale.setScalar(1.15);
     group.add(boat);
   }

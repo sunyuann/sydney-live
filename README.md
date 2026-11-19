@@ -50,8 +50,10 @@ No Mapbox token. No TfNSW key. No weather API key.
 
 ### Landmark credits (CC BY 4.0)
 
-- Opera House — Brian Trepanier ([Sketchfab](https://sketchfab.com/3d-models/sydney-opera-house-sydney-australia-73267b70f8fd46a8a175bd51f1c77b1c))
+- Opera House — Brian Trepanier ([Sketchfab](https://sketchfab.com/3d-models/sydney-opera-house-sydney-australia-73267b70f8fd46a8a175bd51f1c77b1c)); distributed via [SOAR models-v1.0.0](https://github.com/Robotics-STAR-Lab/SOAR/releases/tag/models-v1.0.0)
 - Harbour Bridge — Rory Squires / bobthebuilder12 ([Thingiverse](https://www.thingiverse.com/thing:4141871))
+
+Placement uses real WGS84 positions (Bennelong Point vs Dawes/Milsons pylons) in `src/lib/harbourGeo.ts`. Full notes: [public/models/ATTRIBUTION.md](public/models/ATTRIBUTION.md).
 
 ## Project layout
 

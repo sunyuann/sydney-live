@@ -11,7 +11,7 @@ interface HarbourIntroProps {
 
 export function HarbourIntro({
   onComplete,
-  autoMs = 24000,
+  autoMs = 28000,
 }: HarbourIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
