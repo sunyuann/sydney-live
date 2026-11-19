@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { Syne, Outfit, IBM_Plex_Mono } from "next/font/google";
+import "./globals.css";
+
+const syne = Syne({
+  variable: "--font-syne",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+});
+
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+});
+
+const ibmMono = IBM_Plex_Mono({
+  variable: "--font-ibm-mono",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+});
+
+export const metadata: Metadata = {
+  title: "Sydney Live",
+  description:
+    "A real-time 3D window onto Sydney — solar-lit harbour, demo mode, zero API keys.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="en-AU"
+      className={`${syne.variable} ${outfit.variable} ${ibmMono.variable} h-full antialiased`}
+    >
+      <body className="min-h-full overflow-hidden bg-[var(--bg-deep)] text-[var(--text-primary)]">
+        {children}
+      </body>
+    </html>
+  );
+}
