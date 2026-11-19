@@ -1,10 +1,11 @@
 # Sydney Live
 
-A real-time 3D window onto Sydney — solar-lit city massing, live transit, atmospheric chrome, demo mode with **zero API keys**.
+A real-time 3D window onto Sydney — solar-lit city massing, live transit, live weather, atmospheric chrome, demo mode with **zero API keys**.
 
 Stage 1: city map shell.  
-Stage 2: **live transit** (trains, metro, light rail, ferry, bus) on MapLibre via deck.gl.  
-Weather / sunset score / sound come later.
+Stage 2: live transit (trains, metro, light rail, ferry, bus).  
+Stage 3: **live weather** (Open-Meteo) → map mood.  
+Sunset score / sound come later.
 
 ## Run locally
 
@@ -24,7 +25,10 @@ npm start
 
 ### Demo mode (default)
 
-No keys required. `/api/transit` serves a GTFS-RT-style **demo simulator** — vehicles glide along Sydney corridors, coloured by mode, with realistic lateness.
+No keys required.
+
+- `/api/transit` — GTFS-RT-style **demo simulator** (or TfNSW when keyed).
+- `/api/weather` — **Open-Meteo** (free, keyless). If the request fails, a deterministic demo observation is returned.
 
 ### Live TfNSW feeds (optional)
 
@@ -38,7 +42,7 @@ No keys required. `/api/transit` serves a GTFS-RT-style **demo simulator** — v
 TFNSW_API_KEY=your_key_here
 ```
 
-5. Restart `npm run dev`. The Next.js route `/api/transit` proxies GTFS-RT feeds; the key never reaches the browser. If a feed fails, others keep running; if all fail, the demo simulator takes over.
+5. Restart `npm run dev`. The key never reaches the browser.
 
 ## Stack
 
@@ -46,39 +50,34 @@ TFNSW_API_KEY=your_key_here
 | --- | --- |
 | App | Next.js App Router + TypeScript + Tailwind CSS |
 | Map | MapLibre GL (OpenFreeMap vector tiles) |
-| Transit | deck.gl ScatterplotLayer + `/api/transit` |
-| Demo | Deterministic corridor simulator (zero keys) |
-| Live | TfNSW GTFS-RT via server proxy when `TFNSW_API_KEY` set |
+| Transit | deck.gl + `/api/transit` |
+| Weather | Open-Meteo via `/api/weather` (demo fallback) |
 | Sun | `suncalc` → MapLibre light + sky |
-| Mood | `src/lib/cityMood` (network health wired from transit) |
+| Mood | `cityMood` — network from transit, weather from Open-Meteo |
 
-No Mapbox token required. No client-side TfNSW key.
+## Stage 3 features
 
-## Stage 2 features
-
-- Modes: train, metro, light rail, ferry, bus — colour-coded, toggles + live counts
-- Smooth glide between polls (no teleport flicker)
-- Hover: route, destination, lateness (amber / red when late)
-- Network health summary in the transit panel + `cityMood.networkHealth`
-- Isolated per-source fetch — one dead feed does not kill the rest
+- Current temp, feels-like, conditions, wind in a glassy weather panel
+- `cityMood.weather` / `weatherNow` wired; overcast/rain greys the map mood
+- Transit keeps running independently
 
 ## Project layout
 
 ```
 src/
   app/
-    api/transit/       # Demo or TfNSW proxy (server-only key)
+    api/transit/
+    api/weather/       # Open-Meteo + demo fallback
   components/
-    SydneyMap.tsx
-    AtmosphericShell.tsx
-    transit/           # deck.gl overlay, toggles, tooltip
+    weather/           # WeatherPanel
+    transit/
   hooks/
     useTransitFeed.ts
+    useWeatherFeed.ts
   lib/
     cityMood/
-    transit/           # simulator, TfNSW parse, aggregate, colours
-    mapAtmosphere.ts
-    sunLighting.ts
+    weather/
+    transit/
 ```
 
 ## Scripts

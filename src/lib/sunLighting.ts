@@ -3,25 +3,30 @@ import type { CityMood } from "@/lib/cityMood";
 import { DEMO_LOOK } from "@/lib/demoLook";
 
 /**
- * Drive MapLibre light + sky. Stage 1 demo leans golden sunset —
- * warm amber key light, soft peach horizon, less cold blue fog.
+ * Drive MapLibre light + sky. Weather greys the key light / fog when
+ * overcast or raining, even under Stage 1 golden-hour demo bias.
  */
 export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
   const elev = mood.solarElevationDeg;
   const golden = DEMO_LOOK.forceGoldenHour || mood.timeOfDay === "golden";
+  const wet = mood.weather === "rain" || mood.weather === "cloud";
 
   const polar = golden
-    ? 62
+    ? wet
+      ? 55
+      : 62
     : Math.max(14, Math.min(75, 90 - elev));
-  // Low sun from the west for Sydney golden hour feel
   const azimuth = golden ? 275 : mood.solarAzimuthDeg;
-  const intensity = golden
+  let intensity = golden
     ? 0.48
     : elev > 0
       ? 0.18 + Math.min(0.32, elev / 75)
       : 0.08 + Math.max(0, (elev + 18) / 55) * 0.14;
 
-  const color = golden
+  if (mood.weather === "cloud") intensity *= 0.72;
+  if (mood.weather === "rain") intensity *= 0.55;
+
+  let color = golden
     ? "#ffb060"
     : mood.timeOfDay === "dawn"
       ? "#e8c8b0"
@@ -31,6 +36,9 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
           ? "#5a7498"
           : "#b8c8d8";
 
+  if (mood.weather === "cloud") color = golden ? "#c8b0a0" : "#9aa8b8";
+  if (mood.weather === "rain") color = golden ? "#a8a098" : "#7a8898";
+
   map.setLight({
     anchor: "map",
     color,
@@ -38,7 +46,7 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
     position: [1.35, azimuth, polar],
   });
 
-  if (golden) {
+  if (golden && !wet) {
     map.setSky({
       "sky-color": "#1a1528",
       "sky-horizon-blend": 0.82,
@@ -51,33 +59,52 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
     return;
   }
 
+  if (golden && wet) {
+    map.setSky({
+      "sky-color": mood.weather === "rain" ? "#1a1c24" : "#1e1a28",
+      "sky-horizon-blend": 0.78,
+      "horizon-color": mood.weather === "rain" ? "#6a6870" : "#a08878",
+      "horizon-fog-blend": 0.88,
+      "fog-color": "#1c1c22",
+      "fog-ground-blend": 0.62,
+      "atmosphere-blend": 0.78,
+    });
+    return;
+  }
+
   map.setSky({
-    "sky-color": "#0a1828",
+    "sky-color": wet ? "#121820" : "#0a1828",
     "sky-horizon-blend": 0.78,
-    "horizon-color": "#1e3448",
+    "horizon-color": wet ? "#2a3440" : "#1e3448",
     "horizon-fog-blend": 0.88,
-    "fog-color": "#0c1824",
+    "fog-color": wet ? "#141a22" : "#0c1824",
     "fog-ground-blend": 0.55,
-    "atmosphere-blend": 0.7,
+    "atmosphere-blend": wet ? 0.78 : 0.7,
   });
 }
 
-/** Soft stylised massing — warm stone/amber for golden hour. */
+/** Soft stylised massing — greyer stone when wet. */
 export function buildingPaintForMood(mood: CityMood): {
   color: string;
   opacity: number;
 } {
   const golden = DEMO_LOOK.forceGoldenHour || mood.timeOfDay === "golden";
-  if (golden) return { color: "#c4a078", opacity: 0.62 };
+  const wet = mood.weather === "rain" || mood.weather === "cloud";
+
+  if (golden) {
+    if (mood.weather === "rain") return { color: "#8a8490", opacity: 0.58 };
+    if (mood.weather === "cloud") return { color: "#a89888", opacity: 0.6 };
+    return { color: "#c4a078", opacity: 0.62 };
+  }
 
   switch (mood.timeOfDay) {
     case "dawn":
-      return { color: "#b8a898", opacity: 0.58 };
+      return { color: wet ? "#9a9890" : "#b8a898", opacity: 0.58 };
     case "dusk":
-      return { color: "#6a7a90", opacity: 0.56 };
+      return { color: wet ? "#5a6470" : "#6a7a90", opacity: 0.56 };
     case "night":
-      return { color: "#4a5a6e", opacity: 0.52 };
+      return { color: wet ? "#3a4450" : "#4a5a6e", opacity: 0.52 };
     default:
-      return { color: "#7a8fa3", opacity: 0.55 };
+      return { color: wet ? "#6a7888" : "#7a8fa3", opacity: 0.55 };
   }
 }

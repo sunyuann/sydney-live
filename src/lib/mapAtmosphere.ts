@@ -351,8 +351,22 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
   }
 }
 
+/** Extra greying of base layers when overcast / rain. */
+function applyWeatherBaseTint(map: MapLibreMap, mood: CityMood): void {
+  const wet = mood.weather === "rain" || mood.weather === "cloud";
+  if (!wet) return;
+
+  const rain = mood.weather === "rain";
+  safeSetPaint(map, "background", "background-color", rain ? "#14161c" : "#18161a");
+  safeSetPaint(map, "water", "fill-color", rain ? "#243040" : "#283848");
+  safeSetPaint(map, "waterway", "line-color", "#4a5868");
+  safeSetPaint(map, "park", "fill-color", rain ? "#1c2024" : "#222420");
+  safeSetPaint(map, "landcover_grass", "fill-color", rain ? "#1a1e22" : "#20241e");
+}
+
 export function applyMapAtmosphere(map: MapLibreMap, mood: CityMood): void {
   applyCityBaseStyle(map);
+  applyWeatherBaseTint(map, mood);
   ensureStylisedBuildings(map, mood);
   ensureLandmarkMarkers(map);
 }

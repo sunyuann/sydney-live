@@ -10,6 +10,8 @@ export type {
   CityAtmosphere,
   CityMoodListener,
   TimeOfDay,
+  WeatherCondition,
   WeatherPlaceholder,
+  WeatherNow,
   NetworkHealth,
 } from "./types";
