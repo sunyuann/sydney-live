@@ -43,6 +43,8 @@ interface AtmosphericShellProps {
   sunsetSlot?: ReactNode;
   weatherSlot?: ReactNode;
   transitSlot?: ReactNode;
+  /** Stage 5 Catch-the-sunset panel (right stack). */
+  catchSlot?: ReactNode;
 }
 
 export function AtmosphericShell({
@@ -51,6 +53,7 @@ export function AtmosphericShell({
   sunsetSlot,
   weatherSlot,
   transitSlot,
+  catchSlot,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -106,7 +109,7 @@ export function AtmosphericShell({
       </header>
 
       <aside
-        className={`absolute bottom-6 left-6 right-6 flex max-w-sm flex-col gap-2 sm:bottom-8 sm:left-10 md:left-14 transition-all delay-200 duration-1000 ease-out ${
+        className={`absolute bottom-6 left-6 right-6 flex max-w-sm flex-col gap-2 sm:bottom-8 sm:left-10 sm:right-auto md:left-14 transition-all delay-200 duration-1000 ease-out ${
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
@@ -138,6 +141,16 @@ export function AtmosphericShell({
           )}
         </div>
       </aside>
+
+      {catchSlot && (
+        <aside
+          className={`pointer-events-auto absolute top-[7.5rem] right-6 left-6 z-20 flex max-w-sm flex-col gap-2 sm:top-28 sm:left-auto sm:right-10 md:right-14 transition-all delay-300 duration-1000 ease-out ${
+            ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
+          }`}
+        >
+          {catchSlot}
+        </aside>
+      )}
     </div>
   );
 }

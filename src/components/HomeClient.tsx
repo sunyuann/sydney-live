@@ -9,9 +9,12 @@ import { TransitPanel } from "@/components/transit/TransitPanel";
 import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
 import { WeatherPanel } from "@/components/weather/WeatherPanel";
 import { SunsetPanel } from "@/components/sunset/SunsetPanel";
+import { CatchPanel } from "@/components/spots/CatchPanel";
+import { SpotsMapLayer } from "@/components/spots/SpotsMapLayer";
 import { useTransitFeed } from "@/hooks/useTransitFeed";
 import { useWeatherFeed } from "@/hooks/useWeatherFeed";
 import { useSunsetFeed } from "@/hooks/useSunsetFeed";
+import { useSpotsFeed } from "@/hooks/useSpotsFeed";
 import {
   DEFAULT_MODE_VISIBILITY,
   type ModeVisibility,
@@ -20,7 +23,7 @@ import {
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 
 /**
- * Stage 4 — city map + transit + weather + sunset predictor.
+ * Stage 5 — city map + transit + weather + sunset + Catch-the-sunset spots.
  */
 export function HomeClient() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -36,6 +39,12 @@ export function HomeClient() {
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
   const sunsetFeed = useSunsetFeed(true);
+  const spotsFeed = useSpotsFeed({
+    enabled: true,
+    msToGoldenHour: sunsetFeed.msToGoldenHour,
+    msToSunset: sunsetFeed.msToSunset,
+    networkHealth: feed.networkHealth,
+  });
 
   const onToggle = useCallback((mode: TransitMode) => {
     setVisibility((v) => ({ ...v, [mode]: !v[mode] }));
@@ -56,6 +65,13 @@ export function HomeClient() {
         vehicles={feed.vehicles}
         visibility={visibility}
         onHover={onHover}
+      />
+      <SpotsMapLayer
+        map={map}
+        spots={spotsFeed.spots}
+        reachability={spotsFeed.byId}
+        selectedId={spotsFeed.selectedId}
+        onSelect={spotsFeed.select}
       />
       <AtmosphericShell
         visible
@@ -86,6 +102,19 @@ export function HomeClient() {
             feedMode={feed.feedMode}
             loading={feed.loading}
             error={feed.error}
+          />
+        }
+        catchSlot={
+          <CatchPanel
+            spots={spotsFeed.spots}
+            reachability={spotsFeed.reachability}
+            byId={spotsFeed.byId}
+            selectedId={spotsFeed.selectedId}
+            onSelect={spotsFeed.select}
+            loading={spotsFeed.loading}
+            error={spotsFeed.error}
+            source={spotsFeed.source}
+            originName={spotsFeed.origin?.name}
           />
         }
       />
