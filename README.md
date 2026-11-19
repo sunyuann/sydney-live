@@ -25,7 +25,7 @@ npm start
 | Layer | Choice |
 | --- | --- |
 | App | Next.js App Router + TypeScript + Tailwind CSS |
-| Intro | Stylised Opera **epic-sunset** cinematic (CGI vibe) → Enter city → MapLibre |
+| Intro | Interactive stylised Opera harbour (orbit) → Enter city → MapLibre |
 | Map | MapLibre GL (free OpenFreeMap vector tiles) |
 | Buildings | Filtered `fill-extrusion` massing + landmark glow markers |
 | Sun | `suncalc` → MapLibre light + sky from Sydney lat/lng |
@@ -37,20 +37,16 @@ No Mapbox token. No TfNSW key. No weather API key.
 ## Demo mode
 
 - Map tiles: public OpenFreeMap (`tiles.openfreemap.org`) — no key.
-- Harbour intro: Opera-first **stylised CGI sunset** cinematic (Pexels plates, heavy magenta/orange/gold grade — intentionally “fake but premium”). Then **Enter city** → MapLibre. Zero API keys. Credits: [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md).
+- Harbour intro: interactive **stylised CGI** Opera model (magenta/violet/orange sunset, drag to orbit). Then **Enter city** → MapLibre. Zero API keys.
 - Lighting: Stage 1 demo forces a golden sunset look (`DEMO_LOOK`); solar elevation/azimuth stay real for later stages.
 - Weather / sunset score / network health: placeholders on `cityMood` until later stages.
 - **TfNSW API key arrives in a later stage** for live transit. Do not put secrets in the client.
 
 ## First load
 
-1. Opera-first stylised sunset cinematic — epic magenta / orange / gold sky (CGI vibe).
+1. Interactive Opera harbour model — cool epic sunset sky, drag to orbit.
 2. **Enter city** (primary) pulls back into MapLibre. **Skip** or soft auto-continue.
 3. City continues golden-hour lighting from `cityMood` / solar position — “the city, lit by the real sun.”
-
-### Intro footage
-
-See [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md) (Pexels + stylised grade).
 
 ## Project layout
 

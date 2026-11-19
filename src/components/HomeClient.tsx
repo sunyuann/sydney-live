@@ -19,7 +19,7 @@ export function HomeClient() {
       />
       <AtmosphericShell visible={introDone} />
       {!introDone && (
-        <HarbourIntro onComplete={() => setIntroDone(true)} autoMs={42000} />
+        <HarbourIntro onComplete={() => setIntroDone(true)} autoMs={55000} />
       )}
     </main>
   );

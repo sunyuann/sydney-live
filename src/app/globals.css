@@ -199,79 +199,31 @@ body {
   }
 }
 
-/* Harbour cinematic intro — real drone footage */
+/* Harbour interactive model intro */
 .harbour-intro {
-  background: #0c1218;
-}
-
-.harbour-drone-stage {
-  transform-origin: 55% 45%;
-  will-change: transform;
-}
-
-.harbour-drone-drift {
-  animation: harbour-drone-drift 18s ease-in-out forwards;
-}
-
-.harbour-drone-depart {
-  animation: harbour-drone-depart 1.05s ease-in forwards;
-}
-
-.harbour-drone-video {
-  /* Premium CGI push — already baked into plate; slight extra pop */
-  filter: saturate(1.12) contrast(1.08) brightness(1.02);
-}
-
-@keyframes harbour-drone-drift {
-  from {
-    transform: scale(1.02);
-  }
-  to {
-    transform: scale(1.08);
-  }
-}
-
-@keyframes harbour-drone-depart {
-  from {
-    transform: scale(1.08);
-    filter: none;
-  }
-  to {
-    transform: scale(1.18);
-    filter: brightness(0.55);
-  }
+  background: #140818;
 }
 
 .harbour-intro-veil {
   background:
-    radial-gradient(ellipse 78% 62% at 50% 48%, transparent 42%, rgba(40, 8, 28, 0.35) 100%),
-    linear-gradient(180deg, rgba(90, 20, 70, 0.28) 0%, transparent 34%, rgba(20, 8, 18, 0.4) 100%);
+    radial-gradient(ellipse 78% 62% at 50% 48%, transparent 45%, rgba(40, 8, 40, 0.28) 100%),
+    linear-gradient(180deg, rgba(70, 20, 80, 0.22) 0%, transparent 32%, rgba(18, 8, 24, 0.35) 100%);
+  pointer-events: none;
 }
 
 .harbour-intro-grade {
-  /* Epic CGI sunset wash — magenta → orange → gold */
+  /* Cooler epic sunset wash — magenta / violet / orange (less yellow) */
   background:
     linear-gradient(
       180deg,
-      rgba(180, 40, 140, 0.34) 0%,
-      rgba(255, 90, 40, 0.18) 28%,
-      rgba(255, 170, 60, 0.1) 52%,
-      transparent 72%
+      rgba(140, 40, 160, 0.28) 0%,
+      rgba(200, 50, 120, 0.14) 26%,
+      rgba(255, 90, 50, 0.1) 48%,
+      transparent 70%
     ),
-    linear-gradient(115deg, rgba(255, 120, 40, 0.16) 0%, transparent 48%),
-    radial-gradient(ellipse 50% 35% at 42% 38%, rgba(255, 200, 80, 0.22), transparent 70%);
+    linear-gradient(115deg, rgba(255, 100, 60, 0.1) 0%, transparent 50%);
   mix-blend-mode: soft-light;
   pointer-events: none;
-  animation: harbour-sky-pulse 10s ease-in-out infinite alternate;
-}
-
-@keyframes harbour-sky-pulse {
-  from {
-    opacity: 0.85;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .city-color-grade {

@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import { harbourLayout } from "@/lib/harbourGeo";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { makeStylisedOpera } from "./makeStylisedOpera";
 import { makeFerries } from "./makeFerries";
 
 export interface HarbourSceneHandle {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
   tick: (elapsed: number, dt: number) => void;
   getProgress: () => number;
   beginDepart: () => Promise<void>;
@@ -20,10 +20,10 @@ function makeWater(): { mesh: THREE.Mesh; material: THREE.ShaderMaterial } {
     transparent: true,
     uniforms: {
       uTime: { value: 0 },
-      uColorDeep: { value: new THREE.Color("#243848") },
-      uColorMid: { value: new THREE.Color("#3a5060") },
-      uColorRim: { value: new THREE.Color("#e09048") },
-      uSpec: { value: new THREE.Color("#ffe8b8") },
+      uColorDeep: { value: new THREE.Color("#0e1424") },
+      uColorMid: { value: new THREE.Color("#1c2840") },
+      uColorRim: { value: new THREE.Color("#ff6a58") },
+      uSpec: { value: new THREE.Color("#ffb0d0") },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -33,8 +33,8 @@ function makeWater(): { mesh: THREE.Mesh; material: THREE.ShaderMaterial } {
       void main() {
         vUv = uv;
         vec3 pos = position;
-        float w1 = sin(pos.x * 0.012 + uTime * 0.4) * 0.35;
-        float w2 = cos(pos.y * 0.01 + uTime * 0.32) * 0.25;
+        float w1 = sin(pos.x * 0.014 + uTime * 0.45) * 0.35;
+        float w2 = cos(pos.y * 0.012 + uTime * 0.35) * 0.22;
         pos.z += w1 + w2;
         vWave = w1 + w2;
         vec4 world = modelMatrix * vec4(pos, 1.0);
@@ -52,34 +52,37 @@ function makeWater(): { mesh: THREE.Mesh; material: THREE.ShaderMaterial } {
       varying float vWave;
       varying vec3 vWorld;
       void main() {
-        float rip = 0.5 + 0.5 * sin(vUv.x * 40.0 + uTime * 0.8)
-                  * cos(vUv.y * 32.0 - uTime * 0.65);
-        float fres = pow(1.0 - abs(normalize(vWorld).y * 0.1 + 0.55), 2.0);
-        vec3 col = mix(uColorDeep, uColorMid, rip * 0.3 + 0.25);
-        col = mix(col, uColorRim, fres * 0.5 + rip * 0.12);
-        col += uSpec * smoothstep(0.72, 0.96, rip) * 0.4;
-        gl_FragColor = vec4(col, 0.94);
+        // Soft ripples — avoid blotchy magenta discs
+        float rip = 0.5 + 0.5 * sin(vUv.x * 18.0 + uTime * 0.55)
+                  * cos(vUv.y * 14.0 - uTime * 0.4);
+        float band = 0.5 + 0.5 * sin((vUv.x + vUv.y) * 9.0 + uTime * 0.3);
+        float fres = pow(clamp(1.0 - abs(normalize(vWorld).y * 0.1 + 0.45), 0.0, 1.0), 2.4);
+        vec3 col = mix(uColorDeep, uColorMid, rip * 0.28 + band * 0.12);
+        col = mix(col, uColorRim, fres * 0.42);
+        col += uSpec * smoothstep(0.82, 0.98, rip) * 0.18;
+        gl_FragColor = vec4(col, 0.96);
       }
     `,
   });
-  // Harbour is ~2km across in local frame
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2800, 2200, 100, 80),
+    new THREE.PlaneGeometry(900, 700, 80, 60),
     material,
   );
   mesh.rotation.x = -Math.PI / 2;
   return { mesh, material };
 }
 
+/** Cooler epic sunset — magenta / violet / orange (not mustard). */
 function makeSkyGradient(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      uTop: { value: new THREE.Color("#2a1828") },
-      uHorizon: { value: new THREE.Color("#ff9a48") },
-      uGlow: { value: new THREE.Color("#ffd080") },
-      uWarm: { value: new THREE.Color("#ff7048") },
+      uZenith: { value: new THREE.Color("#2a0a3a") },
+      uMid: { value: new THREE.Color("#8a2a78") },
+      uHorizon: { value: new THREE.Color("#ff5a40") },
+      uGlow: { value: new THREE.Color("#ff5848") },
+      uViolet: { value: new THREE.Color("#a030c8") },
     },
     vertexShader: /* glsl */ `
       varying vec3 vPos;
@@ -89,111 +92,40 @@ function makeSkyGradient(): THREE.Mesh {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTop;
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
       uniform vec3 uHorizon;
       uniform vec3 uGlow;
-      uniform vec3 uWarm;
+      uniform vec3 uViolet;
       varying vec3 vPos;
       void main() {
-        float h = normalize(vPos).y;
-        vec3 col = mix(uHorizon, uTop, smoothstep(-0.05, 0.55, h));
-        col += uGlow * exp(-pow((h + 0.02) * 4.5, 2.0)) * 0.75;
-        col += uWarm * exp(-pow((h + 0.08) * 8.0, 2.0)) * 0.35;
+        vec3 n = normalize(vPos);
+        float h = n.y;
+        vec3 col = mix(uHorizon, uMid, smoothstep(-0.08, 0.22, h));
+        col = mix(col, uZenith, smoothstep(0.15, 0.72, h));
+        col += uGlow * exp(-pow((h + 0.04) * 5.5, 2.0)) * 0.85;
+        col += uViolet * exp(-pow((h - 0.25) * 3.2, 2.0)) * 0.35;
+        // Slight azimuth warmth toward -X (west sun)
+        float az = smoothstep(0.2, 1.0, -n.x);
+        col += uGlow * az * 0.12 * (1.0 - smoothstep(0.0, 0.5, h));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), mat);
+  return new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 24), mat);
 }
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function warmKeepTextures(root: THREE.Object3D): void {
-  root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const m of mats) {
-      if (!m) continue;
-      // FrontSide — DoubleSide on this dense photogrammetry reads as shards
-      m.side = THREE.FrontSide;
-      if (m.map) {
-        m.map.colorSpace = THREE.SRGBColorSpace;
-        m.map.anisotropy = 4;
-      }
-      // Soft golden catch — do not wipe albedo / maps
-      if ("emissive" in m && m.emissive) {
-        (m.emissive as THREE.Color).setHex(0xffa050);
-        m.emissiveIntensity = Math.max(
-          Math.min(m.emissiveIntensity ?? 0, 0.2),
-          0.08,
-        );
-      }
-      // Source roughness=0 → blown specular; keep sails readable
-      if ("roughness" in m) {
-        m.roughness = Math.max(m.roughness as number, 0.35);
-      }
-      if ("envMapIntensity" in m) {
-        m.envMapIntensity = 1.05;
-      }
-      m.needsUpdate = true;
-    }
-  });
-}
-
-function applyWarmSteel(root: THREE.Object3D): void {
-  root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    obj.material = new THREE.MeshStandardMaterial({
-      color: 0x9a8870,
-      roughness: 0.34,
-      metalness: 0.72,
-      emissive: 0x5a3818,
-      emissiveIntensity: 0.4,
-      side: THREE.DoubleSide,
-    });
-  });
-}
-
 /**
- * Ground a model (minY=0) and return size after optional uniform scale.
- */
-function groundAndScale(
-  root: THREE.Object3D,
-  uniformScale: number,
-): THREE.Vector3 {
-  root.scale.setScalar(uniformScale);
-  root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(root);
-  const center = box.getCenter(new THREE.Vector3());
-  root.position.x -= center.x;
-  root.position.z -= center.z;
-  root.position.y -= box.min.y;
-  root.updateMatrixWorld(true);
-  return new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
-}
-
-async function loadGltf(url: string): Promise<THREE.Group> {
-  const draco = new DRACOLoader();
-  draco.setDecoderPath("/draco/");
-  const loader = new GLTFLoader();
-  loader.setDRACOLoader(draco);
-  const gltf = await loader.loadAsync(url);
-  draco.dispose();
-  return gltf.scene;
-}
-
-/**
- * Harbour vignette — Trepanier Opera + upright Bridge on real Sydney
- * lat/lng (Circular Quay framing). Ferries only. Free GLBs are geo-correct
- * placeholders, not photoreal (see ATTRIBUTION / photoreal blocker).
+ * Interactive stylised harbour — Opera hero, epic cool sunset,
+ * OrbitControls drag orbit. Clearly model / CGI, not video.
  */
 export async function createHarbourScene(
   canvas: HTMLCanvasElement,
 ): Promise<HarbourSceneHandle> {
-  const layout = harbourLayout();
-
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -203,209 +135,95 @@ export async function createHarbourScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x3a2418, 0.00055);
+  scene.fog = new THREE.FogExp2(0x2a1028, 0.0011);
   scene.add(makeSkyGradient());
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 1, 6000);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 3000);
 
-  // Golden-hour rig — key light hits white sails
-  scene.add(new THREE.AmbientLight(0xffe8c8, 0.5));
-  scene.add(new THREE.HemisphereLight(0xffe0b0, 0x2a1810, 0.65));
-  const key = new THREE.DirectionalLight(0xffc070, 2.6);
-  key.position.set(-400, 280, 220);
+  // Cool epic sunset lighting
+  scene.add(new THREE.AmbientLight(0xffd0e8, 0.35));
+  scene.add(new THREE.HemisphereLight(0xffa0c8, 0x1a1028, 0.55));
+  const key = new THREE.DirectionalLight(0xff7a50, 2.4);
+  key.position.set(-180, 90, 40);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffe0b0, 0.95);
-  fill.position.set(300, 180, 400);
+  const fill = new THREE.DirectionalLight(0xc060ff, 0.7);
+  fill.position.set(120, 60, 160);
   scene.add(fill);
-  const front = new THREE.DirectionalLight(0xfff0d0, 0.85);
-  front.position.set(80, 120, 500);
-  scene.add(front);
-  const rim = new THREE.PointLight(0xffd080, 1.8, 900);
-  rim.position.set(layout.opera.x + 40, 80, layout.opera.z + 60);
+  const rim = new THREE.PointLight(0xff60a0, 1.6, 400);
+  rim.position.set(40, 50, 80);
   scene.add(rim);
 
   const { mesh: water, material: waterMat } = makeWater();
   scene.add(water);
 
-  // Soft land plates — Rocks / Kirribilli / Quay — for geographic read
+  // Soft land plates — dark quay massing (behind / beside Opera)
   const landMat = new THREE.MeshStandardMaterial({
-    color: 0x3a3228,
+    color: 0x221c28,
     roughness: 0.9,
     metalness: 0.04,
-    emissive: 0x2a1810,
-    emissiveIntensity: 0.15,
+    emissive: 0x2a1420,
+    emissiveIntensity: 0.14,
   });
-  const land = (x: number, z: number, w: number, d: number, y = 1.2) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, y, d), landMat);
-    m.position.set(x, y / 2 - 0.2, z);
-    scene.add(m);
-  };
-  // The Rocks / Dawes Point (south of bridge)
-  land(layout.bridgeS.x + 40, layout.bridgeS.z + 120, 280, 220, 2.5);
-  // Kirribilli / north shore
-  land(layout.bridgeN.x + 60, layout.bridgeN.z - 80, 320, 200, 2.2);
-  // Circular Quay foreshore
-  land(layout.quay.x - 30, layout.quay.z + 40, 260, 160, 1.8);
-  // Farm Cove / Domain side east of Opera
-  land(layout.opera.x + 140, layout.opera.z + 80, 200, 180, 1.5);
+  const landE = new THREE.Mesh(new THREE.BoxGeometry(140, 2.2, 100), landMat);
+  landE.position.set(110, 0.8, 50);
+  scene.add(landE);
+  const landW = new THREE.Mesh(new THREE.BoxGeometry(90, 2, 70), landMat);
+  landW.position.set(-90, 0.6, 45);
+  scene.add(landW);
 
-  const [operaRoot, bridgeRoot] = await Promise.all([
-    loadGltf("/models/opera-house.glb"),
-    loadGltf("/models/harbour-bridge.glb"),
-  ]);
-
-  // ——— Opera House (Bennelong Point) ———
-  // Raw photogrammetry ~34×3.65×20 (Opera + East Quay chunk). Scale so
-  // sail height ≈ 55m; footprint is large — cameras stay outside the AABB.
-  warmKeepTextures(operaRoot);
-  const operaSize = groundAndScale(operaRoot, 55 / 3.65);
-  const opera = new THREE.Group();
-  opera.add(operaRoot);
-  // Face harbour / Circular Quay (south-west vantage)
-  opera.rotation.y = -0.28;
-  opera.position.set(layout.opera.x, 0, layout.opera.z);
+  const opera = makeStylisedOpera();
+  opera.position.set(0, 0, 0);
+  // Keep shells facing SE camera (silhouette readable)
+  opera.rotation.y = 0.08;
   scene.add(opera);
 
-  // ——— Harbour Bridge (N–S span, real pylons) ———
-  applyWarmSteel(bridgeRoot);
-  // Model span along X ≈ 500 units → real ~511m
-  groundAndScale(bridgeRoot, layout.bridgeSpanM / 500);
-  const bridge = new THREE.Group();
-  bridge.add(bridgeRoot);
-  bridge.rotation.y = layout.bridgeYaw;
-  bridge.position.set(layout.bridge.x, 0, layout.bridge.z);
-  scene.add(bridge);
-
-  // Ferries — open water between Quay, Opera, and Bridge
+  // Ferries — keep small so Opera stays the hero
   const ferries = makeFerries();
-  // Scale boats for metre scene (~25–35m ferries)
   for (const f of ferries.children) {
-    f.scale.setScalar(28);
+    f.scale.setScalar(12);
   }
-  // Re-path ferries in harbour metres
   const ferryLanes = [
-    {
-      cx: (layout.quay.x + layout.opera.x) * 0.5,
-      cz: (layout.quay.z + layout.opera.z) * 0.5 + 40,
-      rx: 180,
-      rz: 70,
-      speed: 0.12,
-      phase: 0.3,
-    },
-    {
-      cx: (layout.opera.x + layout.bridge.x) * 0.45,
-      cz: (layout.opera.z + layout.bridge.z) * 0.55,
-      rx: 220,
-      rz: 90,
-      speed: 0.09,
-      phase: 2.2,
-    },
-    {
-      cx: layout.quay.x + 40,
-      cz: layout.quay.z - 80,
-      rx: 140,
-      rz: 55,
-      speed: 0.14,
-      phase: 4.1,
-    },
+    { cx: -55, cz: 85, rx: 100, rz: 40, speed: 0.12, phase: 0.4 },
+    { cx: 60, cz: 70, rx: 80, rz: 32, speed: 0.09, phase: 2.1 },
+    { cx: 15, cz: 110, rx: 60, rz: 26, speed: 0.14, phase: 4.0 },
   ];
   ferries.children.forEach((child, i) => {
     child.userData = ferryLanes[i] ?? ferryLanes[0];
   });
   scene.add(ferries);
 
-  // Soft golden skim on the water near Opera
-  const glow = new THREE.Mesh(
-    new THREE.CircleGeometry(380, 64),
-    new THREE.MeshBasicMaterial({
-      color: 0xd87838,
-      transparent: true,
-      opacity: 0.14,
-      depthWrite: false,
-    }),
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.set(layout.opera.x, 0.4, layout.opera.z);
-  scene.add(glow);
+  // Orbit — user can gently drag around the model
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.enablePan = false;
+  controls.minDistance = 80;
+  controls.maxDistance = 260;
+  controls.minPolarAngle = Math.PI * 0.3;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.4;
+  controls.target.set(0, 24, 0);
+  // Slightly elevated SE view — sail silhouettes face the camera
+  camera.position.set(70, 55, 145);
+  controls.update();
 
-  // Framing from Circular Quay water looking north: Bridge N–S on the
-  // left (Dawes↔Milsons), Opera on the right (Bennelong), ~650m apart —
-  // not a stacked collage. Stay south of the Opera AABB after scale.
-  const southClear = layout.opera.z + operaSize.z * 0.55 + 80;
-  const camFrom = new THREE.Vector3(
-    layout.quay.x + 220,
-    160,
-    Math.max(layout.quay.z + 200, southClear + 120),
-  );
-  const camHold = new THREE.Vector3(
-    layout.quay.x + 160,
-    72,
-    Math.max(layout.quay.z + 40, southClear),
-  );
-  const camDepart = new THREE.Vector3(
-    layout.quay.x + 280,
-    200,
-    layout.quay.z + 360,
-  );
-  const lookFrom = new THREE.Vector3(
-    layout.opera.x * 0.5 + layout.bridge.x * 0.5,
-    45,
-    layout.opera.z * 0.45 + layout.bridge.z * 0.55,
-  );
-  const lookHold = new THREE.Vector3(
-    layout.opera.x * 0.62 + layout.bridge.x * 0.38,
-    32,
-    layout.opera.z * 0.55 + layout.bridge.z * 0.45,
-  );
-  const lookDepart = new THREE.Vector3(
-    (layout.opera.x + layout.bridge.x) * 0.5,
-    40,
-    (layout.opera.z + layout.bridge.z) * 0.5,
-  );
-  const look = new THREE.Vector3();
-  const camPos = new THREE.Vector3().copy(camFrom);
-
-  let progress = 0;
+  let progress = 1;
   let departT = 0;
   let departing = false;
   let departResolve: (() => void) | null = null;
-  const SWOOP_DURATION = 6.5;
-  const DEPART_DURATION = 1.7;
+  const DEPART_DURATION = 1.5;
+  const camHold = camera.position.clone();
+  const lookHold = controls.target.clone();
+  const camDepart = new THREE.Vector3(160, 140, 220);
+  const lookDepart = new THREE.Vector3(0, 30, 0);
 
   const tick = (elapsed: number, dt: number) => {
     waterMat.uniforms.uTime.value = elapsed;
-
-    if (departing) {
-      departT = Math.min(1, departT + dt / DEPART_DURATION);
-      const e = easeInOutCubic(departT);
-      camPos.lerpVectors(camHold, camDepart, e);
-      look.lerpVectors(lookHold, lookDepart, e);
-      camera.position.copy(camPos);
-      camera.lookAt(look);
-      if (departT >= 1 && departResolve) {
-        const done = departResolve;
-        departResolve = null;
-        done();
-      }
-    } else {
-      progress = Math.min(1, elapsed / SWOOP_DURATION);
-      const e = easeInOutCubic(progress);
-      camPos.lerpVectors(camFrom, camHold, e);
-      if (progress >= 1) {
-        const roam = (elapsed - SWOOP_DURATION) * 0.06;
-        camPos.set(
-          camHold.x + Math.sin(roam) * 8,
-          camHold.y + Math.sin(roam * 0.5) * 2,
-          camHold.z + Math.cos(roam * 0.7) * 6,
-        );
-      }
-      look.lerpVectors(lookFrom, lookHold, e);
-      camera.position.copy(camPos);
-      camera.lookAt(look);
-    }
+    rim.intensity = 1.4 + Math.sin(elapsed * 0.5) * 0.25;
 
     for (const ferry of ferries.children) {
       const { cx, cz, rx, rz, speed, phase } = ferry.userData as {
@@ -421,11 +239,27 @@ export async function createHarbourScene(
       const z = cz + Math.sin(a) * rz;
       const dx = -Math.sin(a) * rx;
       const dz = Math.cos(a) * rz;
-      ferry.position.set(x, 1.2 + Math.sin(elapsed * 1.2 + phase) * 0.3, z);
+      ferry.position.set(x, 1.1 + Math.sin(elapsed * 1.1 + phase) * 0.25, z);
       ferry.rotation.y = Math.atan2(dx, dz);
     }
 
-    rim.intensity = 1.6 + Math.sin(elapsed * 0.45) * 0.2;
+    if (departing) {
+      controls.autoRotate = false;
+      controls.enabled = false;
+      departT = Math.min(1, departT + dt / DEPART_DURATION);
+      const e = easeInOutCubic(departT);
+      camera.position.lerpVectors(camHold, camDepart, e);
+      controls.target.lerpVectors(lookHold, lookDepart, e);
+      camera.lookAt(controls.target);
+      if (departT >= 1 && departResolve) {
+        const done = departResolve;
+        departResolve = null;
+        done();
+      }
+    } else {
+      controls.update();
+    }
+
     renderer.render(scene, camera);
   };
 
@@ -437,8 +271,8 @@ export async function createHarbourScene(
       }
       departing = true;
       departT = 0;
-      camPos.copy(camHold);
-      look.copy(lookHold);
+      camHold.copy(camera.position);
+      lookHold.copy(controls.target);
       departResolve = resolve;
       window.setTimeout(() => {
         if (departResolve) {
@@ -456,6 +290,7 @@ export async function createHarbourScene(
   };
 
   const dispose = () => {
+    controls.dispose();
     renderer.dispose();
     scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
@@ -470,6 +305,7 @@ export async function createHarbourScene(
     renderer,
     scene,
     camera,
+    controls,
     tick,
     getProgress: () => progress,
     beginDepart,

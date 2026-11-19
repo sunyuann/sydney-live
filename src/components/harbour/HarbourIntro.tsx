@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createHarbourScene } from "./createHarbourScene";
 
 interface HarbourIntroProps {
   onComplete: () => void;
@@ -9,68 +10,100 @@ interface HarbourIntroProps {
 }
 
 /**
- * Opera-first cinematic: real Sydney harbour drone footage (golden open →
- * Opera on the water), then Enter city → MapLibre. Bridge optional in frame.
+ * Interactive stylised harbour model — Opera hero, epic cool sunset,
+ * gentle drag orbit. Enter city → MapLibre.
  */
 export function HarbourIntro({
   onComplete,
-  autoMs = 45000,
+  autoMs = 50000,
 }: HarbourIntroProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const handleRef = useRef<Awaited<
+    ReturnType<typeof createHarbourScene>
+  > | null>(null);
   const doneRef = useRef(false);
   const [fading, setFading] = useState(false);
   const [visible, setVisible] = useState(true);
   const [uiReady, setUiReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [entering, setEntering] = useState(false);
-  const [departing, setDeparting] = useState(false);
 
-  const finish = () => {
+  const finish = async () => {
     if (doneRef.current) return;
     doneRef.current = true;
     setEntering(true);
-    setDeparting(true);
 
-    const video = videoRef.current;
-    if (video) {
-      // Soft pull-back feel before map handoff
-      try {
-        video.playbackRate = 0.85;
-      } catch {
-        /* ignore */
-      }
+    try {
+      await handleRef.current?.beginDepart();
+    } catch {
+      /* still hand off */
     }
 
-    window.setTimeout(() => setFading(true), 280);
+    setFading(true);
     window.setTimeout(() => {
       setVisible(false);
       onComplete();
-    }, 1100);
+    }, 900);
   };
 
   useEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+
+    let cancelled = false;
+    let raf = 0;
+    let start = 0;
+    let last = 0;
     let auto = 0;
-    let readyTimer = 0;
-    const video = videoRef.current;
-    if (!video) return;
 
-    const onReady = () => {
-      setLoading(false);
-      void video.play().catch(() => {
-        /* autoplay may require muted — already muted */
-      });
-      readyTimer = window.setTimeout(() => setUiReady(true), 400);
+    const resize = () => {
+      const { clientWidth: w, clientHeight: h } = wrap;
+      handleRef.current?.resize(w, h);
     };
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
 
-    if (video.readyState >= 2) onReady();
-    else video.addEventListener("loadeddata", onReady, { once: true });
-
-    auto = window.setTimeout(() => finish(), autoMs);
+    (async () => {
+      try {
+        const handle = await createHarbourScene(canvas);
+        if (cancelled) {
+          handle.dispose();
+          return;
+        }
+        handleRef.current = handle;
+        setLoading(false);
+        resize();
+        start = performance.now();
+        last = start;
+        const loop = (now: number) => {
+          const elapsed = (now - start) / 1000;
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          handleRef.current?.tick(elapsed, dt);
+          raf = requestAnimationFrame(loop);
+        };
+        raf = requestAnimationFrame(loop);
+        window.setTimeout(() => setUiReady(true), 350);
+        auto = window.setTimeout(() => {
+          void finish();
+        }, autoMs);
+      } catch {
+        if (!cancelled) {
+          setLoading(false);
+          void finish();
+        }
+      }
+    })();
 
     return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
       window.clearTimeout(auto);
-      window.clearTimeout(readyTimer);
-      video.pause();
+      ro.disconnect();
+      handleRef.current?.dispose();
+      handleRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-once intro
   }, []);
@@ -79,32 +112,17 @@ export function HarbourIntro({
 
   return (
     <div
+      ref={wrapRef}
       className={`harbour-intro absolute inset-0 z-30 overflow-hidden transition-opacity duration-[900ms] ease-out ${
         fading ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
       role="dialog"
       aria-label="Sydney Harbour"
     >
-      <div
-        className={`harbour-drone-stage absolute inset-0 ${
-          departing ? "harbour-drone-depart" : "harbour-drone-drift"
-        }`}
-      >
-        <video
-          ref={videoRef}
-          className="harbour-drone-video absolute inset-0 h-full w-full object-cover"
-          autoPlay
-          muted
-          playsInline
-          loop
-          preload="auto"
-          poster="/intro/opera-drone-poster.jpg"
-          aria-hidden
-        >
-          <source src="/intro/opera-drone.webm" type="video/webm" />
-          <source src="/intro/opera-drone.mp4" type="video/mp4" />
-        </video>
-      </div>
+      <canvas
+        ref={canvasRef}
+        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
+      />
 
       <div
         className="harbour-intro-veil pointer-events-none absolute inset-0"
@@ -137,6 +155,13 @@ export function HarbourIntro({
         <p className="max-w-[28ch] font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)] sm:text-[0.95rem]">
           Sydney at its best.
         </p>
+        <p
+          className={`mt-1 font-[family-name:var(--font-body)] text-xs tracking-wide text-[var(--text-muted)] transition-opacity duration-700 ${
+            uiReady ? "opacity-60" : "opacity-0"
+          }`}
+        >
+          Drag to orbit
+        </p>
       </div>
 
       <div
@@ -146,7 +171,7 @@ export function HarbourIntro({
       >
         <button
           type="button"
-          onClick={finish}
+          onClick={() => void finish()}
           disabled={entering}
           className="skip-intro-btn pointer-events-auto font-[family-name:var(--font-body)]"
         >
@@ -154,7 +179,7 @@ export function HarbourIntro({
         </button>
         <button
           type="button"
-          onClick={finish}
+          onClick={() => void finish()}
           disabled={entering}
           className="enter-city-btn pointer-events-auto font-[family-name:var(--font-display)]"
         >
