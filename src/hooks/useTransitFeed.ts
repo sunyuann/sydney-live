@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { refreshCityMood } from "@/lib/cityMood";
+import { VehicleGlider, type GlideVehicle } from "@/lib/transit/interpolate";
+import type { TransitSnapshot, TransitSourceReport } from "@/lib/transit/types";
+
+const POLL_MS = 7000;
+
+export interface TransitFeedState {
+  vehicles: GlideVehicle[];
+  sources: TransitSourceReport[];
+  networkHealth: TransitSnapshot["networkHealth"];
+  feedMode: TransitSnapshot["mode"];
+  loading: boolean;
+  error: string | null;
+  lastAt: number | null;
+}
+
+export function useTransitFeed(enabled = true): TransitFeedState {
+  const [vehicles, setVehicles] = useState<GlideVehicle[]>([]);
+  const [sources, setSources] = useState<TransitSourceReport[]>([]);
+  const [networkHealth, setNetworkHealth] =
+    useState<TransitSnapshot["networkHealth"]>("demo");
+  const [feedMode, setFeedMode] =
+    useState<TransitSnapshot["mode"]>("demo");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastAt, setLastAt] = useState<number | null>(null);
+
+  const gliderRef = useRef(new VehicleGlider(POLL_MS + 500));
+  const rafRef = useRef(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    let cancelled = false;
+    let pollTimer = 0;
+
+    let lastDraw = 0;
+    const tickDraw = (now: number) => {
+      if (cancelled) return;
+      // ~20 fps glide samples — smooth without flooding React
+      if (now - lastDraw >= 50) {
+        lastDraw = now;
+        setVehicles(gliderRef.current.sample(now));
+      }
+      rafRef.current = requestAnimationFrame(tickDraw);
+    };
+    rafRef.current = requestAnimationFrame(tickDraw);
+
+    const poll = async () => {
+      try {
+        const res = await fetch("/api/transit", { cache: "no-store" });
+        if (!res.ok) throw new Error(`Transit HTTP ${res.status}`);
+        const data = (await res.json()) as TransitSnapshot;
+        if (cancelled) return;
+
+        gliderRef.current.push(data.vehicles, performance.now());
+        setSources(data.sources);
+        setNetworkHealth(data.networkHealth);
+        setFeedMode(data.mode);
+        setLastAt(data.at);
+        setError(null);
+        setLoading(false);
+
+        // Wire Stage 2 network health into cityMood
+        refreshCityMood({ networkHealth: data.networkHealth });
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Transit feed failed");
+        setLoading(false);
+        refreshCityMood({ networkHealth: "offline" });
+      }
+    };
+
+    void poll();
+    pollTimer = window.setInterval(() => void poll(), POLL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(pollTimer);
+      cancelAnimationFrame(rafRef.current);
+      gliderRef.current.clear();
+    };
+  }, [enabled]);
+
+  return {
+    vehicles,
+    sources,
+    networkHealth,
+    feedMode,
+    loading,
+    error,
+    lastAt,
+  };
+}

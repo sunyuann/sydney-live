@@ -1,17 +1,77 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { SydneyMap } from "@/components/SydneyMap";
 import { AtmosphericShell } from "@/components/AtmosphericShell";
+import { TransitDeck } from "@/components/transit/TransitDeck";
+import { TransitPanel } from "@/components/transit/TransitPanel";
+import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
+import { useTransitFeed } from "@/hooks/useTransitFeed";
+import {
+  DEFAULT_MODE_VISIBILITY,
+  type ModeVisibility,
+  type TransitMode,
+} from "@/lib/transit/types";
+import type { GlideVehicle } from "@/lib/transit/interpolate";
 
 /**
- * Stage 1 — city map only. Harbour intro (video / model / orbit) skipped;
- * first paint is MapLibre + atmospheric chrome.
+ * Stage 2 — city map + live transit layer (demo GTFS-RT or TfNSW proxy).
  */
 export function HomeClient() {
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [visibility, setVisibility] = useState<ModeVisibility>(
+    DEFAULT_MODE_VISIBILITY,
+  );
+  const [hover, setHover] = useState<{
+    vehicle: GlideVehicle | null;
+    x: number;
+    y: number;
+  }>({ vehicle: null, x: 0, y: 0 });
+
+  const feed = useTransitFeed(true);
+
+  const onToggle = useCallback((mode: TransitMode) => {
+    setVisibility((v) => ({ ...v, [mode]: !v[mode] }));
+  }, []);
+
+  const onHover = useCallback(
+    (vehicle: GlideVehicle | null, x: number, y: number) => {
+      setHover({ vehicle, x, y });
+    },
+    [],
+  );
+
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)]">
-      <SydneyMap className="absolute inset-0 h-full w-full" />
-      <AtmosphericShell visible />
+      <SydneyMap className="absolute inset-0 h-full w-full" onReady={setMap} />
+      <TransitDeck
+        map={map}
+        vehicles={feed.vehicles}
+        visibility={visibility}
+        onHover={onHover}
+      />
+      <AtmosphericShell
+        visible
+        networkHealth={feed.networkHealth}
+        transitSlot={
+          <TransitPanel
+            visibility={visibility}
+            onToggle={onToggle}
+            vehicles={feed.vehicles}
+            sources={feed.sources}
+            networkHealth={feed.networkHealth}
+            feedMode={feed.feedMode}
+            loading={feed.loading}
+            error={feed.error}
+          />
+        }
+      />
+      <VehicleTooltip
+        vehicle={hover.vehicle}
+        x={hover.x}
+        y={hover.y}
+      />
     </main>
   );
 }

@@ -297,7 +297,8 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
           42,
         ],
         "circle-color": ["get", "glow"],
-        "circle-opacity": 0.1,
+        // Soft-hidden — user may remove landmark dots later
+        "circle-opacity": 0.04,
         "circle-blur": 1,
       },
     });
@@ -319,7 +320,7 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
           20,
         ],
         "circle-color": ["get", "glow"],
-        "circle-opacity": 0.28,
+        "circle-opacity": 0.1,
         "circle-blur": 0.75,
       },
     });
@@ -341,10 +342,10 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
           5,
         ],
         "circle-color": ["get", "color"],
-        "circle-opacity": 0.95,
-        "circle-stroke-width": 1.25,
+        "circle-opacity": 0.35,
+        "circle-stroke-width": 1,
         "circle-stroke-color": ["get", "glow"],
-        "circle-stroke-opacity": 0.85,
+        "circle-stroke-opacity": 0.3,
       },
     });
   }
