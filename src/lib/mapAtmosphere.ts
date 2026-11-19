@@ -11,41 +11,42 @@ import { buildingPaintForMood } from "@/lib/sunLighting";
 export const BUILDING_LAYER_ID = "sydney-3d-buildings";
 export const LANDMARK_SOURCE_ID = "sydney-landmarks";
 export const LANDMARK_GLOW_LAYER_ID = "sydney-landmark-glow";
+export const LANDMARK_HALO_LAYER_ID = "sydney-landmark-halo";
 export const LANDMARK_CORE_LAYER_ID = "sydney-landmark-core";
 
 /** Soft dusk / night city palette — intentional monitor look, not raw OSM. */
 const BASE_PAINT: Record<string, Record<string, unknown>> = {
-  background: { "background-color": "#070d16" },
+  background: { "background-color": "#060b14" },
   water: {
-    "fill-color": "#0a1524",
-    "fill-opacity": 0.95,
+    "fill-color": "#07101c",
+    "fill-opacity": 1,
   },
   waterway: {
-    "line-color": "#0c1a2c",
-    "line-opacity": 0.55,
+    "line-color": "#0a1624",
+    "line-opacity": 0.4,
   },
   landcover_grass: {
-    "fill-color": "#101820",
-    "fill-opacity": 0.35,
+    "fill-color": "#0c141c",
+    "fill-opacity": 0.3,
   },
   landcover_wood: {
-    "fill-color": "#0e161c",
-    "fill-opacity": 0.4,
+    "fill-color": "#0a1218",
+    "fill-opacity": 0.35,
   },
   park: {
-    "fill-color": "#101a22",
-    "fill-opacity": 0.45,
+    "fill-color": "#0d161e",
+    "fill-opacity": 0.4,
   },
   landuse_residential: {
-    "fill-color": "#0c121a",
-    "fill-opacity": 0.5,
+    "fill-color": "#0a1018",
+    "fill-opacity": 0.45,
   },
 };
 
-const ROAD_LINE_COLOR = "#1a2838";
-const ROAD_CASING_COLOR = "#121c28";
-const LABEL_COLOR = "#6a8498";
-const LABEL_HALO = "#070d16";
+const ROAD_LINE_COLOR = "#152030";
+const ROAD_CASING_COLOR = "#0e1620";
+const LABEL_COLOR = "#5a7388";
+const LABEL_HALO = "#060b14";
 
 function safeSetPaint(
   map: MapLibreMap,
@@ -55,7 +56,6 @@ function safeSetPaint(
 ): void {
   if (!map.getLayer(layerId)) return;
   try {
-    // OpenFreeMap layer paint keys vary; cast keeps the restyle resilient.
     map.setPaintProperty(layerId, prop as never, value as never);
   } catch {
     /* layer type mismatch — skip */
@@ -97,26 +97,56 @@ export function applyCityBaseStyle(map: MapLibreMap): void {
       (id.includes("road") ||
         id.includes("bridge") ||
         id.includes("tunnel") ||
-        id.includes("highway"))
+        id.includes("highway") ||
+        id.includes("path") ||
+        id.includes("street"))
     ) {
+      // Hide minor road noise; keep only major arteries faintly.
+      const minor =
+        id.includes("minor") ||
+        id.includes("service") ||
+        id.includes("path") ||
+        id.includes("pedestrian") ||
+        id.includes("track") ||
+        id.includes("pier");
+      if (minor) {
+        safeSetLayout(map, id, "visibility", "none");
+        continue;
+      }
       if (id.includes("casing") || id.includes("case")) {
         safeSetPaint(map, id, "line-color", ROAD_CASING_COLOR);
-        safeSetPaint(map, id, "line-opacity", 0.35);
+        safeSetPaint(map, id, "line-opacity", 0.22);
       } else {
         safeSetPaint(map, id, "line-color", ROAD_LINE_COLOR);
-        safeSetPaint(map, id, "line-opacity", 0.55);
+        safeSetPaint(map, id, "line-opacity", 0.4);
       }
     }
 
     if (layer.type === "symbol") {
-      safeSetPaint(map, id, "text-color", LABEL_COLOR);
-      safeSetPaint(map, id, "text-halo-color", LABEL_HALO);
-      safeSetPaint(map, id, "text-halo-width", 1.2);
-      safeSetPaint(map, id, "text-opacity", 0.55);
-      safeSetPaint(map, id, "icon-opacity", 0.4);
+      // Hide most labels — keep only place / water names faintly.
+      const keep =
+        id.includes("place") ||
+        id.includes("water") ||
+        id.includes("harbour") ||
+        id.includes("bay");
+      if (!keep) {
+        safeSetLayout(map, id, "visibility", "none");
+      } else {
+        safeSetPaint(map, id, "text-color", LABEL_COLOR);
+        safeSetPaint(map, id, "text-halo-color", LABEL_HALO);
+        safeSetPaint(map, id, "text-halo-width", 1.4);
+        safeSetPaint(map, id, "text-opacity", 0.42);
+        safeSetPaint(map, id, "icon-opacity", 0.25);
+      }
     }
 
-    if (id.includes("rail") || id.includes("aeroway") || id.includes("boundary")) {
+    if (
+      id.includes("rail") ||
+      id.includes("aeroway") ||
+      id.includes("boundary") ||
+      id.includes("housenumber") ||
+      id.includes("poi")
+    ) {
       safeSetLayout(map, id, "visibility", "none");
     }
   }
@@ -124,7 +154,6 @@ export function applyCityBaseStyle(map: MapLibreMap): void {
 
 /**
  * Extrude only larger massing — filter out tiny footprints that read as noise.
- * Prefer real heights when present; soft slate colours.
  */
 export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void {
   const paint = buildingPaintForMood(mood);
@@ -142,21 +171,36 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
     0,
   ] as ExpressionSpecification;
 
+  // Stricter: prefer tall massing; unknown-height footprints only at close zoom.
   const filter = [
     "all",
     ["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false],
     [
       "any",
-      [">", heightExpr, 18],
-      ["all", [">=", ["zoom"], 15], [">", heightExpr, 10]],
+      [">", heightExpr, 24],
+      ["all", [">=", ["zoom"], 14.8], [">", heightExpr, 14]],
       [
         "all",
         ["!", ["has", "render_height"]],
         ["!", ["has", "height"]],
-        [">=", ["zoom"], 15.5],
+        [">=", ["zoom"], 16],
       ],
     ],
   ] as FilterSpecification;
+
+  const colorRamp: ExpressionSpecification = [
+    "interpolate",
+    ["linear"],
+    heightExpr,
+    14,
+    paint.color,
+    60,
+    paint.color,
+    140,
+    "#8fa4b4",
+    220,
+    "#a8bccc",
+  ];
 
   if (!map.getLayer(BUILDING_LAYER_ID)) {
     const beforeId = map
@@ -169,30 +213,22 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
         type: "fill-extrusion",
         source: "openmaptiles",
         "source-layer": "building",
-        minzoom: 13.5,
+        minzoom: 13.8,
         filter,
         paint: {
-          "fill-extrusion-color": [
-            "interpolate",
-            ["linear"],
-            heightExpr,
-            18,
-            paint.color,
-            80,
-            paint.color,
-            180,
-            "#a8bcc8",
-          ],
+          "fill-extrusion-color": colorRamp,
           "fill-extrusion-opacity": paint.opacity,
           "fill-extrusion-vertical-gradient": true,
           "fill-extrusion-height": [
             "interpolate",
             ["linear"],
             ["zoom"],
-            13.5,
-            0,
+            12.8,
+            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.35],
+            13.6,
+            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.75],
             14.2,
-            ["case", [">", heightExpr, 0], heightExpr, 22],
+            ["case", [">", heightExpr, 0], heightExpr, 28],
           ],
           "fill-extrusion-base": [
             "case",
@@ -208,17 +244,7 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
     );
   } else {
     map.setFilter(BUILDING_LAYER_ID, filter);
-    map.setPaintProperty(BUILDING_LAYER_ID, "fill-extrusion-color", [
-      "interpolate",
-      ["linear"],
-      heightExpr,
-      18,
-      paint.color,
-      80,
-      paint.color,
-      180,
-      "#a8bcc8",
-    ]);
+    map.setPaintProperty(BUILDING_LAYER_ID, "fill-extrusion-color", colorRamp);
     map.setPaintProperty(
       BUILDING_LAYER_ID,
       "fill-extrusion-opacity",
@@ -254,6 +280,28 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
     (map.getSource(LANDMARK_SOURCE_ID) as GeoJSONSource).setData(geojson);
   }
 
+  if (!map.getLayer(LANDMARK_HALO_LAYER_ID)) {
+    map.addLayer({
+      id: LANDMARK_HALO_LAYER_ID,
+      type: "circle",
+      source: LANDMARK_SOURCE_ID,
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          22,
+          16,
+          42,
+        ],
+        "circle-color": ["get", "glow"],
+        "circle-opacity": 0.1,
+        "circle-blur": 1,
+      },
+    });
+  }
+
   if (!map.getLayer(LANDMARK_GLOW_LAYER_ID)) {
     map.addLayer({
       id: LANDMARK_GLOW_LAYER_ID,
@@ -265,13 +313,13 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
           ["linear"],
           ["zoom"],
           12,
-          14,
+          10,
           16,
-          28,
+          20,
         ],
         "circle-color": ["get", "glow"],
-        "circle-opacity": 0.22,
-        "circle-blur": 0.85,
+        "circle-opacity": 0.28,
+        "circle-blur": 0.75,
       },
     });
   }
@@ -287,15 +335,15 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
           ["linear"],
           ["zoom"],
           12,
-          3.5,
+          3,
           16,
-          6,
+          5,
         ],
         "circle-color": ["get", "color"],
-        "circle-opacity": 0.9,
-        "circle-stroke-width": 1.5,
+        "circle-opacity": 0.95,
+        "circle-stroke-width": 1.25,
         "circle-stroke-color": ["get", "glow"],
-        "circle-stroke-opacity": 0.7,
+        "circle-stroke-opacity": 0.85,
       },
     });
   }

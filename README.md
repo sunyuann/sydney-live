@@ -37,7 +37,7 @@ No Mapbox token. No TfNSW key. No weather API key.
 ## Demo mode
 
 - Map tiles: public OpenFreeMap (`tiles.openfreemap.org`) — no key.
-- Harbour intro: procedural Three.js scene (no external 3D assets / no licence fetch).
+- Harbour intro: procedural Three.js scene (Opera House sails + Bridge silhouette). No third-party GLTF — avoided licence ambiguity; still zero keys.
 - Lighting: computed from the clock and Sydney coordinates.
 - Weather / sunset score / network health: placeholders on `cityMood` until later stages.
 - **TfNSW API key arrives in a later stage** for live transit. Do not put secrets in the client.

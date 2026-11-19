@@ -45,23 +45,20 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     const map = new MapLibreMap({
       container: containerRef.current,
       style: OPENFREEMAP_DARK_STYLE,
-      // Start slightly wider over the harbour; city arrival eases in after intro.
-      center: [151.214, -33.855],
-      zoom: 13.2,
-      pitch: 42,
-      bearing: -12,
+      center: SYDNEY.harbourOverview.center,
+      zoom: SYDNEY.harbourOverview.zoom,
+      pitch: SYDNEY.harbourOverview.pitch,
+      bearing: SYDNEY.harbourOverview.bearing,
       attributionControl: false,
-      maxPitch: 68,
-      // Smoother feel
+      maxPitch: 65,
       dragRotate: true,
       pitchWithRotate: true,
-      fadeDuration: 400,
+      fadeDuration: 600,
     });
 
-    // Calmer inertia / interaction
     map.dragPan.enable();
-    map.scrollZoom.setZoomRate(1 / 200);
-    map.scrollZoom.setWheelZoomRate(1 / 450);
+    map.scrollZoom.setZoomRate(1 / 220);
+    map.scrollZoom.setWheelZoomRate(1 / 500);
 
     map.addControl(
       new AttributionControl({ compact: true }),
@@ -102,24 +99,25 @@ export function SydneyMap({ className, enterCity = false }: SydneyMapProps) {
     const fly = () => {
       if (enteredRef.current || !mapRef.current) return;
       enteredRef.current = true;
+      // Smooth cinematic pull into the city — easeInOut quint-ish.
       mapRef.current.easeTo({
         center: SYDNEY.cityArrival.center,
         zoom: SYDNEY.cityArrival.zoom,
         pitch: SYDNEY.cityArrival.pitch,
         bearing: SYDNEY.cityArrival.bearing,
         duration: SYDNEY.cityArrival.duration,
-        easing: (t) => 1 - Math.pow(1 - t, 3),
+        easing: (t) =>
+          t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2,
       });
     };
 
     if (readyRef.current) {
-      // Brief beat so the intro fade and map reveal overlap cleanly.
-      const t = window.setTimeout(fly, 180);
+      const t = window.setTimeout(fly, 280);
       return () => window.clearTimeout(t);
     }
 
     map.once("load", () => {
-      window.setTimeout(fly, 180);
+      window.setTimeout(fly, 280);
     });
   }, [enterCity]);
 

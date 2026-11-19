@@ -52,15 +52,16 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
         className="absolute inset-0 transition-[background] duration-[1600ms] ease-out"
         style={{
           background: `
-            radial-gradient(120% 80% at 50% -10%, ${horizonTint}40 0%, transparent 55%),
+            radial-gradient(120% 80% at 50% -10%, ${horizonTint}35 0%, transparent 55%),
             linear-gradient(180deg, ${overlayTint} 0%, transparent 42%, ${overlayTint} 100%)
           `,
         }}
         aria-hidden
       />
 
+      <div className="city-color-grade absolute inset-0" aria-hidden />
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
-      <div className="atmosphere-grain absolute inset-0 opacity-[0.06]" aria-hidden />
+      <div className="atmosphere-grain absolute inset-0 opacity-[0.05]" aria-hidden />
 
       <header
         className={`absolute inset-x-0 top-0 flex flex-col items-start gap-3 px-6 pt-8 sm:px-10 sm:pt-12 md:px-14 md:pt-14 transition-all duration-1000 ease-out ${

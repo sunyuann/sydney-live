@@ -3,66 +3,67 @@ import type { CityMood } from "@/lib/cityMood";
 
 /**
  * Drive MapLibre's classic light from Sydney solar position.
- * Position is [radial, azimuthal° from north, polar° from zenith].
- * Softened for a dusk/night monitor aesthetic.
+ * Softened + heavier fog for a dusk/night monitor aesthetic.
  */
 export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
   const elev = mood.solarElevationDeg;
   const above = elev > 0;
-  const polar = Math.max(12, Math.min(78, 90 - elev));
+  const polar = Math.max(14, Math.min(75, 90 - elev));
   const intensity = above
-    ? 0.22 + Math.min(0.38, elev / 70)
-    : 0.1 + Math.max(0, (elev + 18) / 50) * 0.16;
+    ? 0.18 + Math.min(0.32, elev / 75)
+    : 0.08 + Math.max(0, (elev + 18) / 55) * 0.14;
 
   const color =
     mood.timeOfDay === "golden"
-      ? "#ffb070"
+      ? "#e8a878"
       : mood.timeOfDay === "dawn"
-        ? "#ffd0a8"
+        ? "#e8c8b0"
         : mood.timeOfDay === "dusk"
-          ? "#8090c0"
+          ? "#7888a8"
           : mood.timeOfDay === "night"
-            ? "#6a88b0"
-            : "#d8e4f0";
+            ? "#5a7498"
+            : "#b8c8d8";
 
   map.setLight({
     anchor: "map",
     color,
     intensity,
-    position: [1.25, mood.solarAzimuthDeg, polar],
+    position: [1.35, mood.solarAzimuthDeg, polar],
   });
 
+  // Bias toward cinematic fog even in daylight demo hours.
   const nightish =
     mood.timeOfDay === "night" ||
     mood.timeOfDay === "dusk" ||
-    mood.timeOfDay === "golden";
+    mood.timeOfDay === "golden" ||
+    elev < 35;
 
   map.setSky({
-    "sky-color": nightish ? "#060c16" : mood.atmosphere.skyTint,
-    "sky-horizon-blend": nightish ? 0.72 : 0.85,
-    "horizon-color": nightish ? "#1a2a40" : mood.atmosphere.horizonTint,
-    "horizon-fog-blend": 0.82,
-    "fog-color": nightish ? "#0a1420" : mood.atmosphere.skyTint,
-    "fog-ground-blend": nightish ? 0.62 : 0.4,
-    "atmosphere-blend": nightish ? 0.88 : 0.55,
+    "sky-color": nightish ? "#050a12" : "#0a1828",
+    "sky-horizon-blend": 0.78,
+    "horizon-color": nightish ? "#162438" : "#1e3448",
+    "horizon-fog-blend": 0.88,
+    "fog-color": nightish ? "#080e18" : "#0c1824",
+    "fog-ground-blend": nightish ? 0.72 : 0.55,
+    "atmosphere-blend": nightish ? 0.92 : 0.7,
   });
 }
 
-/** Soft stylised massing colours — not bright Minecraft blocks. */
+/** Soft stylised massing colours — muted slate, not bright Minecraft. */
 export function buildingPaintForMood(mood: CityMood): {
   color: string;
   opacity: number;
 } {
   switch (mood.timeOfDay) {
     case "golden":
-      return { color: "#c49a72", opacity: 0.72 };
+      return { color: "#9a7e68", opacity: 0.58 };
     case "dawn":
-      return { color: "#a8b0bc", opacity: 0.68 };
+      return { color: "#7a8694", opacity: 0.55 };
     case "dusk":
-      return { color: "#6e7e96", opacity: 0.7 };
+      return { color: "#5a6a80", opacity: 0.56 };
     case "night":
-      return { color: "#5c6e82", opacity: 0.62 };
+      return { color: "#4a5a6e", opacity: 0.52 };
     default:
-      return { color: "#7a8fa3", opacity: 0.68 };
+      return { color: "#5c6e80", opacity: 0.55 };
   }
 }
