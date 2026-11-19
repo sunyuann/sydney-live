@@ -185,8 +185,9 @@ async function loadGltf(url: string): Promise<THREE.Group> {
 }
 
 /**
- * HD harbour vignette — Trepanier Opera House + upright Bridge on real
- * Sydney lat/lng layout (Circular Quay framing). Ferries on the water only.
+ * Harbour vignette — Trepanier Opera + upright Bridge on real Sydney
+ * lat/lng (Circular Quay framing). Ferries only. Free GLBs are geo-correct
+ * placeholders, not photoreal (see ATTRIBUTION / photoreal blocker).
  */
 export async function createHarbourScene(
   canvas: HTMLCanvasElement,
