@@ -218,7 +218,8 @@ body {
 }
 
 .harbour-drone-video {
-  filter: saturate(0.95) contrast(1.02) brightness(1.06);
+  /* Premium CGI push — already baked into plate; slight extra pop */
+  filter: saturate(1.12) contrast(1.08) brightness(1.02);
 }
 
 @keyframes harbour-drone-drift {
@@ -243,16 +244,34 @@ body {
 
 .harbour-intro-veil {
   background:
-    radial-gradient(ellipse 80% 65% at 50% 42%, transparent 48%, rgba(8, 14, 22, 0.22) 100%),
-    linear-gradient(180deg, rgba(12, 18, 28, 0.22) 0%, transparent 26%, rgba(8, 12, 18, 0.28) 100%);
+    radial-gradient(ellipse 78% 62% at 50% 48%, transparent 42%, rgba(40, 8, 28, 0.35) 100%),
+    linear-gradient(180deg, rgba(90, 20, 70, 0.28) 0%, transparent 34%, rgba(20, 8, 18, 0.4) 100%);
 }
 
 .harbour-intro-grade {
+  /* Epic CGI sunset wash — magenta → orange → gold */
   background:
-    linear-gradient(115deg, rgba(255, 190, 120, 0.06) 0%, transparent 42%),
-    linear-gradient(0deg, rgba(30, 55, 80, 0.06) 0%, transparent 38%);
+    linear-gradient(
+      180deg,
+      rgba(180, 40, 140, 0.34) 0%,
+      rgba(255, 90, 40, 0.18) 28%,
+      rgba(255, 170, 60, 0.1) 52%,
+      transparent 72%
+    ),
+    linear-gradient(115deg, rgba(255, 120, 40, 0.16) 0%, transparent 48%),
+    radial-gradient(ellipse 50% 35% at 42% 38%, rgba(255, 200, 80, 0.22), transparent 70%);
   mix-blend-mode: soft-light;
   pointer-events: none;
+  animation: harbour-sky-pulse 10s ease-in-out infinite alternate;
+}
+
+@keyframes harbour-sky-pulse {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .city-color-grade {

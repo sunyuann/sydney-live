@@ -25,7 +25,7 @@ npm start
 | Layer | Choice |
 | --- | --- |
 | App | Next.js App Router + TypeScript + Tailwind CSS |
-| Intro | Real Opera/harbour **drone cinematic** (Pexels) → Enter city → MapLibre |
+| Intro | Stylised Opera **epic-sunset** cinematic (CGI vibe) → Enter city → MapLibre |
 | Map | MapLibre GL (free OpenFreeMap vector tiles) |
 | Buildings | Filtered `fill-extrusion` massing + landmark glow markers |
 | Sun | `suncalc` → MapLibre light + sky from Sydney lat/lng |
@@ -37,26 +37,20 @@ No Mapbox token. No TfNSW key. No weather API key.
 ## Demo mode
 
 - Map tiles: public OpenFreeMap (`tiles.openfreemap.org`) — no key.
-- Harbour intro: real Sydney Opera / harbour **drone footage** (Pexels, graded cinematic) — Opera-first, real water; Bridge optional. Then **Enter city** → MapLibre. Zero API keys. Credits: [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md). Legacy GLB experiments remain under `public/models/` for reference.
+- Harbour intro: Opera-first **stylised CGI sunset** cinematic (Pexels plates, heavy magenta/orange/gold grade — intentionally “fake but premium”). Then **Enter city** → MapLibre. Zero API keys. Credits: [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md).
 - Lighting: Stage 1 demo forces a golden sunset look (`DEMO_LOOK`); solar elevation/azimuth stay real for later stages.
 - Weather / sunset score / network health: placeholders on `cityMood` until later stages.
 - **TfNSW API key arrives in a later stage** for live transit. Do not put secrets in the client.
 
 ## First load
 
-1. Opera-first drone cinematic — real harbour water, golden open, then aerial Opera.
+1. Opera-first stylised sunset cinematic — epic magenta / orange / gold sky (CGI vibe).
 2. **Enter city** (primary) pulls back into MapLibre. **Skip** or soft auto-continue.
 3. City continues golden-hour lighting from `cityMood` / solar position — “the city, lit by the real sun.”
 
 ### Intro footage
 
-See [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md) (Pexels).
-
-### Feasibility notes
-
-- **Blender / Unreal** offline render: not in this environment (no Blender/UE install, no GPU). Possible later on a GPU box with paid/clean assets.
-- **Photoreal 3D tiles** (Mapbox/Google): strongest live 3D path; needs API secrets — none bound yet.
-- **Shipped path:** real drone video intro (whoa-factor in first seconds) → MapLibre city shell.
+See [public/intro/ATTRIBUTION.md](public/intro/ATTRIBUTION.md) (Pexels + stylised grade).
 
 ## Project layout
 
