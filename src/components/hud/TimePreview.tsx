@@ -16,9 +16,9 @@ export function TimePreview({ value, onChange }: TimePreviewProps) {
   const minutes = live ? sydneyMinutesNow() : value.minutes;
 
   return (
-    <div className="glass-panel pointer-events-auto w-full max-w-sm px-4 py-3 sm:px-5">
+    <div className="glass-panel pointer-events-auto w-full max-w-sm px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">
+        <span className="hud-kicker">
           Time of day
         </span>
         <button

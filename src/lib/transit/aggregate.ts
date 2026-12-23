@@ -59,9 +59,9 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
   await Promise.all(
     TFNSW_FEEDS.map(async (feed) => {
       try {
-        const buf = await fetchTfNswFeed(feed.path, apiKey);
+        const { buffer } = await fetchTfNswFeed(feed, apiKey);
         const parsed = clipToSydney(
-          await parseGtfsRtVehicles(buf, feed.mode, feed.id),
+          await parseGtfsRtVehicles(buffer, feed.mode, feed.id),
         );
         vehicles.push(...parsed);
         sources.push({
@@ -112,13 +112,26 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
     return liveCache.set(snap, at);
   }
 
+  const seen = new Set<string>();
+  const deduped: Vehicle[] = [];
+  for (const v of vehicles) {
+    const entityId = v.id.includes(":")
+      ? v.id.slice(v.id.indexOf(":") + 1)
+      : v.id;
+    const key = `${v.mode}:${entityId}:${v.lat.toFixed(5)}:${v.lng.toFixed(5)}`;
+    if (seen.has(v.id) || seen.has(key)) continue;
+    seen.add(v.id);
+    seen.add(key);
+    deduped.push(v);
+  }
+
   const health = overallHealth(sources, false);
   const anyError = sources.some((s) => s.status === "error");
 
   const snap: TransitSnapshot = {
     at,
     mode: anyError ? "mixed" : "live",
-    vehicles,
+    vehicles: deduped,
     sources,
     alerts,
     keyed: true,

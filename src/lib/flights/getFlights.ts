@@ -1,6 +1,8 @@
 import { TtlCache } from "@/lib/cache";
+import { inSydneyBbox } from "@/lib/sydney";
 import { fetchAdsbLol } from "./adsb";
 import { buildDemoFlights } from "./demo";
+import { haversineKm } from "./phase";
 import type { FlightSnapshot } from "./types";
 
 /**
@@ -49,10 +51,28 @@ export async function getFlightSnapshot(): Promise<FlightSnapshot> {
     dailyCount += 1;
     const aircraft = await fetchAdsbLol();
     cache.setTtl(BASE_TTL_MS);
+    const airborne = aircraft.filter(
+      (a) => !a.onGround && inSydneyBbox(a.lng, a.lat),
+    );
+    const harbour = { lat: -33.868, lng: 151.215 };
+    const overHarbour = airborne.filter(
+      (a) => haversineKm(a.lat, a.lng, harbour.lat, harbour.lng) <= 28,
+    );
+    if (overHarbour.length < 3) {
+      const demo = buildDemoFlights(now);
+      const snap: FlightSnapshot = {
+        ...demo,
+        error:
+          airborne.length === 0
+            ? "No airborne ADS-B targets — demo flights"
+            : "Sparse ADS-B over the harbour — demo flights",
+      };
+      return cache.set(snap, now);
+    }
     const snap: FlightSnapshot = {
       at: now,
       source: "live",
-      aircraft,
+      aircraft: airborne,
     };
     return cache.set(snap, now);
   } catch (err) {

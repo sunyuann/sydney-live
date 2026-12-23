@@ -13,6 +13,8 @@ export {
 } from "./types";
 export {
   MODE_COLORS,
+  TRAIN_LINE_COLORS,
+  lineColorForRoute,
   MODE_LABELS,
   DELAY_AMBER_SEC,
   DELAY_RED_SEC,

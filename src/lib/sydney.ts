@@ -21,8 +21,8 @@ export const SYDNEY = {
    * North Shore, and a look toward the eastern beaches.
    */
   heroArrival: {
-    center: [151.228, -33.868] as [number, number],
-    zoom: 11.35,
+    center: [151.22, -33.888] as [number, number],
+    zoom: 10.95,
     pitch: 52,
     bearing: -28,
     duration: 4200,

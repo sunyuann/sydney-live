@@ -5,21 +5,64 @@ import type { TransitMode, Vehicle } from "./types";
  * Key from TFNSW_API_KEY env; never sent to the browser.
  *
  * Docs: https://opendata.transport.nsw.gov.au/
+ * v2 superseded v1 for Sydney Trains, Metro, and Inner West Light Rail.
  */
 
-const BASE = "https://api.transport.nsw.gov.au/v1/gtfs/vehiclepos";
-
-export const TFNSW_FEEDS: {
+export interface TfNswFeed {
   id: string;
   mode: TransitMode;
-  path: string;
-}[] = [
-  { id: "sydneytrains", mode: "train", path: "/sydneytrains" },
-  { id: "nswtrains", mode: "nsw_train", path: "/nswtrains" },
-  { id: "metro", mode: "metro", path: "/metro" },
-  { id: "lightrail", mode: "light_rail", path: "/lightrail" },
-  { id: "ferries", mode: "ferry", path: "/ferries" },
-  { id: "buses", mode: "bus", path: "/buses" },
+  /** Preferred URL first; later entries are documented fallbacks. */
+  urls: string[];
+}
+
+const V1 = "https://api.transport.nsw.gov.au/v1/gtfs/vehiclepos";
+const V2 = "https://api.transport.nsw.gov.au/v2/gtfs/vehiclepos";
+
+export const TFNSW_FEEDS: TfNswFeed[] = [
+  {
+    id: "sydneytrains",
+    mode: "train",
+    urls: [`${V2}/sydneytrains`, `${V1}/sydneytrains`],
+  },
+  {
+    id: "nswtrains",
+    mode: "nsw_train",
+    urls: [`${V1}/nswtrains`],
+  },
+  {
+    id: "metro",
+    mode: "metro",
+    urls: [`${V2}/metro`, `${V1}/metro`],
+  },
+  {
+    id: "lightrail-innerwest",
+    mode: "light_rail",
+    urls: [
+      `${V2}/lightrail/innerwest`,
+      `${V1}/lightrail/innerwest`,
+      `${V1}/lightrail`,
+    ],
+  },
+  {
+    id: "lightrail-cbdandsoutheast",
+    mode: "light_rail",
+    urls: [`${V1}/lightrail/cbdandsoutheast`, `${V1}/lightrail`],
+  },
+  {
+    id: "lightrail-parramatta",
+    mode: "light_rail",
+    urls: [`${V1}/lightrail/parramatta`],
+  },
+  {
+    id: "ferries",
+    mode: "ferry",
+    urls: [`${V1}/ferries/sydneyferries`, `${V1}/ferries`],
+  },
+  {
+    id: "buses",
+    mode: "bus",
+    urls: [`${V1}/buses`],
+  },
 ];
 
 const ALERTS_URL = "https://api.transport.nsw.gov.au/v2/gtfs/alerts/all";
@@ -62,8 +105,6 @@ export async function parseGtfsRtVehicles(
     const pos = v?.position;
     if (!pos || pos.latitude == null || pos.longitude == null) continue;
 
-    // VehiclePosition feeds rarely include schedule delay; Stage 2 demo
-    // simulator supplies lateness. Live delay can land with trip-updates later.
     const delaySec = 0;
     const dest =
       v?.vehicle?.label ||
@@ -72,41 +113,76 @@ export async function parseGtfsRtVehicles(
       "Service";
 
     vehicles.push({
-      id: `${sourceId}-${entity.id || `${pos.latitude},${pos.longitude}`}`,
+      id: `${sourceId}:${entity.id || `${pos.latitude},${pos.longitude}`}`,
       mode,
       route: routeLabel(entity),
       destination: String(dest),
       lng: pos.longitude,
       lat: pos.latitude,
       bearing: pos.bearing != null ? Number(pos.bearing) : null,
+      speedKmh:
+        pos.speed != null && Number.isFinite(Number(pos.speed))
+          ? Math.round(Number(pos.speed) * 3.6)
+          : null,
       delaySec,
-      updatedAt: v?.timestamp
-        ? Number(v.timestamp) * 1000
-        : now,
+      updatedAt: v?.timestamp ? Number(v.timestamp) * 1000 : now,
     });
   }
 
   return vehicles;
 }
 
-export async function fetchTfNswFeed(
-  path: string,
+export class TfNswHttpError extends Error {
+  status: number;
+  url: string;
+  constructor(url: string, status: number) {
+    super(`TfNSW ${url} → HTTP ${status}`);
+    this.status = status;
+    this.url = url;
+  }
+}
+
+async function fetchTfNswUrl(
+  url: string,
   apiKey: string,
 ): Promise<ArrayBuffer> {
-  const url = `${BASE}${path}`;
   const res = await fetch(url, {
     headers: {
       Authorization: `apikey ${apiKey}`,
       Accept: "application/x-google-protobuf",
     },
-    // Avoid Next fetch cache for live data
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
   });
   if (!res.ok) {
-    throw new Error(`TfNSW ${path} → HTTP ${res.status}`);
+    throw new TfNswHttpError(url, res.status);
   }
   return res.arrayBuffer();
+}
+
+/**
+ * Try the preferred URL, then documented alternates on 400/404.
+ * Other HTTP failures surface immediately with the exact status.
+ */
+export async function fetchTfNswFeed(
+  feed: TfNswFeed,
+  apiKey: string,
+): Promise<{ buffer: ArrayBuffer; url: string }> {
+  let lastError: Error | null = null;
+  for (let i = 0; i < feed.urls.length; i++) {
+    const url = feed.urls[i]!;
+    try {
+      const buffer = await fetchTfNswUrl(url, apiKey);
+      return { buffer, url };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error("Fetch failed");
+      const status = err instanceof TfNswHttpError ? err.status : 0;
+      const canFallback =
+        i < feed.urls.length - 1 && (status === 400 || status === 404);
+      if (!canFallback) throw lastError;
+    }
+  }
+  throw lastError ?? new Error(`TfNSW ${feed.id} unavailable`);
 }
 
 function translated(

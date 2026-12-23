@@ -51,12 +51,12 @@ Also accepted for Cesium: `NEXT_PUBLIC_CESIUM_TOKEN`, or server-only `CESIUM_ION
 
 | Key | Where to get it |
 | --- | --- |
-| `TFNSW_API_KEY` | [TfNSW Open Data Hub](https://opendata.transport.nsw.gov.au/) — free account → Applications |
+| `TFNSW_API_KEY` | [TfNSW Open Data Hub](https://opendata.transport.nsw.gov.au/) — sign in → Profile → **API Tokens** → **Create API Token**. One token covers GTFS-RT v1, v2, and Trip Planner. The token is shown once. |
 | `NEXT_PUBLIC_CESIUM_ION_TOKEN` | [Cesium ion tokens](https://ion.cesium.com/tokens) — free Community token |
 
 Restart `npm run dev` after changing `.env.local`. `NEXT_PUBLIC_*` values are inlined at build time, so rebuild after changing the Cesium token for production.
 
-When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, Metro, Light Rail, Ferries, Buses, plus service alerts, with ~15s server-side caching.
+When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, Metro, Light Rail (Inner West v2, CBD & South East, Parramatta), Ferries (`/v1/gtfs/vehiclepos/ferries/sydneyferries`), Buses, plus service alerts, with ~15s server-side caching. Sydney Trains, Metro, and Inner West Light Rail use GTFS-RT **v2**; the other modes stay on v1. Each feed fails independently and falls back to a documented alternate path on HTTP 400/404.
 
 ## Stack
 
@@ -78,6 +78,8 @@ When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, M
 - 3D / 2D toggle; MapLibre remains the zero-key default
 - Real Sydney sun, golden hour, weather-driven fog/haze; **Live Now** plus a scrubbable time-of-day preview
 - Layer HUD: Trains, NSW Trains, Metro, Buses, Ferries, Light Rail, Flights, Sunset Spots, Weather Mood
+- Colour-coded network corridors and crisp directional vehicle / aircraft icons
+- Click a train, ferry, bus, or plane for the inspector card
 - Feed pills: **Live** / **Demo fallback** / **Needs key**
 - 10 west-facing Catch spots with fly-to
 - QA: `?forceCatch=make|miss`, `?spot=<spot-id>`, `?forceSunset=epic|poor|clear`, `?forceWeather=rain|cloud|clear`, `?view=2d|3d`

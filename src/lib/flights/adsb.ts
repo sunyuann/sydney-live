@@ -15,6 +15,8 @@ interface AdsbAircraft {
   track?: number;
   true_heading?: number;
   gs?: number;
+  baro_rate?: number;
+  geom_rate?: number;
 }
 
 interface AdsbResponse {
@@ -64,6 +66,12 @@ export async function fetchAdsbLol(): Promise<Aircraft[]> {
             ? Number(ac.true_heading)
             : null,
       speedKt: ac.gs != null ? Math.round(Number(ac.gs)) : null,
+      vertRateFpm:
+        ac.baro_rate != null
+          ? Math.round(Number(ac.baro_rate))
+          : ac.geom_rate != null
+            ? Math.round(Number(ac.geom_rate))
+            : null,
       onGround,
     });
   }

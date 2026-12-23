@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  /* Golden-hour monitor — warm amber sky wash, teal live accent */
-  --bg-deep: #120e0c;
-  --bg-panel: rgba(28, 18, 12, 0.55);
-  --bg-panel-border: rgba(240, 170, 100, 0.22);
-  --text-primary: #f5efe6;
-  --text-muted: rgba(220, 190, 160, 0.75);
-  --accent-live: #3ddebf;
-  --accent-warm: #f0a060;
-  --glow-live: rgba(61, 222, 191, 0.45);
-  --glow-warm: rgba(240, 160, 96, 0.45);
+  /* Museum-grade harbour night — ivory type, copper live accent */
+  --bg-deep: #100e0c;
+  --bg-panel: rgba(18, 16, 14, 0.62);
+  --bg-panel-border: rgba(232, 211, 176, 0.16);
+  --text-primary: #f4efe6;
+  --text-muted: rgba(214, 200, 180, 0.72);
+  --accent-live: #c9a36a;
+  --accent-warm: #d4b48a;
+  --glow-live: rgba(201, 163, 106, 0.35);
+  --glow-warm: rgba(212, 180, 138, 0.35);
   --font-display: var(--font-syne), "Syne", sans-serif;
   --font-body: var(--font-outfit), "Outfit", sans-serif;
   --font-mono: var(--font-ibm-mono), "IBM Plex Mono", monospace;
@@ -75,18 +75,43 @@ body {
   filter: invert(0.9) sepia(0.2) hue-rotate(160deg);
 }
 
+.brand-wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 560;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.brand-wordmark span {
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  color: #e8d3b0;
+}
+
 .brand-mark {
-  text-shadow:
-    0 0 40px rgba(40, 16, 6, 0.85),
-    0 2px 24px rgba(0, 0, 0, 0.55);
+  text-shadow: none;
+}
+
+.brand-live-pulse {
+  transform-origin: 39.5px 12.5px;
+  animation: brand-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes brand-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .brand-live {
   position: relative;
-  text-shadow:
-    0 0 24px var(--glow-live),
-    0 0 60px rgba(61, 222, 191, 0.25);
-  animation: live-breathe 4.5s ease-in-out infinite;
 }
 
 @keyframes live-breathe {
@@ -108,11 +133,108 @@ body {
 .glass-panel {
   background: var(--bg-panel);
   border: 1px solid var(--bg-panel-border);
-  border-radius: 14px;
-  backdrop-filter: blur(18px) saturate(1.25);
+  border-radius: 12px;
+  backdrop-filter: blur(20px) saturate(1.15);
   box-shadow:
-    0 12px 40px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hud-kicker {
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.hud-drawer-toggle {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--bg-panel-border);
+  background: rgba(16, 14, 12, 0.55);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.64rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.38rem 0.7rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.hud-dock {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 211, 176, 0.28) transparent;
+}
+
+.inspector-card {
+  width: min(20rem, calc(100vw - 2rem));
+  background: rgba(16, 14, 12, 0.82);
+  border: 1px solid var(--bg-panel-border);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.inspector-kicker {
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.inspector-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.inspector-meta {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+}
+
+.inspector-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.inspector-grid dt {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.inspector-grid dd {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-primary);
+}
+
+.inspector-status {
+  margin-top: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.inspector-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  cursor: pointer;
 }
 
 .status-pulse {
@@ -170,21 +292,6 @@ body {
   }
 }
 
-/* Subtle horizon glow line under the brand */
-.brand-mark::after {
-  content: "";
-  display: block;
-  margin-top: 0.55rem;
-  width: min(12rem, 40vw);
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    var(--accent-live),
-    transparent 85%
-  );
-  opacity: 0.55;
-  animation: line-reveal 1.4s ease-out both;
-}
 
 @keyframes line-reveal {
   from {

@@ -4,10 +4,13 @@ import { useEffect, useRef } from "react";
 import type { CityMood } from "@/lib/cityMood";
 import { subscribeCityMood } from "@/lib/cityMood";
 import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
-import { MODE_COLORS } from "@/lib/transit/colors";
+import { lineColorForRoute } from "@/lib/transit/colors";
+import { corridorLines } from "@/lib/transit/corridors";
+import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
 import type { Aircraft } from "@/lib/flights";
+import { SYD_RUNWAYS } from "@/lib/flights";
 import type { SpotReachability, SunsetSpot } from "@/lib/spots";
 import { SYDNEY } from "@/lib/sydney";
 
@@ -22,7 +25,12 @@ interface CesiumSydneyProps {
   spotsVisible: boolean;
   selectedSpotId: string | null;
   weatherMoodEnabled: boolean;
+  selectedVehicleId?: string | null;
+  selectedFlightId?: string | null;
+  highlightRoute?: string | null;
   onSelectSpot: (id: string) => void;
+  onSelectVehicle?: (vehicle: GlideVehicle | null) => void;
+  onSelectFlight?: (craft: Aircraft | null) => void;
   onHoverVehicle: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onHoverFlight: (craft: Aircraft | null, x: number, y: number) => void;
   onFailed: (message: string) => void;
@@ -54,7 +62,12 @@ export function CesiumSydney({
   spotsVisible,
   selectedSpotId,
   weatherMoodEnabled,
+  selectedVehicleId = null,
+  selectedFlightId = null,
+  highlightRoute = null,
   onSelectSpot,
+  onSelectVehicle,
+  onSelectFlight,
   onHoverVehicle,
   onHoverFlight,
   onFailed,
@@ -75,9 +88,12 @@ export function CesiumSydney({
   const spotsVisibleRef = useRef(spotsVisible);
   const selectedRef = useRef(selectedSpotId);
   const weatherRef = useRef(weatherMoodEnabled);
+  const trailsRef = useRef(new Map<string, [number, number, number][]>());
   const hoverVRef = useRef(onHoverVehicle);
   const hoverFRef = useRef(onHoverFlight);
   const selectRef = useRef(onSelectSpot);
+  const selectVRef = useRef(onSelectVehicle);
+  const selectFRef = useRef(onSelectFlight);
 
   useEffect(() => {
     vehiclesRef.current = vehicles;
@@ -92,6 +108,8 @@ export function CesiumSydney({
     hoverVRef.current = onHoverVehicle;
     hoverFRef.current = onHoverFlight;
     selectRef.current = onSelectSpot;
+    selectVRef.current = onSelectVehicle;
+    selectFRef.current = onSelectFlight;
   });
 
   useEffect(() => {
@@ -209,6 +227,16 @@ export function CesiumSydney({
             const id = picked?.id?.id as string | undefined;
             if (id?.startsWith("spot:")) {
               selectRef.current(id.slice(5));
+              return;
+            }
+            if (id?.startsWith("veh:")) {
+              const v = vehiclesRef.current.find((item) => `veh:${item.id}` === id);
+              selectVRef.current?.(v ?? null);
+              return;
+            }
+            if (id?.startsWith("flt:")) {
+              const a = aircraftRef.current.find((item) => `flt:${item.id}` === id);
+              selectFRef.current?.(a ?? null);
             }
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
@@ -238,6 +266,92 @@ export function CesiumSydney({
     if (!viewer || viewer.isDestroyed() || !Cesium) return;
 
     const wanted = new Set<string>();
+
+    const corridors = corridorLines(visibility);
+    for (const line of corridors) {
+      const id = `line:${line.id}`;
+      wanted.add(id);
+      const positions = line.path.map(([lng, lat]) =>
+        Cesium.Cartesian3.fromDegrees(lng, lat, line.mode === "ferry" ? 1 : 6),
+      );
+      const existing = viewer.entities.getById(id);
+      const color = Cesium.Color.fromCssColorString(line.color).withAlpha(
+        highlightRoute && line.route !== highlightRoute ? 0.28 : 0.88,
+      );
+      const material = new Cesium.ColorMaterialProperty(color);
+      if (existing?.polyline) {
+        existing.polyline.positions = new Cesium.ConstantProperty(positions);
+        existing.polyline.material = material;
+        continue;
+      }
+      viewer.entities.add({
+        id,
+        polyline: {
+          positions,
+          width: line.mode === "bus" ? 2 : 3.2,
+          material,
+          clampToGround: false,
+        },
+      });
+    }
+
+    if (flightsVisible) {
+      SYD_RUNWAYS.forEach((path, i) => {
+        const id = `rwy:${i}`;
+        wanted.add(id);
+        if (viewer.entities.getById(id)) return;
+        viewer.entities.add({
+          id,
+          polyline: {
+            positions: path.map(([lng, lat]) =>
+              Cesium.Cartesian3.fromDegrees(lng, lat, 4),
+            ),
+            width: 2,
+            material: new Cesium.ColorMaterialProperty(
+              Cesium.Color.fromCssColorString("#e8dcc4").withAlpha(0.35),
+            ),
+          },
+        });
+      });
+    }
+
+    const upsertBillboard = (
+      id: string,
+      lng: number,
+      lat: number,
+      height: number,
+      image: string,
+      color: string,
+      headingDeg: number | null,
+      size: number,
+    ) => {
+      wanted.add(id);
+      const position = Cesium.Cartesian3.fromDegrees(lng, lat, height);
+      const existing = viewer.entities.getById(id);
+      const rotation = Cesium.Math.toRadians(-(headingDeg ?? 0));
+      if (existing) {
+        existing.position = new Cesium.ConstantPositionProperty(position);
+        if (existing.billboard) {
+          existing.billboard.rotation = new Cesium.ConstantProperty(rotation);
+          existing.billboard.width = new Cesium.ConstantProperty(size);
+          existing.billboard.height = new Cesium.ConstantProperty(size);
+        }
+        return;
+      }
+      viewer.entities.add({
+        id,
+        position,
+        billboard: {
+          image,
+          width: size,
+          height: size,
+          rotation,
+          color: Cesium.Color.fromCssColorString(color),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          verticalOrigin: Cesium.VerticalOrigin.CENTER,
+        },
+      });
+    };
 
     const upsertPoint = (
       id: string,
@@ -291,30 +405,87 @@ export function CesiumSydney({
 
     for (const v of vehicles) {
       if (!visibility[v.mode as TransitMode]) continue;
-      upsertPoint(
+      upsertBillboard(
         `veh:${v.id}`,
         v.displayLng,
         v.displayLat,
         v.mode === "ferry" ? 2 : 8,
-        v.mode === "bus" ? 7 : 9,
-        MODE_COLORS[v.mode],
+        vehicleIconUrl(v.mode, lineColorForRoute(v.route, v.mode)),
         "#ffffff",
+        v.displayBearing ?? v.bearing,
+        v.id === selectedVehicleId ? 32 : v.mode === "bus" ? 18 : 26,
       );
     }
 
     if (flightsVisible) {
+      const liveIds = new Set<string>();
       for (const a of aircraft) {
         if (a.onGround) continue;
-        upsertPoint(
+        liveIds.add(a.id);
+        const height = Math.max(40, a.altitudeM);
+        const prev = trailsRef.current.get(a.id) ?? [];
+        const last = prev[prev.length - 1];
+        const moved = !last || last[0] !== a.lng || last[1] !== a.lat;
+        const point: [number, number, number] = [a.lng, a.lat, height];
+        const next: [number, number, number][] = moved
+          ? [...prev, point].slice(-8)
+          : prev;
+        trailsRef.current.set(a.id, next);
+        const heading = ((a.headingDeg ?? 0) * Math.PI) / 180;
+        const km = 3.8;
+        const dLat = (Math.cos(heading) * km) / 110.54;
+        const dLng =
+          (Math.sin(heading) * km) /
+          (111.32 * Math.max(0.2, Math.cos((a.lat * Math.PI) / 180)));
+        const trail: [number, number, number][] =
+          next.length >= 2
+            ? next
+            : [
+                [a.lng - dLng, a.lat - dLat, height],
+                [a.lng, a.lat, height],
+              ];
+        if (trail.length >= 2) {
+          const trailId = `trl:${a.id}`;
+          wanted.add(trailId);
+          const positions = trail.map(([lng, lat, h]) =>
+            Cesium.Cartesian3.fromDegrees(lng, lat, h),
+          );
+          const existing = viewer.entities.getById(trailId);
+          const material = new Cesium.ColorMaterialProperty(
+            Cesium.Color.fromCssColorString(
+              a.id === selectedFlightId ? "#ffe8c0" : "#e8e0d2",
+            ).withAlpha(a.id === selectedFlightId ? 0.88 : 0.62),
+          );
+          if (existing?.polyline) {
+            existing.polyline.positions = new Cesium.ConstantProperty(positions);
+            existing.polyline.material = material;
+          } else {
+            viewer.entities.add({
+              id: trailId,
+              polyline: {
+                positions,
+                width: a.id === selectedFlightId ? 2.6 : 1.8,
+                material,
+              },
+            });
+          }
+        }
+        upsertBillboard(
           `flt:${a.id}`,
           a.lng,
           a.lat,
-          Math.max(40, a.altitudeM),
-          8,
-          "#fff4dc",
-          "#f0aa60",
+          height,
+          PLANE_ICON_URL,
+          "#f4ecdc",
+          a.headingDeg,
+          a.id === selectedFlightId ? 34 : 28,
         );
       }
+      for (const id of [...trailsRef.current.keys()]) {
+        if (!liveIds.has(id)) trailsRef.current.delete(id);
+      }
+    } else {
+      trailsRef.current.clear();
     }
 
     const stale: string[] = [];
@@ -332,6 +503,9 @@ export function CesiumSydney({
     spotsVisible,
     selectedSpotId,
     weatherMoodEnabled,
+    selectedVehicleId,
+    selectedFlightId,
+    highlightRoute,
   ]);
 
   useEffect(() => {

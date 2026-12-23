@@ -8,6 +8,7 @@ import { AtmosphericShell } from "@/components/AtmosphericShell";
 import { TransitDeck } from "@/components/transit/TransitDeck";
 import { TransitPanel } from "@/components/transit/TransitPanel";
 import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
+import { InspectorCard } from "@/components/hud/InspectorCard";
 import { WeatherPanel } from "@/components/weather/WeatherPanel";
 import { SunsetPanel } from "@/components/sunset/SunsetPanel";
 import { CatchPanel } from "@/components/spots/CatchPanel";
@@ -99,6 +100,10 @@ export function HomeClient() {
     x: number;
     y: number;
   }>({ aircraft: null, x: 0, y: 0 });
+  const [selectedVehicle, setSelectedVehicle] = useState<GlideVehicle | null>(
+    null,
+  );
+  const [selectedFlight, setSelectedFlight] = useState<Aircraft | null>(null);
 
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
@@ -193,6 +198,17 @@ export function HomeClient() {
           onSelectSpot={spotsFeed.select}
           onHoverVehicle={onHover}
           onHoverFlight={onFlightHover}
+          selectedVehicleId={selectedVehicle?.id ?? null}
+          selectedFlightId={selectedFlight?.id ?? null}
+          highlightRoute={selectedVehicle?.route ?? null}
+          onSelectVehicle={(v) => {
+            setSelectedVehicle(v);
+            setSelectedFlight(null);
+          }}
+          onSelectFlight={(a) => {
+            setSelectedFlight(a);
+            setSelectedVehicle(null);
+          }}
           onFailed={(message) => {
             setCesiumFailed(message);
             setManualView("2d");
@@ -208,13 +224,24 @@ export function HomeClient() {
             map={map}
             vehicles={feed.vehicles}
             visibility={visibility}
+            selectedId={selectedVehicle?.id ?? null}
+            highlightRoute={selectedVehicle?.route ?? null}
             onHover={onHover}
+            onSelect={(v) => {
+              setSelectedVehicle(v);
+              if (v) setSelectedFlight(null);
+            }}
           />
           <FlightsDeck
             map={map}
             aircraft={flightsFeed.aircraft}
             visible={layers.flights}
+            selectedId={selectedFlight?.id ?? null}
             onHover={onFlightHover}
+            onSelect={(a) => {
+              setSelectedFlight(a);
+              if (a) setSelectedVehicle(null);
+            }}
           />
           {layers.sunsetSpots && (
             <SpotsMapLayer
@@ -231,11 +258,12 @@ export function HomeClient() {
       <AtmosphericShell
         visible
         networkHealth={feed.networkHealth}
+        viewHint={viewHint ?? cesiumFailed}
+        flightCount={flightsFeed.aircraft.filter((a) => !a.onGround).length}
         viewSlot={
           <ViewToggle
             view={showCesium ? "3d" : "2d"}
             cesiumReady={Boolean(caps.cesiumIonToken)}
-            hint={viewHint ?? cesiumFailed}
             onChange={onViewChange}
           />
         }
@@ -278,10 +306,32 @@ export function HomeClient() {
               transitMode={feed.feedMode}
               transitKeyed={feed.keyed}
               flightsSource={flightsFeed.source}
+              flightCount={flightsFeed.aircraft.filter((a) => !a.onGround).length}
               weatherSource={weatherFeed.weather?.source ?? null}
               marine={marineFeed.marine}
             />
           </>
+        }
+        inspectorSlot={
+          <InspectorCard
+            vehicle={selectedVehicle}
+            aircraft={selectedFlight}
+            feedLabel={
+              selectedFlight
+                ? flightsFeed.source === "live"
+                  ? "Live ADS-B"
+                  : "Demo fallback"
+                : feed.keyed
+                  ? feed.feedMode === "live"
+                    ? "Live TfNSW"
+                    : "Demo fallback"
+                  : "Demo fallback"
+            }
+            onClose={() => {
+              setSelectedVehicle(null);
+              setSelectedFlight(null);
+            }}
+          />
         }
         catchSlot={
           layers.sunsetSpots ? (

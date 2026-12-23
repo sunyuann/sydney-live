@@ -1,5 +1,6 @@
 "use client";
 
+import { MODE_COLORS } from "@/lib/transit/colors";
 import type { FlightSnapshot } from "@/lib/flights";
 import type { MarineSnapshot } from "@/lib/marine";
 import type { TransitSnapshot } from "@/lib/transit";
@@ -37,6 +38,7 @@ interface LayerPanelProps {
   transitMode: TransitSnapshot["mode"];
   transitKeyed: boolean;
   flightsSource: FlightSnapshot["source"];
+  flightCount: number;
   weatherSource: WeatherSnapshot["source"] | null;
   marine: MarineSnapshot | null;
 }
@@ -63,15 +65,19 @@ function pillClass(pill: FeedPill): string {
   return "feed-pill feed-pill-demo";
 }
 
-const LAYER_ROWS: { key: keyof LayerVisibility; label: string }[] = [
-  { key: "trains", label: "Trains" },
-  { key: "nswTrains", label: "NSW Trains" },
-  { key: "metro", label: "Metro" },
-  { key: "buses", label: "Buses" },
-  { key: "ferries", label: "Ferries" },
-  { key: "lightRail", label: "Light Rail" },
-  { key: "flights", label: "Flights" },
-  { key: "sunsetSpots", label: "Sunset Spots" },
+const LAYER_ROWS: {
+  key: keyof LayerVisibility;
+  label: string;
+  swatch?: string;
+}[] = [
+  { key: "trains", label: "Trains", swatch: MODE_COLORS.train },
+  { key: "nswTrains", label: "NSW Trains", swatch: MODE_COLORS.nsw_train },
+  { key: "metro", label: "Metro", swatch: MODE_COLORS.metro },
+  { key: "buses", label: "Buses", swatch: MODE_COLORS.bus },
+  { key: "ferries", label: "Ferries", swatch: MODE_COLORS.ferry },
+  { key: "lightRail", label: "Light Rail", swatch: MODE_COLORS.light_rail },
+  { key: "flights", label: "Flights", swatch: "#F4ECDC" },
+  { key: "sunsetSpots", label: "Sunset Spots", swatch: "#E8D3B0" },
   { key: "weatherMood", label: "Weather Mood" },
 ];
 
@@ -81,6 +87,7 @@ export function LayerPanel({
   transitMode,
   transitKeyed,
   flightsSource,
+  flightCount,
   weatherSource,
   marine,
 }: LayerPanelProps) {
@@ -88,11 +95,9 @@ export function LayerPanel({
   const harbour = marine?.sites.find((s) => s.id === "harbour");
 
   return (
-    <div className="glass-panel pointer-events-auto w-full max-w-sm px-4 py-3 sm:px-5">
+    <div className="glass-panel pointer-events-auto w-full max-w-sm px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-          Layers
-        </span>
+        <span className="hud-kicker">Layers</span>
         <span className={pillClass(transitPill(transitMode, transitKeyed))}>
           Transit · {transitPill(transitMode, transitKeyed)}
         </span>
@@ -109,26 +114,37 @@ export function LayerPanel({
               className={`transit-chip ${on ? "transit-chip-on" : "transit-chip-off"}`}
               aria-pressed={on}
             >
-              {row.label}
+              {row.swatch && (
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{ background: on ? row.swatch : "#666" }}
+                  aria-hidden
+                />
+              )}
+              {row.key === "flights" ? `Flights · ${flightCount}` : row.label}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         <span className={pillClass(flightsPill(flightsSource))}>
-          Flights · {flightsPill(flightsSource)}
+          Flights · {flightCount} · {flightsPill(flightsSource)}
         </span>
         <span className={pillClass(weatherPill(weatherSource))}>
           Weather · {weatherPill(weatherSource)}
         </span>
-        <span className={pillClass(marine?.source === "live" ? "Live" : "Demo fallback")}>
+        <span
+          className={pillClass(
+            marine?.source === "live" ? "Live" : "Demo fallback",
+          )}
+        >
           Marine · {marine?.source === "live" ? "Live" : "Demo fallback"}
         </span>
       </div>
 
       {(bondi || harbour) && (
-        <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.65rem] leading-relaxed tabular-nums text-[var(--text-muted)]">
+        <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.62rem] leading-relaxed tabular-nums text-[var(--text-muted)]">
           {bondi
             ? `Bondi swell ${bondi.swellHeightM.toFixed(1)} m / ${bondi.swellPeriodS.toFixed(0)} s · sea ${bondi.seaTempC.toFixed(1)}°`
             : ""}

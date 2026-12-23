@@ -119,6 +119,7 @@ export function buildDemoFlights(at = Date.now()): FlightSnapshot {
       altitudeM: f.altitudeM,
       headingDeg: heading,
       speedKt: f.speedKt,
+      vertRateFpm: idx % 2 === 0 ? -640 : 820,
       onGround: false,
     };
   });

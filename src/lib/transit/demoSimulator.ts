@@ -60,6 +60,7 @@ export function simulateDemoVehicles(at = Date.now()): Vehicle[] {
         lng,
         lat,
         bearing: i % 2 === 0 ? bearing : (bearing + 180) % 360,
+        speedKmh: Math.round(route.speed * 3.6),
         delaySec,
         updatedAt: at,
       });

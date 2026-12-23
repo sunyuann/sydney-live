@@ -35,6 +35,8 @@ export interface Vehicle {
   lat: number;
   /** Degrees clockwise from north; optional */
   bearing: number | null;
+  /** Ground speed in km/h when the feed provides it */
+  speedKmh: number | null;
   /** Schedule delay in seconds; positive = late */
   delaySec: number;
   updatedAt: number;

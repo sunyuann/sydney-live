@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { BrandMark } from "@/components/brand/BrandMark";
 import {
   subscribeCityMood,
   startCityMoodClock,
@@ -30,8 +31,6 @@ function networkLabel(h: NetworkHealth): string | null {
       return "Network degraded";
     case "offline":
       return "Network offline";
-    case "demo":
-      return null;
     default:
       return null;
   }
@@ -43,10 +42,12 @@ interface AtmosphericShellProps {
   sunsetSlot?: ReactNode;
   weatherSlot?: ReactNode;
   transitSlot?: ReactNode;
-  /** Stage 5 Catch-the-sunset panel (right stack). */
   catchSlot?: ReactNode;
   viewSlot?: ReactNode;
   hudSlot?: ReactNode;
+  inspectorSlot?: ReactNode;
+  viewHint?: string | null;
+  flightCount?: number;
 }
 
 export function AtmosphericShell({
@@ -58,9 +59,16 @@ export function AtmosphericShell({
   catchSlot,
   viewSlot,
   hudSlot,
+  inspectorSlot,
+  viewHint = null,
+  flightCount = 0,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState({
+    city: true,
+    layers: false,
+  });
 
   useEffect(() => {
     if (!visible) return;
@@ -76,8 +84,8 @@ export function AtmosphericShell({
 
   if (!visible) return null;
 
-  const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(40, 18, 8, 0.22)";
-  const horizonTint = mood?.atmosphere.horizonTint ?? "#ff9a4a";
+  const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(20, 16, 12, 0.18)";
+  const horizonTint = mood?.atmosphere.horizonTint ?? "#c4a574";
   const health = networkHealth ?? mood?.networkHealth ?? "demo";
   const netLine = networkLabel(health);
 
@@ -87,7 +95,7 @@ export function AtmosphericShell({
         className="absolute inset-0 transition-[background] duration-[1600ms] ease-out"
         style={{
           background: `
-            radial-gradient(120% 80% at 50% -10%, ${horizonTint}30 0%, transparent 55%),
+            radial-gradient(120% 80% at 50% -10%, ${horizonTint}22 0%, transparent 55%),
             linear-gradient(180deg, ${overlayTint} 0%, transparent 42%, ${overlayTint} 100%)
           `,
         }}
@@ -96,26 +104,27 @@ export function AtmosphericShell({
 
       <div className="city-color-grade absolute inset-0" aria-hidden />
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
-      <div className="atmosphere-grain absolute inset-0 opacity-[0.05]" aria-hidden />
 
       <header
-        className={`absolute inset-x-0 top-0 flex flex-col items-start gap-2.5 px-6 pt-8 sm:px-10 sm:pt-12 md:px-14 md:pt-14 transition-all duration-1000 ease-out ${
-          ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
+        className={`absolute inset-x-0 top-0 flex items-start gap-3 px-5 pt-5 sm:px-8 sm:pt-7 md:px-10 transition-all duration-700 ease-out ${
+          ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
-        <p className="brand-mark font-[family-name:var(--font-display)] text-[clamp(2.2rem,5.5vw,3.8rem)] leading-[0.95] tracking-[-0.04em] text-[var(--text-primary)]">
-          Sydney{" "}
-          <span className="brand-live text-[var(--accent-live)]">Live</span>
-        </p>
-        <p className="max-w-[32ch] font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)] sm:text-[0.95rem]">
-          Whole-of-Sydney, lit by the real sun.
-        </p>
+        <BrandMark className="mt-0.5 h-9 w-9 shrink-0" />
+        <div>
+          <p className="brand-wordmark">
+            Sydney <span>Live</span>
+          </p>
+          <p className="mt-1 hidden max-w-[34ch] font-[family-name:var(--font-body)] text-[0.78rem] tracking-[0.01em] text-[var(--text-muted)] sm:block">
+            Whole-of-Sydney, lit by the real sun.
+          </p>
+        </div>
       </header>
 
       {viewSlot && (
         <div
-          className={`absolute top-8 right-6 z-30 sm:top-10 sm:right-10 md:right-14 transition-all duration-1000 ease-out ${
-            ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
+          className={`absolute top-5 right-5 z-30 sm:top-7 sm:right-8 md:right-10 transition-all duration-700 ease-out ${
+            ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
           }`}
         >
           {viewSlot}
@@ -123,49 +132,80 @@ export function AtmosphericShell({
       )}
 
       <aside
-        className={`absolute bottom-4 left-4 right-4 flex max-h-[min(62vh,560px)] max-w-sm flex-col gap-2 overflow-y-auto sm:bottom-8 sm:left-10 sm:right-auto sm:max-h-[calc(100dvh-12.5rem)] md:left-14 transition-all delay-200 duration-1000 ease-out ${
-          ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
+        className={`hud-dock absolute bottom-3 left-3 right-3 flex max-h-[min(58vh,520px)] max-w-[22.5rem] flex-col gap-1.5 overflow-y-auto pb-2 sm:bottom-6 sm:left-8 sm:right-auto sm:max-h-[calc(100dvh-9.25rem)] md:left-10 transition-all delay-150 duration-700 ease-out ${
+          ready ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
         }`}
       >
         {catchSlot && <div className="sm:hidden">{catchSlot}</div>}
-        {sunsetSlot}
-        {weatherSlot}
 
-        <div className="glass-panel pointer-events-auto px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="status-pulse" aria-hidden />
-              <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                {mood ? formatMoodLabel(mood) : "Syncing"}
-              </span>
+        <button
+          type="button"
+          className="hud-drawer-toggle pointer-events-auto"
+          onClick={() => setOpen((s) => ({ ...s, city: !s.city }))}
+        >
+          City now
+        </button>
+        {open.city && (
+          <>
+            {sunsetSlot}
+            {weatherSlot}
+            <div className="glass-panel pointer-events-auto px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="status-pulse" aria-hidden />
+                  <span className="hud-kicker">
+                    {mood ? formatMoodLabel(mood) : "Syncing"}
+                  </span>
+                </div>
+                <time
+                  dateTime={mood?.at.toISOString()}
+                  className="font-[family-name:var(--font-mono)] text-[0.75rem] tabular-nums text-[var(--text-primary)]/90"
+                >
+                  {mood ? formatLocalTime(mood.at) : "--:--:--"}
+                </time>
+              </div>
+              {mood && (
+                <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.65rem] tabular-nums text-[var(--text-muted)]">
+                  Sun {mood.solarElevationDeg.toFixed(1)}° · az{" "}
+                  {Math.round(mood.solarAzimuthDeg)}°
+                  {netLine ? ` · ${netLine}` : ""}
+                </p>
+              )}
             </div>
-            <time
-              dateTime={mood?.at.toISOString()}
-              className="font-[family-name:var(--font-mono)] text-[0.8rem] tabular-nums text-[var(--text-primary)]/85"
-            >
-              {mood ? formatLocalTime(mood.at) : "--:--:--"}
-            </time>
-          </div>
-          {mood && (
-            <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.7rem] tabular-nums text-[var(--text-muted)]">
-              Sun {mood.solarElevationDeg.toFixed(1)}° · az{" "}
-              {Math.round(mood.solarAzimuthDeg)}°
-              {netLine ? ` · ${netLine}` : ""}
-            </p>
-          )}
-        </div>
-        {hudSlot}
-        {transitSlot}
+            {transitSlot}
+          </>
+        )}
+
+        <button
+          type="button"
+          className="hud-drawer-toggle pointer-events-auto"
+          onClick={() => setOpen((s) => ({ ...s, layers: !s.layers }))}
+        >
+          Layers & time · Flights {flightCount}
+        </button>
+        {open.layers && hudSlot}
       </aside>
 
       {catchSlot && (
         <aside
-          className={`pointer-events-auto absolute top-32 right-10 z-20 hidden max-w-sm flex-col gap-2 sm:flex md:right-14 transition-all delay-300 duration-1000 ease-out ${
-            ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
+          className={`pointer-events-auto absolute top-[6.4rem] right-8 z-20 hidden max-h-[calc(100dvh-8.5rem)] max-w-[22.5rem] flex-col gap-2 overflow-y-auto sm:flex md:right-10 transition-all delay-200 duration-700 ease-out ${
+            ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
           }`}
         >
           {catchSlot}
         </aside>
+      )}
+
+      {inspectorSlot && (
+        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-6 sm:left-auto sm:right-8 sm:top-auto md:right-10">
+          {inspectorSlot}
+        </div>
+      )}
+
+      {viewHint && (
+        <p className="pointer-events-none absolute bottom-16 left-1/2 z-40 max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
+          {viewHint}
+        </p>
       )}
     </div>
   );

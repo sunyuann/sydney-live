@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "public/cesium/**",
     "public/draco/**",
+    "public/maplibre-gl-worker.js",
   ]),
 ]);
 

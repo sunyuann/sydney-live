@@ -82,12 +82,13 @@ export function useTransitFeed(enabled = true): TransitFeedState {
 
     void poll();
     pollTimer = window.setInterval(() => void poll(), POLL_MS);
+    const glider = gliderRef.current;
 
     return () => {
       cancelled = true;
       window.clearInterval(pollTimer);
       cancelAnimationFrame(rafRef.current);
-      gliderRef.current.clear();
+      glider.clear();
     };
   }, [enabled]);
 

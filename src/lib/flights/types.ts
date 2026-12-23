@@ -9,6 +9,8 @@ export interface Aircraft {
   altitudeM: number;
   headingDeg: number | null;
   speedKt: number | null;
+  /** Feet per minute; positive = climb */
+  vertRateFpm: number | null;
   onGround: boolean;
 }
 
