@@ -1,6 +1,7 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { CityMood } from "@/lib/cityMood";
 import { DEMO_LOOK } from "@/lib/demoLook";
+import { isWeatherMoodEnabled } from "@/lib/sceneFlags";
 
 /**
  * Drive MapLibre light + sky. Weather greys the key light / fog when
@@ -9,7 +10,8 @@ import { DEMO_LOOK } from "@/lib/demoLook";
 export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
   const elev = mood.solarElevationDeg;
   const golden = DEMO_LOOK.forceGoldenHour || mood.timeOfDay === "golden";
-  const wet = mood.weather === "rain" || mood.weather === "cloud";
+  const weather = isWeatherMoodEnabled() ? mood.weather : "clear";
+  const wet = weather === "rain" || weather === "cloud";
 
   const polar = golden
     ? wet
@@ -23,8 +25,8 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
       ? 0.18 + Math.min(0.32, elev / 75)
       : 0.08 + Math.max(0, (elev + 18) / 55) * 0.14;
 
-  if (mood.weather === "cloud") intensity *= 0.72;
-  if (mood.weather === "rain") intensity *= 0.55;
+  if (weather === "cloud") intensity *= 0.72;
+  if (weather === "rain") intensity *= 0.55;
 
   let color = golden
     ? "#ffb060"
@@ -36,8 +38,8 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
           ? "#5a7498"
           : "#b8c8d8";
 
-  if (mood.weather === "cloud") color = golden ? "#c8b0a0" : "#9aa8b8";
-  if (mood.weather === "rain") color = golden ? "#a8a098" : "#7a8898";
+  if (weather === "cloud") color = golden ? "#c8b0a0" : "#9aa8b8";
+  if (weather === "rain") color = golden ? "#a8a098" : "#7a8898";
 
   map.setLight({
     anchor: "map",
@@ -61,9 +63,9 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
 
   if (golden && wet) {
     map.setSky({
-      "sky-color": mood.weather === "rain" ? "#1a1c24" : "#1e1a28",
+      "sky-color": weather === "rain" ? "#1a1c24" : "#1e1a28",
       "sky-horizon-blend": 0.78,
-      "horizon-color": mood.weather === "rain" ? "#6a6870" : "#a08878",
+      "horizon-color": weather === "rain" ? "#6a6870" : "#a08878",
       "horizon-fog-blend": 0.88,
       "fog-color": "#1c1c22",
       "fog-ground-blend": 0.62,
@@ -89,11 +91,12 @@ export function buildingPaintForMood(mood: CityMood): {
   opacity: number;
 } {
   const golden = DEMO_LOOK.forceGoldenHour || mood.timeOfDay === "golden";
-  const wet = mood.weather === "rain" || mood.weather === "cloud";
+  const weather = isWeatherMoodEnabled() ? mood.weather : "clear";
+  const wet = weather === "rain" || weather === "cloud";
 
   if (golden) {
-    if (mood.weather === "rain") return { color: "#8a8490", opacity: 0.58 };
-    if (mood.weather === "cloud") return { color: "#a89888", opacity: 0.6 };
+    if (weather === "rain") return { color: "#8a8490", opacity: 0.58 };
+    if (weather === "cloud") return { color: "#a89888", opacity: 0.6 };
     return { color: "#c4a078", opacity: 0.62 };
   }
 

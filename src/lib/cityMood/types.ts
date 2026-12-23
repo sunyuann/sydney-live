@@ -18,6 +18,13 @@ export interface WeatherNow {
   feelsLikeC: number;
   windKmh: number;
   windDirDeg: number;
+  cloudCover?: number;
+  cloudCoverLow?: number;
+  cloudCoverMid?: number;
+  cloudCoverHigh?: number;
+  precipitationMm?: number;
+  visibilityM?: number;
+  uvIndex?: number;
   source: "live" | "demo";
   updatedAt: number;
 }

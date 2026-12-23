@@ -100,6 +100,6 @@ function lerpBearing(
   if (a == null && b == null) return null;
   if (a == null) return b;
   if (b == null) return a;
-  let diff = ((b - a + 540) % 360) - 180;
+  const diff = ((b - a + 540) % 360) - 180;
   return (a + diff * t + 360) % 360;
 }

@@ -25,6 +25,8 @@ export async function GET() {
         mode: "demo",
         vehicles: [],
         sources: [],
+        alerts: [],
+        keyed: false,
         networkHealth: "offline",
         error: message,
       },

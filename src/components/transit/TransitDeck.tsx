@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { IControl, Map as MapLibreMap } from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { ScatterplotLayer } from "@deck.gl/layers";
@@ -20,6 +20,7 @@ function radiusForMode(mode: TransitMode): number {
     case "ferry":
       return 7;
     case "train":
+    case "nsw_train":
     case "metro":
       return 6;
     case "light_rail":
@@ -41,7 +42,6 @@ export function TransitDeck({
   onHover,
 }: TransitDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
-  const [ready, setReady] = useState(false);
 
   const visible = useMemo(
     () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
@@ -57,7 +57,6 @@ export function TransitDeck({
     });
     map.addControl(overlay as unknown as IControl);
     overlayRef.current = overlay;
-    setReady(true);
 
     return () => {
       try {
@@ -67,12 +66,11 @@ export function TransitDeck({
       }
       overlay.finalize();
       overlayRef.current = null;
-      setReady(false);
     };
   }, [map]);
 
   useEffect(() => {
-    if (!ready || !overlayRef.current) return;
+    if (!map || !overlayRef.current) return;
 
     const positionTrigger = visible
       .map((v) => `${v.id}:${v.displayLng.toFixed(5)},${v.displayLat.toFixed(5)}`)
@@ -169,7 +167,7 @@ export function TransitDeck({
     });
 
     overlayRef.current.setProps({ layers: [bloom, mid, core] });
-  }, [visible, ready, onHover]);
+  }, [visible, map, onHover]);
 
   return null;
 }

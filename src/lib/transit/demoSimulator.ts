@@ -73,6 +73,7 @@ export function buildDemoSnapshot(at = Date.now()): TransitSnapshot {
   const vehicles = simulateDemoVehicles(at);
   const modes: TransitMode[] = [
     "train",
+    "nsw_train",
     "metro",
     "light_rail",
     "ferry",
@@ -91,6 +92,16 @@ export function buildDemoSnapshot(at = Date.now()): TransitSnapshot {
     mode: "demo",
     vehicles,
     sources,
+    alerts: [
+      {
+        id: "demo-alert-1",
+        source: "demo",
+        header: "Demo · weekend trackwork on T1 North Shore",
+        description:
+          "Realistic placeholder until TFNSW_API_KEY streams live service alerts.",
+      },
+    ],
+    keyed: false,
     networkHealth: "demo",
   };
 }

@@ -1,0 +1,32 @@
+import type { MarineSnapshot } from "./types";
+
+export function buildDemoMarine(at = Date.now()): MarineSnapshot {
+  return {
+    source: "demo",
+    updatedAt: at,
+    sites: [
+      {
+        id: "bondi",
+        name: "Bondi",
+        lat: -33.891,
+        lng: 151.277,
+        waveHeightM: 1.2,
+        wavePeriodS: 8.4,
+        swellHeightM: 1.1,
+        swellPeriodS: 9.2,
+        seaTempC: 21.4,
+      },
+      {
+        id: "harbour",
+        name: "Sydney Harbour",
+        lat: -33.848,
+        lng: 151.268,
+        waveHeightM: 0.4,
+        wavePeriodS: 4.1,
+        swellHeightM: 0.3,
+        swellPeriodS: 5.0,
+        seaTempC: 21.1,
+      },
+    ],
+  };
+}

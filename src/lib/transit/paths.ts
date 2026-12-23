@@ -7,7 +7,7 @@ export type LngLat = [number, number];
 
 export interface DemoRoute {
   id: string;
-  mode: "train" | "metro" | "light_rail" | "ferry" | "bus";
+  mode: "train" | "nsw_train" | "metro" | "light_rail" | "ferry" | "bus";
   route: string;
   destination: string;
   path: LngLat[];
@@ -75,6 +75,37 @@ export const DEMO_ROUTES: DemoRoute[] = [
       [151.227, -33.87],
       [151.235, -33.868],
       [151.247, -33.891],
+    ],
+  },
+  {
+    id: "nsw-central-coast",
+    mode: "nsw_train",
+    route: "CCN",
+    destination: "Newcastle via Central Coast",
+    count: 6,
+    speed: 24,
+    path: [
+      [151.2065, -33.884],
+      [151.207, -33.84],
+      [151.18, -33.78],
+      [151.15, -33.70],
+      [151.12, -33.60],
+      [151.08, -33.48],
+    ],
+  },
+  {
+    id: "nsw-south-coast",
+    mode: "nsw_train",
+    route: "SCO",
+    destination: "Kiama",
+    count: 5,
+    speed: 22,
+    path: [
+      [151.2065, -33.884],
+      [151.18, -33.92],
+      [151.12, -34.00],
+      [151.05, -34.08],
+      [150.98, -34.16],
     ],
   },
   {

@@ -15,11 +15,14 @@ export const TFNSW_FEEDS: {
   path: string;
 }[] = [
   { id: "sydneytrains", mode: "train", path: "/sydneytrains" },
+  { id: "nswtrains", mode: "nsw_train", path: "/nswtrains" },
   { id: "metro", mode: "metro", path: "/metro" },
   { id: "lightrail", mode: "light_rail", path: "/lightrail" },
   { id: "ferries", mode: "ferry", path: "/ferries" },
   { id: "buses", mode: "bus", path: "/buses" },
 ];
+
+const ALERTS_URL = "https://api.transport.nsw.gov.au/v2/gtfs/alerts/all";
 
 export function getTfNswApiKey(): string | undefined {
   const key = process.env.TFNSW_API_KEY?.trim();
@@ -102,6 +105,60 @@ export async function fetchTfNswFeed(
   });
   if (!res.ok) {
     throw new Error(`TfNSW ${path} → HTTP ${res.status}`);
+  }
+  return res.arrayBuffer();
+}
+
+function translated(
+  field:
+    | { translation?: { text?: string | null }[] | null }
+    | null
+    | undefined,
+): string {
+  const text = field?.translation?.find((t) => t.text)?.text;
+  return text?.trim() || "";
+}
+
+export async function parseGtfsRtAlerts(
+  buffer: ArrayBuffer,
+): Promise<{ id: string; source: string; header: string; description: string }[]> {
+  const mod = await import("gtfs-realtime-bindings");
+  const FeedMessage = mod.transit_realtime.FeedMessage;
+  const feed = FeedMessage.decode(new Uint8Array(buffer));
+  const alerts: {
+    id: string;
+    source: string;
+    header: string;
+    description: string;
+  }[] = [];
+
+  for (const entity of feed.entity ?? []) {
+    const alert = entity.alert;
+    if (!alert) continue;
+    const header = translated(alert.headerText) || "Service alert";
+    const description = translated(alert.descriptionText);
+    alerts.push({
+      id: entity.id || header,
+      source: "tfnsw",
+      header,
+      description,
+    });
+    if (alerts.length >= 12) break;
+  }
+  return alerts;
+}
+
+export async function fetchTfNswAlerts(apiKey: string): Promise<ArrayBuffer> {
+  const res = await fetch(ALERTS_URL, {
+    headers: {
+      Authorization: `apikey ${apiKey}`,
+      Accept: "application/x-google-protobuf",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) {
+    throw new Error(`TfNSW alerts → HTTP ${res.status}`);
   }
   return res.arrayBuffer();
 }

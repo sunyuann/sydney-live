@@ -42,10 +42,10 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
     const map = new MapLibreMap({
       container: containerRef.current,
       style: OPENFREEMAP_DARK_STYLE,
-      center: SYDNEY.cityArrival.center,
-      zoom: SYDNEY.cityArrival.zoom,
-      pitch: SYDNEY.cityArrival.pitch,
-      bearing: SYDNEY.cityArrival.bearing,
+      center: SYDNEY.heroArrival.center,
+      zoom: SYDNEY.heroArrival.zoom,
+      pitch: SYDNEY.heroArrival.pitch,
+      bearing: SYDNEY.heroArrival.bearing,
       attributionControl: false,
       maxPitch: 65,
       dragRotate: true,
@@ -93,7 +93,7 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
       ref={containerRef}
       className={className}
       role="img"
-      aria-label="3D map of Sydney CBD and harbour with live transit"
+      aria-label="Map of greater Sydney harbour, CBD, and coast with live transit"
     />
   );
 }

@@ -45,6 +45,8 @@ interface AtmosphericShellProps {
   transitSlot?: ReactNode;
   /** Stage 5 Catch-the-sunset panel (right stack). */
   catchSlot?: ReactNode;
+  viewSlot?: ReactNode;
+  hudSlot?: ReactNode;
 }
 
 export function AtmosphericShell({
@@ -54,6 +56,8 @@ export function AtmosphericShell({
   weatherSlot,
   transitSlot,
   catchSlot,
+  viewSlot,
+  hudSlot,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -103,19 +107,29 @@ export function AtmosphericShell({
           Sydney{" "}
           <span className="brand-live text-[var(--accent-live)]">Live</span>
         </p>
-        <p className="max-w-[28ch] font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)] sm:text-[0.95rem]">
-          The city, lit by the real sun.
+        <p className="max-w-[32ch] font-[family-name:var(--font-body)] text-sm text-[var(--text-muted)] sm:text-[0.95rem]">
+          Whole-of-Sydney, lit by the real sun.
         </p>
       </header>
 
+      {viewSlot && (
+        <div
+          className={`absolute top-8 right-6 z-30 sm:top-10 sm:right-10 md:right-14 transition-all duration-1000 ease-out ${
+            ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
+          }`}
+        >
+          {viewSlot}
+        </div>
+      )}
+
       <aside
-        className={`absolute bottom-6 left-6 right-6 flex max-w-sm flex-col gap-2 sm:bottom-8 sm:left-10 sm:right-auto md:left-14 transition-all delay-200 duration-1000 ease-out ${
+        className={`absolute bottom-4 left-4 right-4 flex max-h-[min(62vh,560px)] max-w-sm flex-col gap-2 overflow-y-auto sm:bottom-8 sm:left-10 sm:right-auto sm:max-h-[calc(100dvh-12.5rem)] md:left-14 transition-all delay-200 duration-1000 ease-out ${
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
+        {catchSlot && <div className="sm:hidden">{catchSlot}</div>}
         {sunsetSlot}
         {weatherSlot}
-        {transitSlot}
 
         <div className="glass-panel pointer-events-auto px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center justify-between gap-4">
@@ -140,11 +154,13 @@ export function AtmosphericShell({
             </p>
           )}
         </div>
+        {hudSlot}
+        {transitSlot}
       </aside>
 
       {catchSlot && (
         <aside
-          className={`pointer-events-auto absolute top-[7.5rem] right-6 left-6 z-20 flex max-w-sm flex-col gap-2 sm:top-28 sm:left-auto sm:right-10 md:right-14 transition-all delay-300 duration-1000 ease-out ${
+          className={`pointer-events-auto absolute top-32 right-10 z-20 hidden max-w-sm flex-col gap-2 sm:flex md:right-14 transition-all delay-300 duration-1000 ease-out ${
             ready ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"
           }`}
         >

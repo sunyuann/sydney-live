@@ -10,10 +10,22 @@ interface OpenMeteoCurrent {
   weather_code?: number;
   wind_speed_10m?: number;
   wind_direction_10m?: number;
+  cloud_cover?: number;
+  cloud_cover_low?: number;
+  cloud_cover_mid?: number;
+  cloud_cover_high?: number;
+  precipitation?: number;
+  visibility?: number;
+  uv_index?: number;
 }
 
 interface OpenMeteoResponse {
   current?: OpenMeteoCurrent;
+}
+
+function num(v: number | undefined, fallback: number): number {
+  if (v == null || Number.isNaN(Number(v))) return fallback;
+  return Number(v);
 }
 
 /**
@@ -34,6 +46,13 @@ export async function fetchOpenMeteoWeather(
       "weather_code",
       "wind_speed_10m",
       "wind_direction_10m",
+      "cloud_cover",
+      "cloud_cover_low",
+      "cloud_cover_mid",
+      "cloud_cover_high",
+      "precipitation",
+      "visibility",
+      "uv_index",
     ].join(","),
   );
   url.searchParams.set("timezone", "Australia/Sydney");
@@ -65,6 +84,13 @@ export async function fetchOpenMeteoWeather(
       10,
     windKmh: Math.round(Number(cur.wind_speed_10m ?? 0)),
     windDirDeg: Math.round(Number(cur.wind_direction_10m ?? 0)),
+    cloudCover: Math.round(num(cur.cloud_cover, 0)),
+    cloudCoverLow: Math.round(num(cur.cloud_cover_low, 0)),
+    cloudCoverMid: Math.round(num(cur.cloud_cover_mid, 0)),
+    cloudCoverHigh: Math.round(num(cur.cloud_cover_high, 0)),
+    precipitationMm: Math.round(num(cur.precipitation, 0) * 10) / 10,
+    visibilityM: Math.round(num(cur.visibility, 20000)),
+    uvIndex: Math.round(num(cur.uv_index, 0) * 10) / 10,
     source: "live",
     updatedAt: Date.now(),
   };

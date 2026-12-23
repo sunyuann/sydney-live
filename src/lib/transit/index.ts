@@ -2,6 +2,7 @@ export type {
   TransitMode,
   TransitSnapshot,
   TransitSourceReport,
+  TransitAlert,
   Vehicle,
   ModeVisibility,
   SourceStatus,

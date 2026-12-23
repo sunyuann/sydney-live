@@ -1,0 +1,371 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { CityMood } from "@/lib/cityMood";
+import { subscribeCityMood } from "@/lib/cityMood";
+import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
+import { MODE_COLORS } from "@/lib/transit/colors";
+import type { GlideVehicle } from "@/lib/transit/interpolate";
+import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
+import type { Aircraft } from "@/lib/flights";
+import type { SpotReachability, SunsetSpot } from "@/lib/spots";
+import { SYDNEY } from "@/lib/sydney";
+
+interface CesiumSydneyProps {
+  token: string;
+  vehicles: GlideVehicle[];
+  visibility: ModeVisibility;
+  aircraft: Aircraft[];
+  flightsVisible: boolean;
+  spots: SunsetSpot[];
+  reachability: Map<string, SpotReachability>;
+  spotsVisible: boolean;
+  selectedSpotId: string | null;
+  weatherMoodEnabled: boolean;
+  onSelectSpot: (id: string) => void;
+  onHoverVehicle: (vehicle: GlideVehicle | null, x: number, y: number) => void;
+  onHoverFlight: (craft: Aircraft | null, x: number, y: number) => void;
+  onFailed: (message: string) => void;
+}
+
+type CesiumNS = typeof import("cesium");
+
+function verdictColor(verdict: SpotReachability["verdict"] | undefined): string {
+  switch (verdict) {
+    case "golden":
+      return "#ffb060";
+    case "sunset":
+      return "#f0a060";
+    case "miss":
+      return "#8a7060";
+    default:
+      return "#c8a888";
+  }
+}
+
+export function CesiumSydney({
+  token,
+  vehicles,
+  visibility,
+  aircraft,
+  flightsVisible,
+  spots,
+  reachability,
+  spotsVisible,
+  selectedSpotId,
+  weatherMoodEnabled,
+  onSelectSpot,
+  onHoverVehicle,
+  onHoverFlight,
+  onFailed,
+}: CesiumSydneyProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewerRef = useRef<import("cesium").Viewer | null>(null);
+  const cesiumRef = useRef<CesiumNS | null>(null);
+  const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(
+    null,
+  );
+
+  const vehiclesRef = useRef(vehicles);
+  const visibilityRef = useRef(visibility);
+  const aircraftRef = useRef(aircraft);
+  const flightsVisibleRef = useRef(flightsVisible);
+  const spotsRef = useRef(spots);
+  const reachRef = useRef(reachability);
+  const spotsVisibleRef = useRef(spotsVisible);
+  const selectedRef = useRef(selectedSpotId);
+  const weatherRef = useRef(weatherMoodEnabled);
+  const hoverVRef = useRef(onHoverVehicle);
+  const hoverFRef = useRef(onHoverFlight);
+  const selectRef = useRef(onSelectSpot);
+
+  useEffect(() => {
+    vehiclesRef.current = vehicles;
+    visibilityRef.current = visibility;
+    aircraftRef.current = aircraft;
+    flightsVisibleRef.current = flightsVisible;
+    spotsRef.current = spots;
+    reachRef.current = reachability;
+    spotsVisibleRef.current = spotsVisible;
+    selectedRef.current = selectedSpotId;
+    weatherRef.current = weatherMoodEnabled;
+    hoverVRef.current = onHoverVehicle;
+    hoverFRef.current = onHoverFlight;
+    selectRef.current = onSelectSpot;
+  });
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    (async () => {
+      try {
+        (window as Window & { CESIUM_BASE_URL?: string }).CESIUM_BASE_URL =
+          "/cesium";
+        const Cesium = await import("cesium");
+        await import("cesium/Build/Cesium/Widgets/widgets.css");
+        if (cancelled || !containerRef.current) return;
+
+        Cesium.Ion.defaultAccessToken = token;
+        cesiumRef.current = Cesium;
+
+        const viewer = new Cesium.Viewer(containerRef.current, {
+          animation: false,
+          timeline: false,
+          baseLayerPicker: false,
+          geocoder: false,
+          homeButton: false,
+          sceneModePicker: false,
+          navigationHelpButton: false,
+          fullscreenButton: false,
+          infoBox: false,
+          selectionIndicator: false,
+          shouldAnimate: true,
+          globe: false,
+        });
+        if (viewer.scene.globe) viewer.scene.globe.show = false;
+        viewer.cesiumWidget.creditContainer.setAttribute(
+          "style",
+          "opacity:0.55;font-size:10px;",
+        );
+        viewerRef.current = viewer;
+
+        const tileset = await Cesium.createGooglePhotorealistic3DTileset({
+          onlyUsingWithGoogleGeocoder: true,
+        });
+        if (cancelled || viewer.isDestroyed()) return;
+        viewer.scene.primitives.add(tileset);
+
+        const hero = SYDNEY.cesiumHero;
+        viewer.camera.setView({
+          destination: Cesium.Cartesian3.fromDegrees(
+            hero.lng,
+            hero.lat,
+            hero.height,
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(hero.headingDeg),
+            pitch: Cesium.Math.toRadians(hero.pitchDeg),
+            roll: 0,
+          },
+        });
+
+        const applyMood = (mood: CityMood) => {
+          if (viewer.isDestroyed()) return;
+          viewer.clock.currentTime = Cesium.JulianDate.fromDate(mood.at);
+          const look = cesiumLookForMood(mood);
+          viewer.scene.fog.enabled = look.fogEnabled;
+          viewer.scene.fog.density = look.fogDensity;
+          if (viewer.scene.skyAtmosphere) {
+            viewer.scene.skyAtmosphere.show = true;
+            viewer.scene.skyAtmosphere.hueShift = look.hueShift;
+            viewer.scene.skyAtmosphere.saturationShift = look.saturationShift;
+            viewer.scene.skyAtmosphere.brightnessShift = look.brightnessShift;
+          }
+          viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
+            mood.timeOfDay === "night" ? "#050814" : "#0b1520",
+          );
+        };
+        unsubscribe = subscribeCityMood(applyMood);
+
+        const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+        handler.setInputAction(
+          (movement: { endPosition: import("cesium").Cartesian2 }) => {
+            const picked = viewer.scene.pick(movement.endPosition);
+            const id = picked?.id?.id as string | undefined;
+            const canvas = viewer.scene.canvas;
+            const rect = canvas.getBoundingClientRect();
+            const x = rect.left + movement.endPosition.x;
+            const y = rect.top + movement.endPosition.y;
+            if (!id) {
+              hoverVRef.current(null, 0, 0);
+              hoverFRef.current(null, 0, 0);
+              canvas.style.cursor = "";
+              return;
+            }
+            canvas.style.cursor = "pointer";
+            if (id.startsWith("veh:")) {
+              const v = vehiclesRef.current.find((item) => `veh:${item.id}` === id);
+              hoverFRef.current(null, 0, 0);
+              hoverVRef.current(v ?? null, x, y);
+              return;
+            }
+            if (id.startsWith("flt:")) {
+              const a = aircraftRef.current.find((item) => `flt:${item.id}` === id);
+              hoverVRef.current(null, 0, 0);
+              hoverFRef.current(a ?? null, x, y);
+              return;
+            }
+            hoverVRef.current(null, 0, 0);
+            hoverFRef.current(null, 0, 0);
+          },
+          Cesium.ScreenSpaceEventType.MOUSE_MOVE,
+        );
+        handler.setInputAction(
+          (click: { position: import("cesium").Cartesian2 }) => {
+            const picked = viewer.scene.pick(click.position);
+            const id = picked?.id?.id as string | undefined;
+            if (id?.startsWith("spot:")) {
+              selectRef.current(id.slice(5));
+            }
+          },
+          Cesium.ScreenSpaceEventType.LEFT_CLICK,
+        );
+        handlerRef.current = handler;
+      } catch (err) {
+        onFailed(err instanceof Error ? err.message : "Cesium failed to start");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+      handlerRef.current?.destroy();
+      handlerRef.current = null;
+      const viewer = viewerRef.current;
+      if (viewer && !viewer.isDestroyed()) viewer.destroy();
+      viewerRef.current = null;
+    };
+    // Token is the only init input; live layers sync in the next effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewer || viewer.isDestroyed() || !Cesium) return;
+
+    const wanted = new Set<string>();
+
+    const upsertPoint = (
+      id: string,
+      lng: number,
+      lat: number,
+      height: number,
+      pixelSize: number,
+      color: string,
+      outline: string,
+    ) => {
+      wanted.add(id);
+      const existing = viewer.entities.getById(id);
+      const position = Cesium.Cartesian3.fromDegrees(lng, lat, height);
+      if (existing) {
+        existing.position = new Cesium.ConstantPositionProperty(position);
+        if (existing.point) {
+          existing.point.pixelSize = new Cesium.ConstantProperty(pixelSize);
+          existing.point.color = new Cesium.ConstantProperty(
+            Cesium.Color.fromCssColorString(color),
+          );
+        }
+        return;
+      }
+      viewer.entities.add({
+        id,
+        position,
+        point: {
+          pixelSize,
+          color: Cesium.Color.fromCssColorString(color),
+          outlineColor: Cesium.Color.fromCssColorString(outline),
+          outlineWidth: 1.2,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      });
+    };
+
+    if (spotsVisible) {
+      for (const spot of spots) {
+        const selected = spot.id === selectedSpotId;
+        upsertPoint(
+          `spot:${spot.id}`,
+          spot.lng,
+          spot.lat,
+          18,
+          selected ? 14 : 10,
+          verdictColor(reachability.get(spot.id)?.verdict),
+          "#fff8ee",
+        );
+      }
+    }
+
+    for (const v of vehicles) {
+      if (!visibility[v.mode as TransitMode]) continue;
+      upsertPoint(
+        `veh:${v.id}`,
+        v.displayLng,
+        v.displayLat,
+        v.mode === "ferry" ? 2 : 8,
+        v.mode === "bus" ? 7 : 9,
+        MODE_COLORS[v.mode],
+        "#ffffff",
+      );
+    }
+
+    if (flightsVisible) {
+      for (const a of aircraft) {
+        if (a.onGround) continue;
+        upsertPoint(
+          `flt:${a.id}`,
+          a.lng,
+          a.lat,
+          Math.max(40, a.altitudeM),
+          8,
+          "#fff4dc",
+          "#f0aa60",
+        );
+      }
+    }
+
+    const stale: string[] = [];
+    for (const entity of viewer.entities.values) {
+      if (entity.id && !wanted.has(entity.id)) stale.push(entity.id);
+    }
+    for (const id of stale) viewer.entities.removeById(id);
+  }, [
+    vehicles,
+    visibility,
+    aircraft,
+    flightsVisible,
+    spots,
+    reachability,
+    spotsVisible,
+    selectedSpotId,
+    weatherMoodEnabled,
+  ]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewer || viewer.isDestroyed() || !Cesium || !selectedSpotId) return;
+    const deep =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("spot");
+    // First selected id from a deep link still flies; user picks always fly.
+    const spot = spots.find((s) => s.id === selectedSpotId);
+    if (!spot) return;
+    if (!deep && selectedSpotId) {
+      /* user selection — fly */
+    }
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(spot.lng, spot.lat, 980),
+      orientation: {
+        heading: Cesium.Math.toRadians(
+          spot.aspect.includes("ocean") ? 220 : 200,
+        ),
+        pitch: Cesium.Math.toRadians(-32),
+        roll: 0,
+      },
+      duration: 1.6,
+    });
+  }, [selectedSpotId, spots]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="absolute inset-0 h-full w-full"
+      role="img"
+      aria-label="Photorealistic 3D view of Sydney"
+    />
+  );
+}

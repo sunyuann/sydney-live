@@ -3,6 +3,7 @@ import type { TransitMode } from "./types";
 /** TfNSW-inspired mode colours (readable on dark map). */
 export const MODE_COLORS: Record<TransitMode, string> = {
   train: "#f05a28",
+  nsw_train: "#d32f2f",
   metro: "#9b4dff",
   light_rail: "#e53935",
   ferry: "#1fb6ff",
@@ -11,6 +12,7 @@ export const MODE_COLORS: Record<TransitMode, string> = {
 
 export const MODE_LABELS: Record<TransitMode, string> = {
   train: "Train",
+  nsw_train: "NSW Train",
   metro: "Metro",
   light_rail: "Light rail",
   ferry: "Ferry",

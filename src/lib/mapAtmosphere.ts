@@ -7,6 +7,7 @@ import type {
 import type { CityMood } from "@/lib/cityMood";
 import { LANDMARKS } from "@/lib/landmarks";
 import { buildingPaintForMood } from "@/lib/sunLighting";
+import { isWeatherMoodEnabled } from "@/lib/sceneFlags";
 
 export const BUILDING_LAYER_ID = "sydney-3d-buildings";
 export const LANDMARK_SOURCE_ID = "sydney-landmarks";
@@ -353,6 +354,7 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
 
 /** Extra greying of base layers when overcast / rain. */
 function applyWeatherBaseTint(map: MapLibreMap, mood: CityMood): void {
+  if (!isWeatherMoodEnabled()) return;
   const wet = mood.weather === "rain" || mood.weather === "cloud";
   if (!wet) return;
 

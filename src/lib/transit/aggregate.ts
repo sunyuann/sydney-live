@@ -1,15 +1,23 @@
+import { TtlCache } from "@/lib/cache";
+import { inSydneyBbox } from "@/lib/sydney";
 import { buildDemoSnapshot } from "./demoSimulator";
 import {
+  fetchTfNswAlerts,
   fetchTfNswFeed,
   getTfNswApiKey,
+  parseGtfsRtAlerts,
   parseGtfsRtVehicles,
   TFNSW_FEEDS,
 } from "./tfnsw";
 import type {
+  TransitAlert,
   TransitSnapshot,
   TransitSourceReport,
   Vehicle,
 } from "./types";
+
+const LIVE_TTL_MS = 15_000;
+const liveCache = new TtlCache<TransitSnapshot>(LIVE_TTL_MS);
 
 function overallHealth(
   sources: TransitSourceReport[],
@@ -25,6 +33,10 @@ function overallHealth(
   return "healthy";
 }
 
+function clipToSydney(vehicles: Vehicle[]): Vehicle[] {
+  return vehicles.filter((v) => inSydneyBbox(v.lng, v.lat));
+}
+
 /**
  * Aggregate transit sources. Each feed is isolated — one failure
  * must not kill the others. Falls back to demo when no API key.
@@ -37,14 +49,20 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
     return buildDemoSnapshot(at);
   }
 
+  const cached = liveCache.get(at);
+  if (cached) return cached;
+
   const vehicles: Vehicle[] = [];
   const sources: TransitSourceReport[] = [];
+  let alerts: TransitAlert[] = [];
 
   await Promise.all(
     TFNSW_FEEDS.map(async (feed) => {
       try {
         const buf = await fetchTfNswFeed(feed.path, apiKey);
-        const parsed = await parseGtfsRtVehicles(buf, feed.mode, feed.id);
+        const parsed = clipToSydney(
+          await parseGtfsRtVehicles(buf, feed.mode, feed.id),
+        );
         vehicles.push(...parsed);
         sources.push({
           id: feed.id,
@@ -67,13 +85,21 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
     }),
   );
 
+  try {
+    const alertBuf = await fetchTfNswAlerts(apiKey);
+    alerts = await parseGtfsRtAlerts(alertBuf);
+  } catch {
+    alerts = [];
+  }
+
   // If every live source failed, fall back to demo so the map still moves
   const anyOk = sources.some((s) => s.status === "ok");
   if (!anyOk) {
     const demo = buildDemoSnapshot(at);
-    return {
+    const snap: TransitSnapshot = {
       ...demo,
       mode: "demo",
+      keyed: true,
       sources: [
         ...sources,
         ...demo.sources.map((s) => ({
@@ -83,16 +109,20 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
       ],
       networkHealth: "degraded",
     };
+    return liveCache.set(snap, at);
   }
 
   const health = overallHealth(sources, false);
   const anyError = sources.some((s) => s.status === "error");
 
-  return {
+  const snap: TransitSnapshot = {
     at,
     mode: anyError ? "mixed" : "live",
     vehicles,
     sources,
+    alerts,
+    keyed: true,
     networkHealth: health,
   };
+  return liveCache.set(snap, at);
 }

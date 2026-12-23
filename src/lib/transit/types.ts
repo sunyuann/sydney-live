@@ -1,13 +1,27 @@
-/** Transit modes shown on the Stage 2 live layer. */
-export type TransitMode = "train" | "metro" | "light_rail" | "ferry" | "bus";
+/** Transit modes shown on the Stage 2/6 live layer. */
+export type TransitMode =
+  | "train"
+  | "nsw_train"
+  | "metro"
+  | "light_rail"
+  | "ferry"
+  | "bus";
 
 export const TRANSIT_MODES: TransitMode[] = [
   "train",
+  "nsw_train",
   "metro",
   "light_rail",
   "ferry",
   "bus",
 ];
+
+export interface TransitAlert {
+  id: string;
+  source: string;
+  header: string;
+  description: string;
+}
 
 export type SourceStatus = "ok" | "degraded" | "error" | "demo";
 
@@ -40,6 +54,9 @@ export interface TransitSnapshot {
   mode: "demo" | "live" | "mixed";
   vehicles: Vehicle[];
   sources: TransitSourceReport[];
+  alerts: TransitAlert[];
+  /** True when TFNSW_API_KEY is configured on the server. */
+  keyed: boolean;
   /** Aggregated for cityMood.networkHealth */
   networkHealth: "demo" | "healthy" | "degraded" | "offline";
 }
@@ -48,6 +65,7 @@ export type ModeVisibility = Record<TransitMode, boolean>;
 
 export const DEFAULT_MODE_VISIBILITY: ModeVisibility = {
   train: true,
+  nsw_train: true,
   metro: true,
   light_rail: true,
   ferry: true,

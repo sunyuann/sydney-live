@@ -62,6 +62,9 @@ export function WeatherPanel({ weather, loading, error }: WeatherPanelProps) {
             <p className="mt-1">
               Wind {weather.windKmh} km/h {windCompass(weather.windDirDeg)}
             </p>
+            <p className="mt-1">
+              Cloud {weather.cloudCover ?? 0}% · UV {weather.uvIndex ?? 0}
+            </p>
           </div>
         </div>
       )}

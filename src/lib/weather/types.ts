@@ -8,6 +8,15 @@ export interface WeatherSnapshot {
   feelsLikeC: number;
   windKmh: number;
   windDirDeg: number;
+  /** 0–100 total cloud cover */
+  cloudCover: number;
+  cloudCoverLow: number;
+  cloudCoverMid: number;
+  cloudCoverHigh: number;
+  precipitationMm: number;
+  /** Metres; Open-Meteo visibility */
+  visibilityM: number;
+  uvIndex: number;
   source: "live" | "demo";
   updatedAt: number;
 }

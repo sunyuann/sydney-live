@@ -20,6 +20,8 @@ interface TransitPanelProps {
   sources: TransitSourceReport[];
   networkHealth: TransitSnapshot["networkHealth"];
   feedMode: TransitSnapshot["mode"];
+  keyed?: boolean;
+  alerts?: TransitSnapshot["alerts"];
   loading: boolean;
   error: string | null;
 }
@@ -58,6 +60,8 @@ export function TransitPanel({
   sources,
   networkHealth,
   feedMode,
+  keyed = false,
+  alerts = [],
   loading,
   error,
 }: TransitPanelProps) {
@@ -92,10 +96,15 @@ export function TransitPanel({
       </div>
 
       <p className="mt-1 font-[family-name:var(--font-body)] text-[0.7rem] text-[var(--text-muted)]">
-        {healthLabel(networkHealth)}
+        {!keyed ? "Needs key · demo fallback" : healthLabel(networkHealth)}
         {feedMode === "mixed" ? " · partial" : ""}
         {late > 0 ? ` · ${late} late` : ""}
       </p>
+      {alerts[0] && (
+        <p className="mt-1 font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[var(--text-muted)]">
+          {alerts[0].header}
+        </p>
+      )}
 
       {error && (
         <p className="mt-1 font-[family-name:var(--font-body)] text-[0.7rem] text-[#ff8a7a]">
@@ -103,7 +112,7 @@ export function TransitPanel({
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-3 hidden flex-wrap gap-1.5">
         {TRANSIT_MODES.map((mode) => {
           const on = visibility[mode];
           const src = sources.find((s) => s.mode === mode);

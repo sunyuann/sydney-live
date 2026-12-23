@@ -353,3 +353,71 @@ body {
   outline-offset: 2px;
 }
 
+.view-toggle-btn {
+  appearance: none;
+  min-width: 2.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.view-toggle-btn-on {
+  color: var(--text-primary);
+  background: rgba(255, 176, 96, 0.16);
+}
+
+.view-toggle-btn:focus-visible {
+  outline: 2px solid var(--accent-live);
+  outline-offset: 2px;
+}
+
+.time-scrubber {
+  width: 100%;
+  accent-color: var(--accent-warm);
+}
+
+.feed-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.16rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+.feed-pill-live {
+  color: #b8ffe8;
+  background: rgba(61, 222, 191, 0.12);
+  border-color: rgba(61, 222, 191, 0.28);
+}
+
+.feed-pill-demo {
+  color: var(--text-muted);
+  background: rgba(20, 14, 10, 0.45);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.feed-pill-key {
+  color: #ffd8a8;
+  background: rgba(255, 176, 96, 0.12);
+  border-color: rgba(255, 176, 96, 0.28);
+}
+
+.cesium-viewer,
+.cesium-widget,
+.cesium-widget canvas {
+  width: 100%;
+  height: 100%;
+}
+
+
