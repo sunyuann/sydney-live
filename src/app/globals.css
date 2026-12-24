@@ -889,7 +889,7 @@ body {
 .sydney-cesium-credits {
   right: 0.7rem !important;
   left: auto !important;
-  bottom: 3.1rem !important;
+  bottom: 3.75rem !important;
   max-width: min(36rem, calc(100vw - 1.4rem));
   display: flex;
   flex-wrap: nowrap;
