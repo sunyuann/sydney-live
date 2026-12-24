@@ -178,6 +178,16 @@ describe("3D corridor heights", () => {
       corridorHudStrokes(ferries, { timeOfDay: "day", linesVisible: false }).length,
       0,
     );
+    const linesOn = corridorHudStrokes(ferries, {
+      timeOfDay: "day",
+      linesVisible: true,
+    });
+    assert.ok(linesOn.length > 0);
+    const linesOff = corridorHudStrokes(ferries, {
+      timeOfDay: "day",
+      linesVisible: false,
+    });
+    assert.equal(linesOff.length, 0);
     const merged = mergeFerryCorridors(ferries);
     const ferryPoints = ferries.reduce((sum, line) => sum + line.path.length, 0);
     const mergedPoints = merged.reduce((sum, line) => sum + line.path.length, 0);

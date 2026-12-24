@@ -441,9 +441,30 @@ body {
   outline-offset: 2px;
 }
 
-.telemetry-sunset-compact,
 .layer-dock-label-short {
   display: none;
+}
+
+.catch-panel-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 239, 230, 0.72);
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0.05rem 0.2rem;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.catch-panel-close:hover,
+.catch-panel-close:focus-visible {
+  color: #f4efe6;
+}
+
+.catch-panel-close:focus-visible {
+  outline: 2px solid var(--accent-live);
+  outline-offset: 2px;
 }
 
 .telemetry-muted {
@@ -811,11 +832,9 @@ body {
     white-space: nowrap;
   }
   .telemetry-extra,
-  .telemetry-sunset-full,
   .layer-dock-label-full {
     display: none;
   }
-  .telemetry-sunset-compact,
   .layer-dock-label-short {
     display: inline;
   }
@@ -825,17 +844,18 @@ body {
   .layer-dock {
     width: calc(100vw - 0.7rem);
     max-width: calc(100vw - 0.7rem);
-    padding: 0.2rem 0.22rem;
-    gap: 0.22rem;
+    padding: 0.18rem 0.18rem;
+    gap: 0.16rem;
   }
   .layer-dock-pill,
   .layer-dock-all {
-    padding: 0.18rem 0.34rem;
-    font-size: 0.56rem;
-    gap: 0.22rem;
+    padding: 0.16rem 0.26rem;
+    font-size: 0.54rem;
+    gap: 0.16rem;
     scroll-snap-align: start;
   }
   .layer-dock-scroll {
+    gap: 0.16rem;
     scroll-snap-type: x proximity;
   }
   .layer-dock-fade {
@@ -893,6 +913,16 @@ body {
     max-width: calc(100vw - 0.9rem);
     white-space: normal;
     text-align: right;
+    font-size: 8.5px;
+    line-height: 1.2;
+  }
+  .cesium-credit-logoContainer,
+  .cesium-widget-credits img,
+  .sydney-cesium-credits img,
+  .cesium-credit-logoContainer img {
+    max-height: 16px !important;
+    width: auto !important;
+    margin: 0 0.15rem 0 0 !important;
   }
 }
 

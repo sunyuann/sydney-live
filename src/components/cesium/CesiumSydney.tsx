@@ -111,6 +111,7 @@ export function CesiumSydney({
   const [viewerReady, setViewerReady] = useState(false);
   const [hoveredVehicleId, setHoveredVehicleId] = useState<string | null>(null);
   const hoveredVehicleIdRef = useRef<string | null>(null);
+  const paintHudRef = useRef<(() => void) | null>(null);
 
   const vehiclesRef = useRef(vehicles);
   const visibilityRef = useRef(visibility);
@@ -336,7 +337,20 @@ export function CesiumSydney({
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
         );
+        const clearHover = () => {
+          hoveredVehicleIdRef.current = null;
+          setHoveredVehicleId(null);
+          hoverVRef.current(null, 0, 0);
+          hoverFRef.current(null, 0, 0);
+          viewer.scene.canvas.style.cursor = "";
+        };
+        viewer.scene.canvas.addEventListener("mouseleave", clearHover);
         handlerRef.current = handler;
+        (
+          viewer.scene.canvas as HTMLCanvasElement & {
+            __clearHover?: () => void;
+          }
+        ).__clearHover = clearHover;
       } catch (err) {
         onFailed(err instanceof Error ? err.message : "Cesium failed to start");
       }
@@ -348,6 +362,12 @@ export function CesiumSydney({
       handlerRef.current?.destroy();
       handlerRef.current = null;
       const viewer = viewerRef.current;
+      const canvas = viewer?.scene.canvas as
+        | (HTMLCanvasElement & { __clearHover?: () => void })
+        | undefined;
+      if (canvas?.__clearHover) {
+        canvas.removeEventListener("mouseleave", canvas.__clearHover);
+      }
       if (viewer && !viewer.isDestroyed()) viewer.destroy();
       viewerRef.current = null;
       wakes.clear();
@@ -765,8 +785,9 @@ export function CesiumSydney({
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
       }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
 
       const live = new Set<string>();
       const wakes: WakeHudStroke[] = [];
@@ -883,14 +904,37 @@ export function CesiumSydney({
       }
     };
 
+    paintHudRef.current = paint;
     viewer.scene.postRender.addEventListener(paint);
     paint();
+    viewer.scene.requestRender();
     return () => {
+      paintHudRef.current = null;
       if (!viewer.isDestroyed()) {
         viewer.scene.postRender.removeEventListener(paint);
       }
     };
-  }, [viewerReady, selectedVehicleId, selectedFlightId]);
+  }, [
+    viewerReady,
+    selectedVehicleId,
+    selectedFlightId,
+    linesVisible,
+    highlightRoute,
+    highlightMode,
+  ]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const viewer = viewerRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    paintHudRef.current?.();
+    if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
+  }, [linesVisible, highlightRoute, highlightMode, selectedVehicleId, hoveredVehicleId]);
 
   return (
     <div className="absolute inset-0 h-full w-full">

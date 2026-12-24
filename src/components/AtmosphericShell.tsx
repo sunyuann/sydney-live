@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import {
   subscribeCityMood,
@@ -92,6 +99,12 @@ export function AtmosphericShell({
   const health = networkHealth ?? mood?.networkHealth ?? "demo";
   const score =
     telemetry?.sunsetScore != null ? Math.round(telemetry.sunsetScore) : "—";
+  const catchPanel =
+    catchSlot && isValidElement(catchSlot)
+      ? cloneElement(catchSlot as ReactElement<{ onClose?: () => void }>, {
+          onClose: () => setCatchOpen(false),
+        })
+      : catchSlot;
 
   return (
     <div
@@ -126,16 +139,14 @@ export function AtmosphericShell({
                   type="button"
                   className="telemetry-sunset pointer-events-auto"
                   aria-expanded={catchOpen}
-                  aria-label={`Catch sunset, score ${score} of 100`}
+                  aria-label={`Sunset score ${score} of 100 — open Catch the Sunset`}
+                  title={`Sunset score ${score} of 100 — open Catch the Sunset`}
                   onClick={() => setCatchOpen((v) => !v)}
                 >
-                  <span className="telemetry-sunset-full">Sunset {score}/100</span>
-                  <span className="telemetry-sunset-compact">◐ {score}</span>
+                  ◐ {score}
                 </button>
               ) : (
-                <span>
-                  Sunset {score}/100
-                </span>
+                <span aria-label={`Sunset score ${score} of 100`}>◐ {score}</span>
               )}
               <span className="telemetry-extra">
                 {formatLiveCount(telemetry?.liveCount ?? 0)} live
@@ -193,15 +204,8 @@ export function AtmosphericShell({
       </aside>
 
       {catchSlot && catchOpen && (
-        <div className="pointer-events-auto absolute top-[7.4rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
-          <button
-            type="button"
-            className="hud-drawer-toggle mb-1.5"
-            onClick={() => setCatchOpen(false)}
-          >
-            Hide sunset
-          </button>
-          {catchSlot}
+        <div className="pointer-events-auto absolute top-[7.4rem] right-3 left-3 z-20 max-h-[min(72vh,560px)] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
+          {catchPanel}
         </div>
       )}
 
