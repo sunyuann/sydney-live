@@ -7,7 +7,9 @@ import { AtmosphericShell } from "@/components/AtmosphericShell";
 import { TransitDeck } from "@/components/transit/TransitDeck";
 import { TransitPanel } from "@/components/transit/TransitPanel";
 import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
+import { WeatherPanel } from "@/components/weather/WeatherPanel";
 import { useTransitFeed } from "@/hooks/useTransitFeed";
+import { useWeatherFeed } from "@/hooks/useWeatherFeed";
 import {
   DEFAULT_MODE_VISIBILITY,
   type ModeVisibility,
@@ -16,7 +18,7 @@ import {
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 
 /**
- * Stage 2 — city map + live transit layer (demo GTFS-RT or TfNSW proxy).
+ * Stage 3 — city map + live transit + live weather (Open-Meteo / demo).
  */
 export function HomeClient() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -30,6 +32,7 @@ export function HomeClient() {
   }>({ vehicle: null, x: 0, y: 0 });
 
   const feed = useTransitFeed(true);
+  const weatherFeed = useWeatherFeed(true);
 
   const onToggle = useCallback((mode: TransitMode) => {
     setVisibility((v) => ({ ...v, [mode]: !v[mode] }));
@@ -54,6 +57,13 @@ export function HomeClient() {
       <AtmosphericShell
         visible
         networkHealth={feed.networkHealth}
+        weatherSlot={
+          <WeatherPanel
+            weather={weatherFeed.weather}
+            loading={weatherFeed.loading}
+            error={weatherFeed.error}
+          />
+        }
         transitSlot={
           <TransitPanel
             visibility={visibility}

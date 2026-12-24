@@ -40,12 +40,14 @@ function networkLabel(h: NetworkHealth): string | null {
 interface AtmosphericShellProps {
   visible?: boolean;
   networkHealth?: NetworkHealth;
+  weatherSlot?: ReactNode;
   transitSlot?: ReactNode;
 }
 
 export function AtmosphericShell({
   visible = true,
   networkHealth,
+  weatherSlot,
   transitSlot,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
@@ -106,6 +108,7 @@ export function AtmosphericShell({
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
+        {weatherSlot}
         {transitSlot}
 
         <div className="glass-panel pointer-events-auto px-4 py-3 sm:px-5 sm:py-3.5">

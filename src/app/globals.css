@@ -207,6 +207,17 @@ body {
   pointer-events: none;
 }
 
+/* Stage 3 weather panel accent */
+.weather-panel {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(61, 222, 191, 0.06) 0%,
+      transparent 42%
+    ),
+    var(--bg-panel);
+}
+
 /* Stage 2 transit toggles */
 .transit-chip {
   appearance: none;
