@@ -1,6 +1,5 @@
 "use client";
 
-import { MODE_COLORS } from "@/lib/transit/colors";
 import type { FlightSnapshot } from "@/lib/flights";
 import type { MarineSnapshot } from "@/lib/marine";
 import type { TransitSnapshot } from "@/lib/transit";
@@ -44,7 +43,7 @@ interface LayerPanelProps {
 }
 
 function transitPill(mode: TransitSnapshot["mode"], keyed: boolean): FeedPill {
-  if (!keyed) return "Needs key";
+  if (!keyed) return "Demo fallback";
   if (mode === "live" || mode === "mixed") return "Live";
   return "Demo fallback";
 }
@@ -64,22 +63,6 @@ function pillClass(pill: FeedPill): string {
   if (pill === "Needs key") return "feed-pill feed-pill-key";
   return "feed-pill feed-pill-demo";
 }
-
-const LAYER_ROWS: {
-  key: keyof LayerVisibility;
-  label: string;
-  swatch?: string;
-}[] = [
-  { key: "trains", label: "Trains", swatch: MODE_COLORS.train },
-  { key: "nswTrains", label: "NSW Trains", swatch: MODE_COLORS.nsw_train },
-  { key: "metro", label: "Metro", swatch: MODE_COLORS.metro },
-  { key: "buses", label: "Buses", swatch: MODE_COLORS.bus },
-  { key: "ferries", label: "Ferries", swatch: MODE_COLORS.ferry },
-  { key: "lightRail", label: "Light Rail", swatch: MODE_COLORS.light_rail },
-  { key: "flights", label: "Flights", swatch: "#F4ECDC" },
-  { key: "sunsetSpots", label: "Sunset Spots", swatch: "#E8D3B0" },
-  { key: "weatherMood", label: "Weather Mood" },
-];
 
 export function LayerPanel({
   layers,
@@ -104,27 +87,14 @@ export function LayerPanel({
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {LAYER_ROWS.map((row) => {
-          const on = layers[row.key];
-          return (
-            <button
-              key={row.key}
-              type="button"
-              onClick={() => onToggle(row.key)}
-              className={`transit-chip ${on ? "transit-chip-on" : "transit-chip-off"}`}
-              aria-pressed={on}
-            >
-              {row.swatch && (
-                <span
-                  className="inline-block h-1.5 w-1.5 rounded-full"
-                  style={{ background: on ? row.swatch : "#666" }}
-                  aria-hidden
-                />
-              )}
-              {row.key === "flights" ? `Flights · ${flightCount}` : row.label}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          onClick={() => onToggle("weatherMood")}
+          className={`transit-chip ${layers.weatherMood ? "transit-chip-on" : "transit-chip-off"}`}
+          aria-pressed={layers.weatherMood}
+        >
+          Weather Mood
+        </button>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">

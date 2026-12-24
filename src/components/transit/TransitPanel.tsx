@@ -96,7 +96,7 @@ export function TransitPanel({
       </div>
 
       <p className="mt-1 font-[family-name:var(--font-body)] text-[0.7rem] text-[var(--text-muted)]">
-        {!keyed ? "Needs key · demo fallback" : healthLabel(networkHealth)}
+        {!keyed ? "Demo" : healthLabel(networkHealth)}
         {feedMode === "mixed" ? " · partial" : ""}
         {late > 0 ? ` · ${late} late` : ""}
       </p>

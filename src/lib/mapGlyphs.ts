@@ -65,7 +65,7 @@ export function ferrySize(zoom: number, emphasis: boolean): GlyphSize {
 }
 
 export function busRadius(zoom: number, emphasis: boolean): number {
-  const diameter = zoomLerp(zoom, 11.5, 13.5, 4, 5.4);
+  const diameter = zoomLerp(zoom, 11.5, 13.5, 3.8, 5.2);
   return (emphasis ? diameter * 1.2 : diameter) / 2;
 }
 

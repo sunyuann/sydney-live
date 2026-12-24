@@ -460,6 +460,111 @@ body {
   outline-offset: 2px;
 }
 
+.layer-dock {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: min(72rem, calc(100vw - 1rem));
+  padding: 0.32rem 0.4rem 0.32rem 0.38rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 211, 176, 0.16);
+  background: rgba(14, 12, 10, 0.72);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+
+.layer-dock-scroll {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.layer-dock-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.layer-dock-pill,
+.layer-dock-all {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(20, 16, 13, 0.55);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  padding: 0.28rem 0.52rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.layer-dock-pill-on {
+  color: var(--text-primary);
+  background: rgba(24, 20, 16, 0.82);
+}
+
+.layer-dock-pill-off {
+  opacity: 0.48;
+}
+
+.layer-dock-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+}
+
+.layer-dock-count {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+}
+
+.layer-dock-feed {
+  flex: 0 0 auto;
+  padding: 0 0.4rem 0 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+@media (max-width: 639px) {
+  .layer-dock-feed {
+    display: none;
+  }
+}
+
+.map-hover-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 211, 176, 0.18);
+  background: rgba(14, 12, 10, 0.88);
+  padding: 0.22rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-primary);
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+
+.map-hover-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999px;
+}
+
 .view-toggle-btn {
   appearance: none;
   min-width: 2.6rem;

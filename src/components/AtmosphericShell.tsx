@@ -46,6 +46,7 @@ interface AtmosphericShellProps {
   viewSlot?: ReactNode;
   hudSlot?: ReactNode;
   inspectorSlot?: ReactNode;
+  dockSlot?: ReactNode;
   viewHint?: string | null;
   flightCount?: number;
 }
@@ -60,6 +61,7 @@ export function AtmosphericShell({
   viewSlot,
   hudSlot,
   inspectorSlot,
+  dockSlot,
   viewHint = null,
   flightCount = 0,
 }: AtmosphericShellProps) {
@@ -69,12 +71,18 @@ export function AtmosphericShell({
     city: true,
     layers: false,
   });
+  const [catchOpen, setCatchOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     const stop = startCityMoodClock(15_000);
     const unsub = subscribeCityMood(setMood);
-    const t = requestAnimationFrame(() => setReady(true));
+    const t = requestAnimationFrame(() => {
+      setReady(true);
+      if (window.innerWidth < 640) {
+        setOpen((s) => ({ ...s, city: false }));
+      }
+    });
     return () => {
       stop();
       unsub();
@@ -132,12 +140,10 @@ export function AtmosphericShell({
       )}
 
       <aside
-        className={`hud-dock absolute bottom-3 left-3 right-3 flex max-h-[min(58vh,520px)] max-w-[22.5rem] flex-col gap-1.5 overflow-y-auto pb-2 sm:bottom-6 sm:left-8 sm:right-auto sm:max-h-[calc(100dvh-9.25rem)] md:left-10 transition-all delay-150 duration-700 ease-out ${
+        className={`hud-dock absolute bottom-[4.7rem] left-3 right-3 flex max-h-[min(46vh,420px)] max-w-[22.5rem] flex-col gap-1.5 overflow-y-auto pb-2 sm:bottom-[4.9rem] sm:left-8 sm:right-auto sm:max-h-[calc(100dvh-11.5rem)] md:left-10 transition-all delay-150 duration-700 ease-out ${
           ready ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
         }`}
       >
-        {catchSlot && <div className="sm:hidden">{catchSlot}</div>}
-
         <button
           type="button"
           className="hud-drawer-toggle pointer-events-auto"
@@ -187,23 +193,43 @@ export function AtmosphericShell({
       </aside>
 
       {catchSlot && (
-        <aside
-          className={`pointer-events-auto absolute top-[6.4rem] right-8 z-20 hidden max-h-[calc(100dvh-8.5rem)] max-w-[22.5rem] flex-col gap-2 overflow-y-auto sm:flex md:right-10 transition-all delay-200 duration-700 ease-out ${
-            ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-          }`}
-        >
-          {catchSlot}
-        </aside>
+        <>
+          <button
+            type="button"
+            className="hud-drawer-toggle pointer-events-auto absolute top-[4.6rem] right-3 z-20 w-auto max-w-[11.5rem] sm:hidden"
+            onClick={() => setCatchOpen((v) => !v)}
+          >
+            {catchOpen ? "Hide sunset" : "Catch sunset"}
+          </button>
+          {catchOpen && (
+            <div className="pointer-events-auto absolute top-[6.7rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:hidden">
+              {catchSlot}
+            </div>
+          )}
+          <aside
+            className={`pointer-events-auto absolute top-[6.4rem] right-8 z-20 hidden max-h-[calc(100dvh-11.5rem)] max-w-[22.5rem] flex-col gap-2 overflow-y-auto sm:flex md:right-10 transition-all delay-200 duration-700 ease-out ${
+              ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
+            }`}
+          >
+            {catchSlot}
+          </aside>
+        </>
       )}
 
       {inspectorSlot && (
-        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-6 sm:left-auto sm:right-8 sm:top-auto md:right-10">
+        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[4.9rem] sm:left-auto sm:right-8 sm:top-auto md:right-10">
           {inspectorSlot}
         </div>
       )}
 
+      {dockSlot && (
+        <div className="absolute inset-x-0 bottom-3 z-30 flex justify-center px-2 sm:bottom-4">
+          {dockSlot}
+        </div>
+      )}
+
       {viewHint && (
-        <p className="pointer-events-none absolute bottom-16 left-1/2 z-40 max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
+        <p className="pointer-events-none absolute bottom-[4.8rem] left-1/2 z-40 max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
           {viewHint}
         </p>
       )}

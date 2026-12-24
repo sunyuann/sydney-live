@@ -127,12 +127,7 @@ export function TransitDeck({
   useEffect(() => {
     if (!map || !overlayRef.current) return;
 
-    const positionTrigger = visible
-      .map(
-        (v) =>
-          `${v.id}:${v.displayLng.toFixed(5)},${v.displayLat.toFixed(5)}:${v.displayBearing ?? 0}`,
-      )
-      .join("|");
+    const positionTrigger = `${visible.length}:${zoom.toFixed(2)}:${visible[0]?.updatedAt ?? 0}:${visible[0]?.displayLng.toFixed(4) ?? 0}`;
 
     const rails = visible.filter(
       (v) =>
@@ -167,7 +162,10 @@ export function TransitDeck({
       getColor: (d) => {
         const selected = Boolean(highlightRoute && d.route === highlightRoute);
         const dimmed = Boolean(highlightRoute && d.route !== highlightRoute);
-        return hexToRgba(d.color, selected ? 70 : dimmed ? 12 : 26);
+        return hexToRgba(
+          d.color,
+          selected ? 70 : dimmed ? 10 : d.mode === "bus" ? 16 : 26,
+        );
       },
       getWidth: (d) => d.haloWidth,
       widthUnits: "pixels",
@@ -184,7 +182,7 @@ export function TransitDeck({
       getColor: (d) => {
         const selected = Boolean(highlightRoute && d.route === highlightRoute);
         const dimmed = Boolean(highlightRoute && d.route !== highlightRoute);
-        const alpha = selected ? 242 : dimmed ? 55 : d.mode === "bus" ? 110 : 140;
+        const alpha = selected ? 242 : dimmed ? 40 : d.mode === "bus" ? 56 : 140;
         return hexToRgba(d.color, alpha);
       },
       getWidth: (d) =>
@@ -351,7 +349,7 @@ export function TransitDeck({
 
     const busGlow = new ScatterplotLayer<GlideVehicle>({
       id: "sydney-bus-glow",
-      data: buses,
+      data: buses.length > 700 ? [] : buses,
       getPosition: (d) => [d.displayLng, d.displayLat],
       getRadius: (d) =>
         busRadius(zoom, d.id === selectedId || d.id === hoveredId) + 2.2,
@@ -380,7 +378,7 @@ export function TransitDeck({
       getFillColor: (d) =>
         hexToRgba(
           lineColorForRoute(d.route, d.mode),
-          dimAlpha(d.id, selectedId, hoveredId, anySelection, 184),
+          dimAlpha(d.id, selectedId, hoveredId, anySelection, 190),
         ),
       stroked: false,
       onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
@@ -400,7 +398,7 @@ export function TransitDeck({
 
     const hitTargets = new ScatterplotLayer<GlideVehicle>({
       id: "sydney-transit-hit",
-      data: visible,
+      data: visible.filter((v) => v.mode !== "bus"),
       pickable: true,
       radiusUnits: "pixels",
       getPosition: (d) => [d.displayLng, d.displayLat],

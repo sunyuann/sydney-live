@@ -16,6 +16,7 @@ import { SpotsMapLayer } from "@/components/spots/SpotsMapLayer";
 import { FlightsDeck } from "@/components/flights/FlightsDeck";
 import { FlightTooltip } from "@/components/flights/FlightTooltip";
 import { ViewToggle } from "@/components/hud/ViewToggle";
+import { LayerDock } from "@/components/hud/LayerDock";
 import { TimePreview } from "@/components/hud/TimePreview";
 import {
   DEFAULT_LAYER_VISIBILITY,
@@ -150,6 +151,35 @@ export function HomeClient() {
   const onToggleLayer = useCallback((key: keyof LayerVisibility) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  const onShowAllLayers = useCallback(() => {
+    setLayers((prev) => ({
+      ...prev,
+      trains: true,
+      nswTrains: true,
+      metro: true,
+      buses: true,
+      ferries: true,
+      lightRail: true,
+      flights: true,
+      sunsetSpots: true,
+    }));
+  }, []);
+
+  const dockCounts = useMemo(() => {
+    const count = (mode: TransitMode) =>
+      feed.vehicles.filter((v) => v.mode === mode).length;
+    return {
+      trains: count("train"),
+      nswTrains: count("nsw_train"),
+      metro: count("metro"),
+      lightRail: count("light_rail"),
+      ferries: count("ferry"),
+      buses: count("bus"),
+      flights: flightsFeed.aircraft.filter((a) => !a.onGround).length,
+      sunset: spotsFeed.spots.length,
+    };
+  }, [feed.vehicles, flightsFeed.aircraft, spotsFeed.spots.length]);
 
   const onHover = useCallback(
     (vehicle: GlideVehicle | null, x: number, y: number) => {
@@ -333,6 +363,21 @@ export function HomeClient() {
               setSelectedVehicle(null);
               setSelectedFlight(null);
             }}
+          />
+        }
+        dockSlot={
+          <LayerDock
+            layers={layers}
+            counts={dockCounts}
+            feedLabel={
+              !feed.keyed
+                ? "Demo"
+                : feed.feedMode === "live" || feed.feedMode === "mixed"
+                  ? "Live"
+                  : "Demo"
+            }
+            onToggle={onToggleLayer}
+            onShowAll={onShowAllLayers}
           />
         }
         catchSlot={
