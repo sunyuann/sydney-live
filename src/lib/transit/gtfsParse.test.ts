@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 import { createRequire } from "node:module";
 import { parseGtfsRtVehicleFeed } from "./tfnsw";
 import { corridorRibbonEllipsoidM, sydneyEllipsoidHeight } from "../cesium/heights";
-import { corridorLines, densifyCorridorPath } from "./corridors";
+import {
+  corridorLines,
+  densifyCorridorPath,
+  mergeFerryCorridors,
+  splitCorridorJumps,
+} from "./corridors";
 import {
   corridorHudStrokes,
   corridorInk,
@@ -158,10 +163,22 @@ describe("3D corridor heights", () => {
     assert.ok(ferries.length > 0);
     assert.ok(ferries.every((line) => line.mode === "ferry"));
     assert.ok(ferries.every((line) => line.path.length >= 2));
-    const strokes = corridorHudStrokes(ferries, { timeOfDay: "day" });
+    const strokes = corridorHudStrokes(ferries, {
+      timeOfDay: "day",
+      linesVisible: true,
+    });
     assert.ok(strokes.every((stroke) => stroke.height > 27));
-    assert.ok(strokes.every((stroke) => stroke.coreAlpha <= 0.6));
-    assert.ok(strokes.every((stroke) => stroke.coreWidth <= 2.5));
+    assert.ok(strokes.every((stroke) => stroke.coreAlpha <= 0.28));
+    assert.ok(strokes.every((stroke) => stroke.coreWidth <= 1.2));
+    assert.equal(
+      corridorHudStrokes(ferries, { timeOfDay: "day", linesVisible: false }).length,
+      0,
+    );
+    const merged = mergeFerryCorridors(ferries);
+    const ferryPoints = ferries.reduce((sum, line) => sum + line.path.length, 0);
+    const mergedPoints = merged.reduce((sum, line) => sum + line.path.length, 0);
+    assert.ok(merged.length > 0);
+    assert.ok(mergedPoints <= ferryPoints);
 
     const f1 = ferries.find((line) => line.route === "F1");
     assert.ok(f1);
@@ -214,8 +231,25 @@ describe("3D corridor heights", () => {
     assert.equal(runs[0]?.length, 3);
     assert.equal(runs[1]?.length, 2);
     assert.ok(corridorInk("night").core > corridorInk("day").core);
-    assert.ok(corridorInk("day").core >= 0.35);
-    assert.ok(corridorInk("night").core <= 0.6);
+    assert.ok(corridorInk("day").core >= 0.18);
+    assert.ok(corridorInk("day").core <= 0.28);
+    assert.ok(corridorInk("night").core >= 0.24);
+    assert.ok(corridorInk("night").core <= 0.34);
     assert.ok(corridorInk("golden").core < corridorInk("night").core);
+  });
+
+  it("splits corridor jumps instead of drawing a city-crossing chord", () => {
+    const pieces = splitCorridorJumps(
+      [
+        [151.212, -33.85],
+        [151.2118, -33.8504],
+        [151.15, -33.9],
+        [151.1504, -33.9003],
+      ],
+      500,
+    );
+    assert.equal(pieces.length, 2);
+    assert.equal(pieces[0]?.length, 2);
+    assert.equal(pieces[1]?.length, 2);
   });
 });

@@ -596,7 +596,7 @@ body {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  width: max-content;
+  width: min(72rem, calc(100vw - 1rem));
   max-width: min(72rem, calc(100vw - 1rem));
   padding: 0.32rem 0.4rem 0.32rem 0.38rem;
   border-radius: 999px;
@@ -619,10 +619,25 @@ body {
   gap: 0.28rem;
   min-width: 0;
   overflow-x: auto;
-  padding-right: 2.2rem;
+  overflow-y: hidden;
+  padding-right: 1.6rem;
   scrollbar-width: none;
-  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 2.6rem), transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 2.6rem), transparent 100%);
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.8rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.8rem), transparent 100%);
+}
+
+.layer-dock-scroll-hint {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  right: 0.15rem;
+  transform: translateY(-54%);
+  color: rgba(244, 239, 230, 0.72);
+  font-size: 0.95rem;
+  line-height: 1;
 }
 
 .layer-dock-fade {
@@ -719,21 +734,28 @@ body {
     max-width: calc(100vw - 1.1rem);
   }
   .layer-dock {
+    width: calc(100vw - 0.7rem);
     max-width: calc(100vw - 0.7rem);
-    padding: 0.24rem 0.28rem;
+    padding: 0.2rem 0.22rem;
+    gap: 0.22rem;
   }
   .layer-dock-pill,
   .layer-dock-all {
-    padding: 0.22rem 0.4rem;
-    font-size: 0.6rem;
+    padding: 0.18rem 0.34rem;
+    font-size: 0.56rem;
+    gap: 0.22rem;
   }
   .layer-dock-scroll {
-    padding-right: 2.4rem;
-    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 2.8rem), transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 2.8rem), transparent 100%);
+    padding-right: 1.15rem;
+    mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.35rem), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.35rem), transparent 100%);
   }
   .layer-dock-fade {
-    width: 2.8rem;
+    width: 1.35rem;
+  }
+  .layer-dock-scroll-hint {
+    right: 0.02rem;
+    font-size: 0.82rem;
   }
   .layer-dock-feed {
     padding-right: 0.28rem;

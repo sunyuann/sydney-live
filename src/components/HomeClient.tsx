@@ -224,6 +224,7 @@ export function HomeClient() {
       lightRail: true,
       flights: true,
       sunsetSpots: true,
+      lines: true,
     }));
   }, []);
 
@@ -239,6 +240,7 @@ export function HomeClient() {
       buses: count("bus"),
       flights: flightsFeed.aircraft.filter((a) => !a.onGround).length,
       sunset: spotsFeed.spots.length,
+      lines: 0,
     };
   }, [feed.vehicles, flightsFeed.aircraft, spotsFeed.spots.length]);
 
@@ -291,7 +293,9 @@ export function HomeClient() {
           onHoverFlight={onFlightHover}
           selectedVehicleId={selectedVehicle?.id ?? null}
           selectedFlightId={selectedFlight?.id ?? null}
-          highlightRoute={selectedVehicle?.route ?? null}
+          highlightRoute={selectedVehicle?.route ?? hover.vehicle?.route ?? null}
+          highlightMode={selectedVehicle?.mode ?? hover.vehicle?.mode ?? null}
+          linesVisible={layers.lines}
           cameraPreset={cameraPreset}
           onSelectVehicle={(v) => {
             setSelectedVehicle(v);
@@ -318,7 +322,8 @@ export function HomeClient() {
             visibility={visibility}
             selectedId={selectedVehicle?.id ?? null}
             selectedFlightId={selectedFlight?.id ?? null}
-            highlightRoute={selectedVehicle?.route ?? null}
+            highlightRoute={selectedVehicle?.route ?? hover.vehicle?.route ?? null}
+            linesVisible={layers.lines}
             onHover={onHover}
             onSelect={(v) => {
               setSelectedVehicle(v);

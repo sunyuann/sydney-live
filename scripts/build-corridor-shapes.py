@@ -23,7 +23,7 @@ MODE = {
     "ferry": "ferry",
 }
 MIN_LEN = {"ferry": 280, "light_rail": 700, "metro": 700, "train": 900}
-EPS = {"ferry": 6, "light_rail": 5, "metro": 6, "train": 7}
+EPS = {"ferry": 4, "light_rail": 3, "metro": 3, "train": 3}
 
 
 def hav(a, b):

@@ -33,6 +33,20 @@ export function corridorRibbonEllipsoidM(mode: TransitMode): number {
   return sydneyEllipsoidHeight(corridorClearanceAhdM(mode));
 }
 
+/** Harbour Bridge rail deck sits well above the street-level ribbon height. */
+export function corridorVertexEllipsoidM(
+  mode: TransitMode,
+  lng: number,
+  lat: number,
+): number {
+  const onBridge =
+    lng > 151.206 && lng < 151.216 && lat > -33.8585 && lat < -33.8475;
+  if (onBridge && (mode === "train" || mode === "nsw_train")) {
+    return sydneyEllipsoidHeight(52);
+  }
+  return corridorRibbonEllipsoidM(mode);
+}
+
 export function vehicleClearanceAhdM(mode: TransitMode): number {
   switch (mode) {
     case "ferry":

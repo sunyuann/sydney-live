@@ -16,7 +16,12 @@ import {
 } from "@/lib/cesium/corridorOverlay";
 import { spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
 import { lineColorForRoute } from "@/lib/transit/colors";
-import { CORRIDOR_ATTRIBUTION, corridorLines } from "@/lib/transit/corridors";
+import {
+  CORRIDOR_ATTRIBUTION,
+  corridorLines,
+  mergeFerryCorridors,
+} from "@/lib/transit/corridors";
+import { corridorMatchesVehicle } from "@/lib/transit/labels";
 import { distanceMeters } from "@/lib/transit/kinematics";
 import type { TimeOfDay } from "@/lib/cityMood";
 import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
@@ -42,6 +47,8 @@ interface CesiumSydneyProps {
   selectedVehicleId?: string | null;
   selectedFlightId?: string | null;
   highlightRoute?: string | null;
+  highlightMode?: TransitMode | null;
+  linesVisible?: boolean;
   cameraPreset?: CameraPreset | null;
   onSelectSpot: (id: string) => void;
   onSelectVehicle?: (vehicle: GlideVehicle | null) => void;
@@ -80,6 +87,8 @@ export function CesiumSydney({
   selectedVehicleId = null,
   selectedFlightId = null,
   highlightRoute = null,
+  highlightMode = null,
+  linesVisible = false,
   cameraPreset = null,
   onSelectSpot,
   onSelectVehicle,
@@ -108,6 +117,10 @@ export function CesiumSydney({
   const spotsVisibleRef = useRef(spotsVisible);
   const selectedRef = useRef(selectedSpotId);
   const weatherRef = useRef(weatherMoodEnabled);
+  const linesVisibleRef = useRef(linesVisible);
+  const highlightRouteRef = useRef(highlightRoute);
+  const highlightModeRef = useRef(highlightMode);
+  const cameraPresetRef = useRef(cameraPreset);
   const hoverVRef = useRef(onHoverVehicle);
   const hoverFRef = useRef(onHoverFlight);
   const selectRef = useRef(onSelectSpot);
@@ -124,6 +137,10 @@ export function CesiumSydney({
     spotsVisibleRef.current = spotsVisible;
     selectedRef.current = selectedSpotId;
     weatherRef.current = weatherMoodEnabled;
+    linesVisibleRef.current = linesVisible;
+    highlightRouteRef.current = highlightRoute;
+    highlightModeRef.current = highlightMode;
+    cameraPresetRef.current = cameraPreset;
     hoverVRef.current = onHoverVehicle;
     hoverFRef.current = onHoverFlight;
     selectRef.current = onSelectSpot;
@@ -352,7 +369,10 @@ export function CesiumSydney({
       wanted.add(id);
       const position = Cesium.Cartesian3.fromDegrees(lng, lat, height);
       const existing = viewer.entities.getById(id);
-      const rotation = Cesium.Math.toRadians(-(headingDeg ?? 0) + angleOffset);
+      const cameraHeadingDeg = Cesium.Math.toDegrees(viewer.camera.heading);
+      const rotation = Cesium.Math.toRadians(
+        cameraHeadingDeg - (headingDeg ?? 0) + angleOffset,
+      );
       const tint = Cesium.Color.fromCssColorString(color).withAlpha(alpha);
       if (existing) {
         existing.position = new Cesium.ConstantPositionProperty(position);
@@ -485,7 +505,21 @@ export function CesiumSydney({
         );
         continue;
       }
-      // Billboard capsules use the same always-on-top path as ferries.
+      const bearing = v.displayBearing ?? v.bearing;
+      if (bearing == null) {
+        upsertPoint(
+          `veh:${v.id}`,
+          v.displayLng,
+          v.displayLat,
+          vehicleEllipsoidM(v.mode as TransitMode),
+          selected ? 8 : 5.6,
+          lineColorForRoute(v.route, v.mode),
+          "#0b1016",
+          dim,
+        );
+        continue;
+      }
+      // Screen-aligned capsules rotate with camera heading so they stay on the track.
       upsertBillboard(
         `veh:${v.id}`,
         v.displayLng,
@@ -496,9 +530,9 @@ export function CesiumSydney({
           lineColorForRoute(v.route, v.mode),
         ),
         "#ffffff",
-        v.displayBearing ?? v.bearing,
-        selected ? 20 : 16,
-        selected ? 8 : 6.2,
+        bearing,
+        selected ? 13 : 11,
+        selected ? 5.2 : 4.2,
         90,
         dim,
       );
@@ -634,13 +668,13 @@ export function CesiumSydney({
       const last = prev[prev.length - 1];
       if (
         last &&
-        distanceMeters(last[0], last[1], lng, lat) < 12 &&
+        distanceMeters(last[0], last[1], lng, lat) < 5 &&
         Math.abs(last[2] - height) < 8
       ) {
         return;
       }
       const point: [number, number, number] = [lng, lat, height];
-      wakesRef.current.set(id, [...prev, point].slice(-16));
+      wakesRef.current.set(id, [...prev, point].slice(-28));
     };
 
     const paint = () => {
@@ -671,7 +705,28 @@ export function CesiumSydney({
           vehicle.displayLat,
           vehicleEllipsoidM(vehicle.mode as TransitMode),
         );
-        const points = wakesRef.current.get(vehicle.id) ?? [];
+        let points = wakesRef.current.get(vehicle.id) ?? [];
+        const bearing = vehicle.displayBearing ?? vehicle.bearing;
+        if (points.length < 2 && bearing != null) {
+          const heading = (bearing * Math.PI) / 180;
+          const backM = 46;
+          const dLat = (-Math.cos(heading) * backM) / 110540;
+          const dLng =
+            (-Math.sin(heading) * backM) /
+            (111320 * Math.max(0.2, Math.cos((vehicle.displayLat * Math.PI) / 180)));
+          points = [
+            [
+              vehicle.displayLng + dLng,
+              vehicle.displayLat + dLat,
+              vehicleEllipsoidM(vehicle.mode as TransitMode),
+            ],
+            [
+              vehicle.displayLng,
+              vehicle.displayLat,
+              vehicleEllipsoidM(vehicle.mode as TransitMode),
+            ],
+          ];
+        }
         if (points.length >= 2) {
           wakes.push({
             color: lineColorForRoute(vehicle.route, vehicle.mode),
@@ -700,23 +755,68 @@ export function CesiumSydney({
         if (!live.has(id)) wakesRef.current.delete(id);
       }
 
-      const strokes = corridorHudStrokes(corridorLines(visibilityNow), {
-        highlightRoute,
-        highlightMode:
-          vehiclesRef.current.find((item) => item.route === highlightRoute)
-            ?.mode ?? null,
+      const highlightRouteNow = highlightRouteRef.current;
+      const highlightModeNow = highlightModeRef.current;
+      const rawLines = corridorLines(visibilityNow);
+      const ferryHighlight = Boolean(
+        highlightRouteNow &&
+          rawLines.some(
+            (line) =>
+              line.mode === "ferry" &&
+              corridorMatchesVehicle(
+                line.route,
+                line.mode,
+                highlightRouteNow,
+                highlightModeNow ?? line.mode,
+              ),
+          ),
+      );
+      const displayLines =
+        linesVisibleRef.current && !ferryHighlight
+          ? mergeFerryCorridors(rawLines)
+          : rawLines;
+      const strokes = corridorHudStrokes(displayLines, {
+        highlightRoute: highlightRouteNow,
+        highlightMode: highlightModeNow,
         timeOfDay: moodRef.current,
+        linesVisible: linesVisibleRef.current,
       });
+      const camera = viewer.camera.positionCartographic;
+      const cameraHeight = camera?.height ?? 0;
+      const nearAirport =
+        cameraPresetRef.current?.id === "airport" ||
+        (camera != null &&
+          cameraHeight < 2400 &&
+          distanceMeters(
+            Cesium.Math.toDegrees(camera.longitude),
+            Cesium.Math.toDegrees(camera.latitude),
+            151.177,
+            -33.946,
+          ) < 7000);
       drawCorridorHud(
         Cesium,
         viewer.scene,
         ctx,
         [
           ...strokes,
-          ...(flightsVisibleRef.current ? runwayHudStrokes(SYD_RUNWAYS) : []),
+          ...(flightsVisibleRef.current && nearAirport
+            ? runwayHudStrokes(SYD_RUNWAYS)
+            : []),
         ],
         wakes,
       );
+
+      const cameraHeadingDeg = Cesium.Math.toDegrees(viewer.camera.heading);
+      for (const vehicle of vehiclesRef.current) {
+        if (vehicle.mode === "bus" || vehicle.mode === "ferry") continue;
+        const bearing = vehicle.displayBearing ?? vehicle.bearing;
+        if (bearing == null) continue;
+        const entity = viewer.entities.getById(`veh:${vehicle.id}`);
+        if (!entity?.billboard) continue;
+        entity.billboard.rotation = new Cesium.ConstantProperty(
+          Cesium.Math.toRadians(cameraHeadingDeg - bearing + 90),
+        );
+      }
     };
 
     viewer.scene.postRender.addEventListener(paint);
@@ -726,7 +826,7 @@ export function CesiumSydney({
         viewer.scene.postRender.removeEventListener(paint);
       }
     };
-  }, [viewerReady, highlightRoute, selectedVehicleId, selectedFlightId]);
+  }, [viewerReady, selectedVehicleId, selectedFlightId]);
 
   return (
     <div className="absolute inset-0 h-full w-full">

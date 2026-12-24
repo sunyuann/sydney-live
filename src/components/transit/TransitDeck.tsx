@@ -10,7 +10,11 @@ import {
   TextLayer,
 } from "@deck.gl/layers";
 import { hexToRgba, lineColorForRoute } from "@/lib/transit/colors";
-import { corridorLines, type CorridorLine } from "@/lib/transit/corridors";
+import {
+  corridorLines,
+  mergeFerryCorridors,
+  type CorridorLine,
+} from "@/lib/transit/corridors";
 import { canonicalRouteId, corridorMatchesVehicle } from "@/lib/transit/labels";
 import { subscribeCityMood, type TimeOfDay } from "@/lib/cityMood";
 import { iconDef, vehicleIconUrl } from "@/lib/mapIcons";
@@ -33,6 +37,7 @@ interface TransitDeckProps {
   selectedId?: string | null;
   selectedFlightId?: string | null;
   highlightRoute?: string | null;
+  linesVisible?: boolean;
   onHover: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onSelect?: (vehicle: GlideVehicle | null) => void;
 }
@@ -86,6 +91,7 @@ export function TransitDeck({
   selectedId = null,
   selectedFlightId = null,
   highlightRoute = null,
+  linesVisible = false,
   onHover,
   onSelect,
 }: TransitDeckProps) {
@@ -99,7 +105,14 @@ export function TransitDeck({
     () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
     [vehicles, visibility],
   );
-  const corridors = useMemo(() => corridorLines(visibility), [visibility]);
+  const corridors = useMemo(() => {
+    const lines = corridorLines(visibility);
+    if (linesVisible) return mergeFerryCorridors(lines);
+    if (!highlightRoute) return [];
+    return lines.filter((line) =>
+      corridorMatchesVehicle(line.route, line.mode, highlightRoute, line.mode),
+    );
+  }, [visibility, linesVisible, highlightRoute]);
   const anySelection = Boolean(selectedId || selectedFlightId);
 
   useEffect(() => {
@@ -496,6 +509,7 @@ export function TransitDeck({
     selectedFlightId,
     hoveredId,
     highlightRoute,
+    linesVisible,
     zoom,
     pitch,
     anySelection,

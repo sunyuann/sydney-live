@@ -15,6 +15,7 @@ export interface LayerVisibility {
   flights: boolean;
   sunsetSpots: boolean;
   weatherMood: boolean;
+  lines: boolean;
 }
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
@@ -27,6 +28,7 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   flights: true,
   sunsetSpots: true,
   weatherMood: true,
+  lines: false,
 };
 
 type FeedPill = "Live" | "Demo" | "Needs key";

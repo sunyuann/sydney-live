@@ -12,6 +12,7 @@ export interface LayerDockCounts {
   buses: number;
   flights: number;
   sunset: number;
+  lines: number;
 }
 
 interface LayerDockProps {
@@ -25,9 +26,10 @@ interface LayerDockProps {
 const PILLS: {
   key: keyof LayerVisibility;
   label: string;
-  countKey: keyof LayerDockCounts;
+  countKey?: keyof LayerDockCounts;
   color: string;
 }[] = [
+  { key: "lines", label: "Lines", color: "#E8D3B0" },
   { key: "trains", label: "Trains", countKey: "trains", color: MODE_COLORS.train },
   { key: "nswTrains", label: "NSW", countKey: "nswTrains", color: MODE_COLORS.nsw_train },
   { key: "metro", label: "Metro", countKey: "metro", color: MODE_COLORS.metro },
@@ -92,12 +94,17 @@ export function LayerDock({
                   aria-hidden
                 />
                 <span>{pill.label}</span>
-                <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+                {pill.countKey ? (
+                  <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+                ) : null}
               </button>
             );
           })}
         </div>
         <span className="layer-dock-fade" aria-hidden />
+        <span className="layer-dock-scroll-hint" aria-hidden>
+          ›
+        </span>
       </div>
       <span className="layer-dock-feed" aria-label={`Feed ${feedLabel}`}>
         <span className="layer-dock-feed-dot" aria-hidden />
