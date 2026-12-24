@@ -6,23 +6,25 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { SydneyMap } from "@/components/SydneyMap";
 import { AtmosphericShell } from "@/components/AtmosphericShell";
 import { TransitDeck } from "@/components/transit/TransitDeck";
-import { TransitPanel } from "@/components/transit/TransitPanel";
 import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
 import { InspectorCard } from "@/components/hud/InspectorCard";
-import { WeatherPanel } from "@/components/weather/WeatherPanel";
-import { SunsetPanel } from "@/components/sunset/SunsetPanel";
 import { CatchPanel } from "@/components/spots/CatchPanel";
 import { SpotsMapLayer } from "@/components/spots/SpotsMapLayer";
 import { FlightsDeck } from "@/components/flights/FlightsDeck";
 import { FlightTooltip } from "@/components/flights/FlightTooltip";
 import { ViewToggle } from "@/components/hud/ViewToggle";
+import { FocusViewSwitcher } from "@/components/hud/FocusViewSwitcher";
 import { LayerDock } from "@/components/hud/LayerDock";
 import { CameraBar } from "@/components/hud/CameraBar";
-import { TimePreview } from "@/components/hud/TimePreview";
+import { SkyPanel } from "@/components/sky/SkyPanel";
+import { CoastPanel } from "@/components/coast/CoastPanel";
+import { RoadsPanel } from "@/components/roads/RoadsPanel";
+import { CityServicesPanel } from "@/components/city/CityServicesPanel";
+import { VesselCard } from "@/components/vessels/VesselCard";
+import { FocusOverlayDeck } from "@/components/overlays/FocusOverlayDeck";
 import { CAMERA_PRESETS, type CameraPreset } from "@/lib/cameraPresets";
 import {
   DEFAULT_LAYER_VISIBILITY,
-  LayerPanel,
   type LayerVisibility,
 } from "@/components/hud/LayerPanel";
 import { useTransitFeed } from "@/hooks/useTransitFeed";
@@ -32,6 +34,17 @@ import { useSpotsFeed } from "@/hooks/useSpotsFeed";
 import { useFlightsFeed } from "@/hooks/useFlightsFeed";
 import { useMarineFeed } from "@/hooks/useMarineFeed";
 import { useSceneCaps } from "@/hooks/useSceneCaps";
+import { useJsonFeed } from "@/hooks/useJsonFeed";
+import { readFocusParam, type FocusView } from "@/lib/focusView";
+import type { SkyForecast } from "@/lib/sky";
+import type { TrafficCamera, TrafficHazard, TrafficSnapshot } from "@/lib/traffic/types";
+import type { BeachSite, BeachSnapshot } from "@/lib/beaches/types";
+import type { VesselSnapshot, HarbourVessel } from "@/lib/vessels";
+import { dedupeAgainstFerries } from "@/lib/vessels";
+import type { AlertsSnapshot } from "@/lib/alerts/normalize";
+import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
+import type { AirSnapshot } from "@/lib/air/normalize";
+import type { RfsSnapshot } from "@/lib/rfs/normalize";
 import {
   DEFAULT_MODE_VISIBILITY,
   type ModeVisibility,
@@ -146,16 +159,70 @@ export function HomeClient() {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>(
     CAMERA_PRESETS[0] ?? null,
   );
+  const urlFocus = useSyncExternalStore(subscribeNoop, readFocusParam, () => null);
+  const [manualFocus, setManualFocus] = useState<FocusView | null>(null);
+  const focusView: FocusView = manualFocus ?? urlFocus ?? "live";
+  const setFocusView = setManualFocus;
+  const [selectedShip, setSelectedShip] = useState<HarbourVessel | null>(null);
+  const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
+  const [selectedHazard, setSelectedHazard] = useState<TrafficHazard | null>(null);
+  const [selectedBeach, setSelectedBeach] = useState<BeachSite | null>(null);
+  const [coastShips, setCoastShips] = useState(true);
 
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
   const sunsetFeed = useSunsetFeed(true);
   const flightsFeed = useFlightsFeed(layers.flights);
   const marineFeed = useMarineFeed(true);
+  const skyFeed = useJsonFeed<SkyForecast>("/api/sky", true, 8 * 60_000);
+  const trafficFeed = useJsonFeed<TrafficSnapshot>(
+    "/api/traffic",
+    focusView === "roads",
+    90_000,
+  );
+  const beachFeed = useJsonFeed<BeachSnapshot>(
+    "/api/beaches",
+    focusView === "coast",
+    10 * 60_000,
+  );
+  const vesselFeed = useJsonFeed<VesselSnapshot>(
+    "/api/vessels",
+    focusView === "coast" || layers.ships,
+    8_000,
+  );
+  const alertsFeed = useJsonFeed<AlertsSnapshot>(
+    "/api/alerts",
+    focusView === "city",
+    45_000,
+  );
+  const parkFeed = useJsonFeed<ParkRideSnapshot>(
+    "/api/parkride",
+    focusView === "city",
+    90_000,
+  );
+  const airFeed = useJsonFeed<AirSnapshot>("/api/air", focusView === "city", 15 * 60_000);
+  const rfsFeed = useJsonFeed<RfsSnapshot>(
+    "/api/rfs",
+    focusView === "city",
+    2 * 60_000,
+  );
+  const skyEvent =
+    skyFeed.data?.nextEvent.kind === "sunrise" ||
+    skyFeed.data?.nextEvent.kind === "firstLight" ||
+    skyFeed.data?.nextEvent.kind === "goldenAm"
+      ? "sunrise"
+      : "sunset";
   const spotsFeed = useSpotsFeed({
     enabled: true,
-    msToGoldenHour: sunsetFeed.msToGoldenHour,
-    msToSunset: sunsetFeed.msToSunset,
+    msToGoldenHour:
+      skyEvent === "sunrise" && skyFeed.data
+        ? new Date(skyFeed.data.featuredSunrise.goldenAmStartAt).getTime() -
+          clockMs
+        : sunsetFeed.msToGoldenHour,
+    msToSunset:
+      skyEvent === "sunrise" && skyFeed.data
+        ? new Date(skyFeed.data.featuredSunrise.sunriseAt).getTime() - clockMs
+        : sunsetFeed.msToSunset,
     networkHealth: feed.networkHealth,
   });
 
@@ -205,19 +272,25 @@ export function HomeClient() {
     sunsetWindow?.goldenHourAt,
     sunsetWindow?.sunsetAt,
   );
-
-  const onToggleMode = useCallback((mode: TransitMode) => {
-    setLayers((prev) => {
-      const next = { ...prev };
-      if (mode === "train") next.trains = !prev.trains;
-      if (mode === "nsw_train") next.nswTrains = !prev.nswTrains;
-      if (mode === "metro") next.metro = !prev.metro;
-      if (mode === "bus") next.buses = !prev.buses;
-      if (mode === "ferry") next.ferries = !prev.ferries;
-      if (mode === "light_rail") next.lightRail = !prev.lightRail;
-      return next;
-    });
-  }, []);
+  const shipsVisible =
+    (focusView === "coast" && coastShips) || (focusView === "live" && layers.ships);
+  const harbourShips = useMemo(() => {
+    const ferries = feed.vehicles
+      .filter((v) => v.mode === "ferry")
+      .map((v) => ({ lat: v.displayLat, lng: v.displayLng }));
+    return dedupeAgainstFerries(vesselFeed.data?.vessels ?? [], ferries);
+  }, [feed.vehicles, vesselFeed.data]);
+  const skySpotsVisible = focusView === "sky" || sunsetSpotsVisible;
+  const headerScore =
+    focusView === "sky"
+      ? skyEvent === "sunrise"
+        ? (skyFeed.data?.sunrise.score ?? null)
+        : (skyFeed.data?.sunset.score ?? null)
+      : (sunsetFeed.sunset?.score ?? null);
+  const headerSkyLabel =
+    focusView === "sky" && skyFeed.data
+      ? `${skyFeed.data.nextEvent.tomorrow ? "Tomorrow " : ""}${skyFeed.data.nextEvent.label}`
+      : (goldenStatus?.text ?? null);
 
   const onToggleLayer = (key: keyof LayerVisibility) => {
     if (key === "sunsetSpots") {
@@ -288,8 +361,9 @@ export function HomeClient() {
       flights: flightsFeed.aircraft.filter((a) => !a.onGround).length,
       sunset: spotsFeed.spots.length,
       lines: 0,
+      ships: harbourShips.length,
     };
-  }, [feed.vehicles, flightsFeed.aircraft, spotsFeed.spots.length]);
+  }, [feed.vehicles, flightsFeed.aircraft, spotsFeed.spots.length, harbourShips.length]);
 
   const onHover = useCallback(
     (vehicle: GlideVehicle | null, x: number, y: number) => {
@@ -332,7 +406,18 @@ export function HomeClient() {
           flightsVisible={layers.flights}
           spots={spotsFeed.spots}
           reachability={spotsFeed.byId}
-          spotsVisible={sunsetSpotsVisible}
+          spotsVisible={skySpotsVisible}
+          ships={harbourShips}
+          shipsVisible={shipsVisible}
+          cameras={focusView === "roads" ? (trafficFeed.data?.cameras ?? []) : []}
+          hazards={focusView === "roads" ? (trafficFeed.data?.hazards ?? []) : []}
+          beaches={focusView === "coast" ? (beachFeed.data?.sites ?? []) : []}
+          incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
+          selectedShipId={selectedShip?.mmsi ?? null}
+          onSelectShip={setSelectedShip}
+          onSelectCamera={setSelectedCamera}
+          onSelectHazard={setSelectedHazard}
+          onSelectBeach={setSelectedBeach}
           selectedSpotId={spotsFeed.selectedId}
           weatherMoodEnabled={layers.weatherMood}
           onSelectSpot={spotsFeed.select}
@@ -389,7 +474,7 @@ export function HomeClient() {
               if (a) setSelectedVehicle(null);
             }}
           />
-          {sunsetSpotsVisible && (
+          {skySpotsVisible && (
             <SpotsMapLayer
               map={map}
               spots={spotsFeed.spots}
@@ -398,6 +483,20 @@ export function HomeClient() {
               onSelect={spotsFeed.select}
             />
           )}
+          <FocusOverlayDeck
+            map={map}
+            ships={harbourShips}
+            shipsVisible={shipsVisible}
+            cameras={focusView === "roads" ? (trafficFeed.data?.cameras ?? []) : []}
+            hazards={focusView === "roads" ? (trafficFeed.data?.hazards ?? []) : []}
+            beaches={focusView === "coast" ? (beachFeed.data?.sites ?? []) : []}
+            incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
+            selectedShipId={selectedShip?.mmsi ?? null}
+            onSelectShip={setSelectedShip}
+            onSelectCamera={setSelectedCamera}
+            onSelectHazard={setSelectedHazard}
+            onSelectBeach={setSelectedBeach}
+          />
         </>
       )}
 
@@ -405,15 +504,62 @@ export function HomeClient() {
         visible
         networkHealth={feed.networkHealth}
         viewHint={viewHint ?? cesiumFailed}
-        flightCount={flightsFeed.aircraft.filter((a) => !a.onGround).length}
         telemetry={{
           tempC: weatherFeed.weather?.tempC ?? null,
           weatherLabel: weatherFeed.weather?.label ?? null,
-          sunsetScore: sunsetFeed.sunset?.score ?? null,
+          sunsetScore: headerScore,
           liveCount: feed.vehicles.length,
-          goldenLabel: goldenStatus?.text ?? null,
-          goldenMuted: goldenStatus?.muted ?? false,
+          goldenLabel: headerSkyLabel,
+          goldenMuted: focusView === "sky" ? false : (goldenStatus?.muted ?? false),
         }}
+        catchEventLabel={focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset"}
+        catchOnLeft={focusView === "sky"}
+        focusView={focusView}
+        focusSlot={
+          <FocusViewSwitcher value={focusView} onChange={setFocusView} />
+        }
+        focusPanelSlot={
+          focusView === "sky" ? (
+            <SkyPanel
+              sky={skyFeed.data}
+              loading={skyFeed.loading}
+              error={skyFeed.error}
+              timePreview={timePreview}
+              onPreview={setTimePreview}
+            />
+          ) : focusView === "roads" ? (
+            <RoadsPanel
+              traffic={trafficFeed.data}
+              loading={trafficFeed.loading}
+              camera={selectedCamera}
+              hazard={selectedHazard}
+              onClose={() => {
+                setSelectedCamera(null);
+                setSelectedHazard(null);
+              }}
+            />
+          ) : focusView === "coast" ? (
+            <CoastPanel
+              marine={marineFeed.marine}
+              marineLoading={marineFeed.loading}
+              beaches={beachFeed.data}
+              beachesLoading={beachFeed.loading}
+              vessels={vesselFeed.data}
+              vesselsLoading={vesselFeed.loading}
+              shipsOn={shipsVisible}
+              onToggleShips={() => setCoastShips((on) => !on)}
+              selectedBeach={selectedBeach}
+              onCloseBeach={() => setSelectedBeach(null)}
+            />
+          ) : focusView === "city" ? (
+            <CityServicesPanel
+              alerts={alertsFeed.data}
+              parkride={parkFeed.data}
+              air={airFeed.data}
+              rfs={rfsFeed.data}
+            />
+          ) : null
+        }
         cameraSlot={
           <CameraBar
             activeId={cameraPreset?.id ?? null}
@@ -427,62 +573,10 @@ export function HomeClient() {
             onChange={onViewChange}
           />
         }
-        sunsetSlot={
-          <SunsetPanel
-            sunset={sunsetFeed.sunset}
-            loading={sunsetFeed.loading}
-            error={sunsetFeed.error}
-            msToSunset={
-              sunsetWindow
-                ? new Date(sunsetWindow.sunsetAt).getTime() - displayAt.getTime()
-                : sunsetFeed.msToSunset
-            }
-            msToGoldenHour={
-              sunsetWindow
-                ? new Date(sunsetWindow.goldenHourAt).getTime() -
-                  displayAt.getTime()
-                : sunsetFeed.msToGoldenHour
-            }
-            displayAt={displayAt}
-          />
-        }
-        weatherSlot={
-          <WeatherPanel
-            weather={weatherFeed.weather}
-            loading={weatherFeed.loading}
-            error={weatherFeed.error}
-          />
-        }
-        transitSlot={
-          <TransitPanel
-            visibility={visibility}
-            onToggle={onToggleMode}
-            vehicles={feed.vehicles}
-            sources={feed.sources}
-            networkHealth={feed.networkHealth}
-            feedMode={feed.feedMode}
-            keyed={feed.keyed}
-            alerts={feed.alerts}
-            loading={feed.loading}
-            error={feed.error}
-          />
-        }
-        hudSlot={
-          <>
-            <TimePreview value={timePreview} onChange={setTimePreview} />
-            <LayerPanel
-              layers={layers}
-              onToggle={onToggleLayer}
-              transitMode={feed.feedMode}
-              transitKeyed={feed.keyed}
-              flightsSource={flightsFeed.source}
-              flightCount={flightsFeed.aircraft.filter((a) => !a.onGround).length}
-              weatherSource={weatherFeed.weather?.source ?? null}
-              marine={marineFeed.marine}
-            />
-          </>
-        }
         inspectorSlot={
+          selectedShip ? (
+            <VesselCard vessel={selectedShip} onClose={() => setSelectedShip(null)} />
+          ) : (
           <InspectorCard
             vehicle={selectedVehicle}
             aircraft={selectedFlight}
@@ -500,8 +594,10 @@ export function HomeClient() {
               setSelectedFlight(null);
             }}
           />
+          )
         }
         dockSlot={
+          focusView === "live" ? (
           <LayerDock
             layers={dockLayers}
             counts={dockCounts}
@@ -514,7 +610,9 @@ export function HomeClient() {
             }
             onToggle={onToggleLayer}
             onShowAll={onShowAllLayers}
+            showShips={focusView === "live"}
           />
+          ) : null
         }
         catchSlot={
           <CatchPanel
@@ -527,6 +625,7 @@ export function HomeClient() {
             error={spotsFeed.error}
             source={spotsFeed.source}
             originName={spotsFeed.origin?.name}
+            eventLabel={focusView === "sky" ? skyEvent : "sunset"}
           />
         }
       />

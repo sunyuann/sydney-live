@@ -17,6 +17,7 @@ interface CatchPanelProps {
   source: "demo" | "live" | null;
   originName?: string | null;
   onClose?: () => void;
+  eventLabel?: "sunset" | "sunrise";
 }
 
 function verdictLabel(v: ReachVerdict): string {
@@ -56,6 +57,7 @@ export function CatchPanel({
   source,
   originName,
   onClose,
+  eventLabel = "sunset",
 }: CatchPanelProps) {
   const selected = spots.find((s) => s.id === selectedId) ?? null;
   const selectedReach = selected ? byId.get(selected.id) : null;
@@ -74,7 +76,7 @@ export function CatchPanel({
             aria-hidden
           />
           <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-            Catch the sunset
+            {eventLabel === "sunrise" ? "Catch the sky" : "Catch the sunset"}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -89,7 +91,7 @@ export function CatchPanel({
             <button
               type="button"
               className="catch-panel-close"
-              aria-label="Close Catch the Sunset"
+              aria-label={eventLabel === "sunrise" ? "Close Catch the Sky" : "Close Catch the Sunset"}
               onClick={onClose}
             >
               ×

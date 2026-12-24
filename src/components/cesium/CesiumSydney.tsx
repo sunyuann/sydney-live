@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CityMood } from "@/lib/cityMood";
 import { subscribeCityMood } from "@/lib/cityMood";
 import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
@@ -25,7 +25,15 @@ import { lineColorForRoute } from "@/lib/transit/colors";
 import { CORRIDOR_ATTRIBUTION } from "@/lib/transit/corridors";
 import { distanceMeters } from "@/lib/transit/kinematics";
 import type { TimeOfDay } from "@/lib/cityMood";
-import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
+import { PLANE_ICON_URL, SHIP_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
+import { beachTone } from "@/lib/beaches/normalize";
+import { hazardTone } from "@/lib/traffic/normalize";
+import { rfsTone } from "@/lib/rfs/normalize";
+import { vesselSizePx } from "@/lib/vessels";
+import type { BeachSite } from "@/lib/beaches/types";
+import type { TrafficCamera, TrafficHazard } from "@/lib/traffic/types";
+import type { RfsIncident } from "@/lib/rfs/normalize";
+import type { HarbourVessel } from "@/lib/vessels";
 import type { CameraPreset } from "@/lib/cameraPresets";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
@@ -57,6 +65,17 @@ interface CesiumSydneyProps {
   onHoverVehicle: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onHoverFlight: (craft: Aircraft | null, x: number, y: number) => void;
   onFailed: (message: string) => void;
+  ships?: HarbourVessel[];
+  shipsVisible?: boolean;
+  cameras?: TrafficCamera[];
+  hazards?: TrafficHazard[];
+  beaches?: BeachSite[];
+  incidents?: RfsIncident[];
+  selectedShipId?: number | null;
+  onSelectShip?: (vessel: HarbourVessel | null) => void;
+  onSelectCamera?: (camera: TrafficCamera | null) => void;
+  onSelectHazard?: (hazard: TrafficHazard | null) => void;
+  onSelectBeach?: (beach: BeachSite | null) => void;
 }
 
 type CesiumNS = typeof import("cesium");
@@ -97,6 +116,17 @@ export function CesiumSydney({
   onHoverVehicle,
   onHoverFlight,
   onFailed,
+  ships = [],
+  shipsVisible = false,
+  cameras = [],
+  hazards = [],
+  beaches = [],
+  incidents = [],
+  selectedShipId = null,
+  onSelectShip,
+  onSelectCamera,
+  onSelectHazard,
+  onSelectBeach,
 }: CesiumSydneyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -129,6 +159,18 @@ export function CesiumSydney({
   const selectRef = useRef(onSelectSpot);
   const selectVRef = useRef(onSelectVehicle);
   const selectFRef = useRef(onSelectFlight);
+  const shipsRef = useRef(ships);
+  const shipsVisibleRef = useRef(shipsVisible);
+  const camerasRef = useRef(cameras);
+  const hazardsRef = useRef(hazards);
+  const beachesRef = useRef(beaches);
+  const incidentsRef = useRef(incidents);
+  const selectedShipRef = useRef(selectedShipId);
+  const selectShipRef = useRef(onSelectShip);
+  const selectCamRef = useRef(onSelectCamera);
+  const selectHazRef = useRef(onSelectHazard);
+  const selectBeachRef = useRef(onSelectBeach);
+  const linesVisibleRef = useRef(linesVisible);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -150,6 +192,18 @@ export function CesiumSydney({
     selectRef.current = onSelectSpot;
     selectVRef.current = onSelectVehicle;
     selectFRef.current = onSelectFlight;
+    shipsRef.current = ships;
+    shipsVisibleRef.current = shipsVisible;
+    camerasRef.current = cameras;
+    hazardsRef.current = hazards;
+    beachesRef.current = beaches;
+    incidentsRef.current = incidents;
+    selectedShipRef.current = selectedShipId;
+    selectShipRef.current = onSelectShip;
+    selectCamRef.current = onSelectCamera;
+    selectHazRef.current = onSelectHazard;
+    selectBeachRef.current = onSelectBeach;
+    linesVisibleRef.current = linesVisible;
   });
 
   useEffect(() => {
@@ -332,6 +386,26 @@ export function CesiumSydney({
             if (id?.startsWith("flt:")) {
               const a = aircraftRef.current.find((item) => `flt:${item.id}` === id);
               selectFRef.current?.(a ?? null);
+              return;
+            }
+            if (id?.startsWith("ship:")) {
+              const ship = shipsRef.current.find((item) => `ship:${item.mmsi}` === id);
+              selectShipRef.current?.(ship ?? null);
+              return;
+            }
+            if (id?.startsWith("cam:")) {
+              const camera = camerasRef.current.find((item) => `cam:${item.id}` === id);
+              selectCamRef.current?.(camera ?? null);
+              return;
+            }
+            if (id?.startsWith("haz:")) {
+              const hazard = hazardsRef.current.find((item) => `haz:${item.id}` === id);
+              selectHazRef.current?.(hazard ?? null);
+              return;
+            }
+            if (id?.startsWith("beach:")) {
+              const beach = beachesRef.current.find((item) => `beach:${item.id}` === id);
+              selectBeachRef.current?.(beach ?? null);
             }
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
@@ -632,6 +706,44 @@ export function CesiumSydney({
       );
     }
 
+    if (shipsVisible) {
+      for (const ship of ships) {
+        const selected = ship.mmsi === selectedShipId;
+        upsertBillboard(
+          `ship:${ship.mmsi}`,
+          ship.lon,
+          ship.lat,
+          vehicleEllipsoidM("ferry"),
+          SHIP_ICON_URL,
+          "#ffffff",
+          ship.headingDeg,
+          selected ? vesselSizePx(ship.lengthM) + 3 : vesselSizePx(ship.lengthM),
+          selected ? vesselSizePx(ship.lengthM) + 3 : vesselSizePx(ship.lengthM),
+          0,
+          0.92,
+          selected,
+        );
+      }
+    }
+    for (const camera of cameras) {
+      upsertPoint(`cam:${camera.id}`, camera.lng, camera.lat, spotEllipsoidM(), 4.2, "#e8d3b0", "#2a2118", 0.9, true);
+    }
+    for (const hazard of hazards) {
+      const tone = hazardTone(hazard.kind);
+      const color = tone === "crimson" ? "#c45c56" : tone === "amber" ? "#d6a45a" : "#969aa2";
+      upsertPoint(`haz:${hazard.id}`, hazard.lng, hazard.lat, spotEllipsoidM(), 5.2, color, "#1a1410", 0.92, true);
+    }
+    for (const beach of beaches) {
+      const tone = beachTone(beach.rating);
+      const color = tone === "emerald" ? "#5ac496" : tone === "amber" ? "#d6a45a" : "#c45c56";
+      upsertPoint(`beach:${beach.id}`, beach.lng, beach.lat, spotEllipsoidM(), 4, color, "#102018", 0.9, true);
+    }
+    for (const incident of incidents) {
+      const tone = rfsTone(incident.category);
+      const color = tone === "crimson" ? "#c45c56" : tone === "amber" ? "#d6a45a" : "#a89c8c";
+      upsertPoint(`rfs:${incident.id}`, incident.lng, incident.lat, spotEllipsoidM(), 5.4, color, "#1a1410", 0.88, true);
+    }
+
     if (flightsVisible) {
       for (const a of aircraft) {
         if (a.onGround) continue;
@@ -671,6 +783,13 @@ export function CesiumSydney({
     selectedFlightId,
     hoveredVehicleId,
     viewerReady,
+    ships,
+    shipsVisible,
+    cameras,
+    hazards,
+    beaches,
+    incidents,
+    selectedShipId,
   ]);
 
   useEffect(() => {
@@ -835,20 +954,48 @@ export function CesiumSydney({
           }
         }
       }
+      if (shipsVisibleRef.current && selectedShipRef.current != null) {
+        const ship = shipsRef.current.find((item) => item.mmsi === selectedShipRef.current);
+        if (ship) {
+          const id = `ship:${ship.mmsi}`;
+          live.add(id);
+          remember(id, ship.lon, ship.lat, vehicleEllipsoidM("ferry"), "ground");
+          const points = wakesRef.current.get(id) ?? [];
+          if (points.length >= 2) {
+            wakes.push({
+              color: "#f3e6cc",
+              points,
+              selected: true,
+              kind: "ground",
+            });
+          }
+        }
+      }
       for (const id of [...wakesRef.current.keys()]) {
         if (!live.has(id)) wakesRef.current.delete(id);
       }
 
       const highlightRouteNow = highlightRouteRef.current;
       const highlightModeNow = highlightModeRef.current;
-      const linesOn = getCorridorLinesVisible();
-      const strokes = corridorStrokesForPaint(
-        visibilityNow,
-        linesOn,
-        highlightRouteNow,
-        highlightModeNow,
-        moodRef.current,
-      );
+      const linesOn = Boolean(linesVisibleRef.current) && getCorridorLinesVisible();
+      canvas.dataset.lines = linesOn ? "on" : "off";
+      const strokes = linesOn
+        ? corridorStrokesForPaint(
+            visibilityNow,
+            true,
+            highlightRouteNow,
+            highlightModeNow,
+            moodRef.current,
+          )
+        : highlightRouteNow
+          ? corridorStrokesForPaint(
+              visibilityNow,
+              false,
+              highlightRouteNow,
+              highlightModeNow,
+              moodRef.current,
+            )
+          : [];
       const camera = viewer.camera.positionCartographic;
       const cameraHeight = camera?.height ?? 0;
       const nearAirport =
@@ -906,7 +1053,9 @@ export function CesiumSydney({
     highlightMode,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    linesVisibleRef.current = linesVisible;
+    setCorridorLinesVisible(linesVisible);
     const canvas = canvasRef.current;
     const viewer = viewerRef.current;
     if (!canvas) return;
@@ -915,6 +1064,7 @@ export function CesiumSydney({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    canvas.dataset.lines = linesVisible ? "on" : "off";
     paintHudRef.current?.();
     if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
   }, [linesVisible, highlightRoute, highlightMode, selectedVehicleId, hoveredVehicleId]);

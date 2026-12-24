@@ -14,6 +14,7 @@ export interface LayerDockCounts {
   flights: number;
   sunset: number;
   lines: number;
+  ships: number;
 }
 
 interface LayerDockProps {
@@ -22,6 +23,7 @@ interface LayerDockProps {
   feedLabel: string;
   onToggle: (key: keyof LayerVisibility) => void;
   onShowAll: () => void;
+  showShips?: boolean;
 }
 
 const PILLS: {
@@ -40,6 +42,7 @@ const PILLS: {
   { key: "buses", label: "Buses", countKey: "buses", color: MODE_COLORS.bus },
   { key: "flights", label: "Flights", countKey: "flights", color: "#F4EEE3" },
   { key: "sunsetSpots", label: "Sunset", countKey: "sunset", color: "#FFC56A" },
+  { key: "ships", label: "Ships", countKey: "ships", color: "#F3E6CC" },
 ];
 
 export function formatDockCount(n: number): string {
@@ -56,7 +59,9 @@ export function LayerDock({
   feedLabel,
   onToggle,
   onShowAll,
+  showShips = false,
 }: LayerDockProps) {
+  const pills = showShips ? PILLS : PILLS.filter((pill) => pill.key !== "ships");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [overflow, setOverflow] = useState({ left: false, right: false });
 
@@ -96,7 +101,7 @@ export function LayerDock({
         }`}
       >
         <div className="layer-dock-scroll" ref={scrollRef}>
-          {PILLS.map((pill) => {
+          {pills.map((pill) => {
             const on = layers[pill.key];
             return (
               <button

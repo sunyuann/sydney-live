@@ -7,7 +7,11 @@ export interface MarineSite {
   wavePeriodS: number;
   swellHeightM: number;
   swellPeriodS: number;
+  swellDirectionDeg: number;
   seaTempC: number;
+  windKmh: number;
+  windGustKmh: number;
+  windDirDeg: number;
 }
 
 export interface MarineSnapshot {

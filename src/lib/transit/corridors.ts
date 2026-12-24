@@ -27,7 +27,7 @@ interface CorridorShapeFile {
 const CORRIDOR_SHAPES = shapes as CorridorShapeFile;
 
 /** ODbL attribution for the bundled OpenStreetMap corridor geometry. */
-export const CORRIDOR_ATTRIBUTION = "Corridors © OpenStreetMap contributors";
+export const CORRIDOR_ATTRIBUTION = "© OpenStreetMap contributors";
 
 /**
  * Real simplified rail, metro, light-rail, and ferry corridors.

@@ -16,6 +16,7 @@ export interface LayerVisibility {
   sunsetSpots: boolean;
   weatherMood: boolean;
   lines: boolean;
+  ships: boolean;
 }
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
@@ -29,6 +30,7 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   sunsetSpots: false,
   weatherMood: true,
   lines: false,
+  ships: false,
 };
 
 type FeedPill = "Live" | "Demo" | "Needs key";
@@ -122,7 +124,7 @@ export function LayerPanel({
             : ""}
           {bondi && harbour ? " · " : ""}
           {harbour
-            ? `Harbour ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
+            ? `Harbour chop ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
             : ""}
         </p>
       )}

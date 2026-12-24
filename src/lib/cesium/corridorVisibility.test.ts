@@ -52,4 +52,20 @@ describe("corridor Lines toggle paint path", () => {
     );
     assert.equal(afterCameraShift.length, 0);
   });
+
+  it("keeps the Lines toggle on a process-wide store so a second reader sees OFF", () => {
+    setCorridorLinesVisible(true);
+    assert.equal(getCorridorLinesVisible(), true);
+    setCorridorLinesVisible(false);
+    assert.equal(
+      (globalThis as { __sydneyLiveCorridorLinesVisible?: { visible: boolean } })
+        .__sydneyLiveCorridorLinesVisible?.visible,
+      false,
+    );
+    assert.equal(
+      corridorStrokesForPaint(visibility, getCorridorLinesVisible(), null, null, "night")
+        .length,
+      0,
+    );
+  });
 });
