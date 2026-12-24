@@ -72,3 +72,18 @@ export function rfsTone(category: string): "amber" | "crimson" | "slate" {
   if (value.includes("watch")) return "amber";
   return "slate";
 }
+
+function usableRfsLabel(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^not applicable$/i.test(trimmed) || /^unknown$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** Prefer alert level, then incident status; hide empty / Not Applicable fields. */
+export function rfsIncidentMeta(incident: Pick<RfsIncident, "category" | "status">): string {
+  const bits = [usableRfsLabel(incident.category), usableRfsLabel(incident.status)].filter(
+    (value): value is string => Boolean(value),
+  );
+  return [...new Set(bits)].join(" · ");
+}

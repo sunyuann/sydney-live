@@ -14,6 +14,7 @@ export interface TrafficCamera {
   href: string | null;
   lat: number;
   lng: number;
+  pageUrl: string;
 }
 
 export interface TrafficHazard {
@@ -34,4 +35,5 @@ export interface TrafficSnapshot {
   hazards: TrafficHazard[];
   reason?: string;
   stale?: boolean;
+  stillsAvailable?: boolean;
 }

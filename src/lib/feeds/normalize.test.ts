@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { normalizeBeaches } from "../beaches/normalize";
-import { normalizeRfsIncidents } from "../rfs/normalize";
-import { normalizeCameras, normalizeHazards } from "../traffic/normalize";
+import { normalizeRfsIncidents, rfsIncidentMeta } from "../rfs/normalize";
+import {
+  isCameraStillImage,
+  normalizeCameras,
+  normalizeHazards,
+} from "../traffic/normalize";
+import { harbourChopHeightM } from "../marine/openMeteo";
+import { ALERT_MODE_LABEL } from "../alerts/normalize";
 import { normalizeParkRide } from "../parkride/normalize";
 import { normalizeAirQuality } from "../air/normalize";
 import { getTrafficSnapshot } from "../traffic/getTraffic";
@@ -61,6 +67,11 @@ describe("Beachwatch / RFS / traffic / Park&Ride / air normalization", () => {
     assert.equal(incidents.length, 1);
     assert.equal(incidents[0]?.status, "Being controlled");
     assert.equal(incidents[0]?.council, "Hornsby");
+    assert.equal(rfsIncidentMeta(incidents[0]!), "Advice · Being controlled");
+    assert.equal(
+      rfsIncidentMeta({ category: "Not Applicable", status: "Under control" }),
+      "Under control",
+    );
   });
 
   it("normalizes traffic cameras and hazards inside the Sydney bbox", () => {
@@ -150,6 +161,50 @@ describe("Beachwatch / RFS / traffic / Park&Ride / air normalization", () => {
     assert.equal(regions[0]?.siteName, "RANDWICK");
     assert.equal(regions[0]?.pm25, 9.1);
     assert.equal(regions[0]?.category, "GOOD");
+  });
+
+  it("falls back to the next west station when Parramatta North PM2.5 is missing", () => {
+    const regions = normalizeAirQuality(
+      [
+        {
+          Site_Id: 919,
+          Parameter: { ParameterCode: "AQC", Frequency: "Hourly average" },
+          AirQualityCategory: "GOOD",
+        },
+        {
+          Site_Id: 919,
+          Parameter: { ParameterCode: "PM2.5", Frequency: "Hourly average" },
+          Value: null,
+        },
+        {
+          Site_Id: 107,
+          Parameter: { ParameterCode: "PM2.5", Frequency: "Hourly average" },
+          Value: 6.5,
+          HourDescription: "7 pm - 8 pm",
+        },
+        {
+          Site_Id: 107,
+          Parameter: { ParameterCode: "AQC", Frequency: "Hourly average" },
+          AirQualityCategory: "GOOD",
+        },
+      ],
+      new Map([
+        [919, "PARRAMATTA NORTH"],
+        [107, "LIVERPOOL"],
+      ]),
+    );
+    const west = regions.find((region) => region.id === "west");
+    assert.equal(west?.siteName, "LIVERPOOL");
+    assert.equal(west?.pm25, 6.5);
+    assert.equal(west?.category, "GOOD");
+  });
+
+  it("treats TfNSW HTML camera pages as unavailable stills", () => {
+    assert.equal(isCameraStillImage("text/html", 307), false);
+    assert.equal(isCameraStillImage("image/jpeg", 24_000), true);
+    assert.equal(ALERT_MODE_LABEL.sydneytrains, "Sydney Trains");
+    assert.equal(ALERT_MODE_LABEL.lightrail, "Light Rail");
+    assert.equal(harbourChopHeightM({ wave_height: 2.9, wind_wave_height: 1.5 }), 1.5);
   });
 });
 

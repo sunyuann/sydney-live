@@ -61,6 +61,33 @@ function str(value: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
+/** AIS SOG 102.3 kn (raw 1023) means "not available". Harbour craft above 60 kn are also dropped. */
+export function sanitizeSogKn(value: number | null): number | null {
+  if (value == null || !Number.isFinite(value) || value < 0) return null;
+  if (value >= 102 || value > 60) return null;
+  return Math.round(value * 10) / 10;
+}
+
+/** Strip AIS @ padding / control chars and drop unreadable destinations. */
+export function sanitizeDestination(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  if (/^\s/.test(value)) return null;
+  if ((value.match(/@/g) ?? []).length >= 3) return null;
+  const cleaned = value
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/@+/g, " ")
+    .replace(/[^A-Za-z0-9 ./'-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s./'-]+|[\s./'-]+$/g, "")
+    .trim();
+  if (!cleaned) return null;
+  if (!/[A-Za-z]/.test(cleaned)) return null;
+  const letters = cleaned.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 3) return null;
+  if (/\d/.test(cleaned) && letters.length < 6) return null;
+  return cleaned;
+}
+
 function parseTime(value: string | undefined, fallback: number): number {
   if (!value) return fallback;
   const t = Date.parse(value);
@@ -136,7 +163,9 @@ export function mergeAisEvent(
         next.lat = lat;
         next.lon = lon;
         next.lastPositionAt = seen;
-        next.sogKn = num(message.Sog) ?? num(message.sog) ?? current.sogKn;
+        const sogRaw = num(message.Sog) ?? num(message.sog);
+        next.sogKn =
+          sogRaw != null ? sanitizeSogKn(sogRaw) : current.sogKn;
         const headingRaw = num(message.TrueHeading) ?? num(message.heading);
         const cogRaw = num(message.Cog) ?? num(message.cog);
         next.headingDeg =
@@ -153,7 +182,9 @@ export function mergeAisEvent(
     next.name = str(message.Name) ?? str(event.name) ?? current.name;
     const typeCode = num(message.Type) ?? num(message.type);
     if (typeCode != null) next.typeCode = typeCode;
-    next.destination = str(message.Destination) ?? current.destination;
+    if (message.Destination != null) {
+      next.destination = sanitizeDestination(message.Destination);
+    }
     const dims = dimLength(message);
     if (dims.lengthM != null) next.lengthM = dims.lengthM;
     if (dims.beamM != null) next.beamM = dims.beamM;
@@ -192,10 +223,10 @@ export function snapshotVessels(
       typeCode: record.typeCode,
       lat: record.lat,
       lon: record.lon,
-      sogKn: record.sogKn,
+      sogKn: sanitizeSogKn(record.sogKn),
       headingDeg: resolveHeading(record.headingDeg, record.cogDeg),
       cogDeg: record.cogDeg,
-      destination: record.destination,
+      destination: sanitizeDestination(record.destination),
       lengthM: record.lengthM,
       beamM: record.beamM,
       lastSeenAt: record.lastSeenAt,

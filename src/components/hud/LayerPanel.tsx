@@ -124,7 +124,7 @@ export function LayerPanel({
             : ""}
           {bondi && harbour ? " · " : ""}
           {harbour
-            ? `Harbour ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
+            ? `Harbour chop ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
             : ""}
         </p>
       )}

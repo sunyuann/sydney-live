@@ -6,6 +6,8 @@ import {
   mergeAisEvent,
   pruneStaleVessels,
   resolveHeading,
+  sanitizeDestination,
+  sanitizeSogKn,
   snapshotVessels,
   vesselWakeRuns,
   type VesselRecord,
@@ -85,5 +87,39 @@ describe("Open Waters AIS parser/merger", () => {
     assert.equal(reset.length, 1);
     assert.equal(vesselWakeRuns([start, jumped]).length, 0);
     assert.equal(vesselWakeRuns([start, nearby]).length, 1);
+  });
+
+  it("drops AIS sentinel speeds and garbled destinations", () => {
+    assert.equal(sanitizeSogKn(102.3), null);
+    assert.equal(sanitizeSogKn(61), null);
+    assert.equal(sanitizeSogKn(8.2), 8.2);
+    assert.equal(sanitizeDestination("MANLY"), "MANLY");
+    assert.equal(sanitizeDestination("@@@@@@PK1B@@^KEEP CL"), null);
+    assert.equal(sanitizeDestination("--"), null);
+    assert.equal(sanitizeDestination("@@@@@@@@@@@@@@@@@@J"), null);
+    assert.equal(sanitizeDestination("@@@*@IZ@@@@@@@@T"), null);
+    assert.equal(sanitizeDestination(" YDNEY"), null);
+    assert.equal(sanitizeDestination(" ANLY"), null);
+
+    const store = new Map<number, VesselRecord>();
+    mergeAisEvent(store, {
+      type: "event",
+      mmsi: 503000333,
+      msg_type: "PositionReport",
+      lat: -33.85,
+      lon: 151.21,
+      time: "2026-12-24T11:00:00Z",
+      message: { Sog: 102.3, Cog: 10, TrueHeading: 12 },
+    });
+    mergeAisEvent(store, {
+      type: "event",
+      mmsi: 503000333,
+      msg_type: "ShipStaticData",
+      time: "2026-12-24T11:00:02Z",
+      message: { Name: "MANNING", Destination: "@@@@@@PK1B@@^KEEP CL" },
+    });
+    const [ship] = snapshotVessels(store, Date.parse("2026-12-24T11:01:00Z"));
+    assert.equal(ship?.sogKn, null);
+    assert.equal(ship?.destination, null);
   });
 });

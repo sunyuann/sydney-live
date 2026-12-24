@@ -17,9 +17,11 @@ export function RoadsPanel({
   hazard,
   onClose,
 }: RoadsPanelProps) {
-  const still = camera
-    ? `/api/traffic/still?id=${encodeURIComponent(camera.id)}&t=${traffic?.updatedAt ?? 0}`
-    : null;
+  const stillsAvailable = traffic?.stillsAvailable === true;
+  const still =
+    camera && stillsAvailable
+      ? `/api/traffic/still?id=${encodeURIComponent(camera.id)}&t=${traffic?.updatedAt ?? 0}`
+      : null;
 
   return (
     <div className="glass-panel pointer-events-auto w-full px-3.5 py-2.5">
@@ -59,7 +61,7 @@ export function RoadsPanel({
               ×
             </button>
           </div>
-          {still && (
+          {still ? (
             // Camera stills are proxied; hide the image if the JPEG fails.
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -70,6 +72,23 @@ export function RoadsPanel({
                 event.currentTarget.style.display = "none";
               }}
             />
+          ) : (
+            <p className="mt-2 text-[0.7rem] leading-snug text-[var(--text-muted)]">
+              Live still unavailable from TfNSW
+              {camera.pageUrl ? (
+                <>
+                  {" · "}
+                  <a
+                    href={camera.pageUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline decoration-[rgba(232,211,176,0.35)] underline-offset-2"
+                  >
+                    Live Traffic NSW
+                  </a>
+                </>
+              ) : null}
+            </p>
           )}
           <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
             Refreshed {traffic ? new Date(traffic.updatedAt).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" }) : "—"}

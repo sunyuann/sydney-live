@@ -9,6 +9,8 @@ export {
   OPEN_WATERS_ATTRIBUTION,
   pruneStaleVessels,
   resolveHeading,
+  sanitizeDestination,
+  sanitizeSogKn,
   snapshotVessels,
   vesselSizePx,
   vesselWakeRuns,

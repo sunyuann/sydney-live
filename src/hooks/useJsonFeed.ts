@@ -8,7 +8,7 @@ export function useJsonFeed<T>(
   pollMs: number,
 ): { data: T | null; loading: boolean; error: string | null } {
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(enabled);
+  const [settled, setSettled] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,11 +24,11 @@ export function useJsonFeed<T>(
         if (cancelled) return;
         setData(json);
         setError(null);
-        setLoading(false);
+        setSettled(true);
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Feed failed");
-        setLoading(false);
+        setSettled(true);
       }
     };
 
@@ -40,5 +40,5 @@ export function useJsonFeed<T>(
     };
   }, [url, enabled, pollMs]);
 
-  return { data, loading, error };
+  return { data, loading: enabled && !settled && data == null, error };
 }

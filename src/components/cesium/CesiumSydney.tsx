@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CityMood } from "@/lib/cityMood";
 import { subscribeCityMood } from "@/lib/cityMood";
 import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
@@ -170,6 +170,7 @@ export function CesiumSydney({
   const selectCamRef = useRef(onSelectCamera);
   const selectHazRef = useRef(onSelectHazard);
   const selectBeachRef = useRef(onSelectBeach);
+  const linesVisibleRef = useRef(linesVisible);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -202,6 +203,7 @@ export function CesiumSydney({
     selectCamRef.current = onSelectCamera;
     selectHazRef.current = onSelectHazard;
     selectBeachRef.current = onSelectBeach;
+    linesVisibleRef.current = linesVisible;
   });
 
   useEffect(() => {
@@ -975,14 +977,25 @@ export function CesiumSydney({
 
       const highlightRouteNow = highlightRouteRef.current;
       const highlightModeNow = highlightModeRef.current;
-      const linesOn = getCorridorLinesVisible();
-      const strokes = corridorStrokesForPaint(
-        visibilityNow,
-        linesOn,
-        highlightRouteNow,
-        highlightModeNow,
-        moodRef.current,
-      );
+      const linesOn = Boolean(linesVisibleRef.current) && getCorridorLinesVisible();
+      canvas.dataset.lines = linesOn ? "on" : "off";
+      const strokes = linesOn
+        ? corridorStrokesForPaint(
+            visibilityNow,
+            true,
+            highlightRouteNow,
+            highlightModeNow,
+            moodRef.current,
+          )
+        : highlightRouteNow
+          ? corridorStrokesForPaint(
+              visibilityNow,
+              false,
+              highlightRouteNow,
+              highlightModeNow,
+              moodRef.current,
+            )
+          : [];
       const camera = viewer.camera.positionCartographic;
       const cameraHeight = camera?.height ?? 0;
       const nearAirport =
@@ -1040,7 +1053,9 @@ export function CesiumSydney({
     highlightMode,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    linesVisibleRef.current = linesVisible;
+    setCorridorLinesVisible(linesVisible);
     const canvas = canvasRef.current;
     const viewer = viewerRef.current;
     if (!canvas) return;
@@ -1049,6 +1064,7 @@ export function CesiumSydney({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
+    canvas.dataset.lines = linesVisible ? "on" : "off";
     paintHudRef.current?.();
     if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
   }, [linesVisible, highlightRoute, highlightMode, selectedVehicleId, hoveredVehicleId]);

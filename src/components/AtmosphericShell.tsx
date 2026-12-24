@@ -45,12 +45,8 @@ export interface HudTelemetry {
 interface AtmosphericShellProps {
   visible?: boolean;
   networkHealth?: NetworkHealth;
-  sunsetSlot?: ReactNode;
-  weatherSlot?: ReactNode;
-  transitSlot?: ReactNode;
   catchSlot?: ReactNode;
   viewSlot?: ReactNode;
-  hudSlot?: ReactNode;
   inspectorSlot?: ReactNode;
   dockSlot?: ReactNode;
   cameraSlot?: ReactNode;
@@ -58,7 +54,6 @@ interface AtmosphericShellProps {
   focusPanelSlot?: ReactNode;
   telemetry?: HudTelemetry;
   viewHint?: string | null;
-  flightCount?: number;
   catchEventLabel?: string;
   catchOnLeft?: boolean;
 }
@@ -66,12 +61,8 @@ interface AtmosphericShellProps {
 export function AtmosphericShell({
   visible = true,
   networkHealth,
-  sunsetSlot,
-  weatherSlot,
-  transitSlot,
   catchSlot,
   viewSlot,
-  hudSlot,
   inspectorSlot,
   dockSlot,
   cameraSlot,
@@ -79,13 +70,11 @@ export function AtmosphericShell({
   focusPanelSlot,
   telemetry,
   viewHint = null,
-  flightCount = 0,
   catchEventLabel = "Sunset",
   catchOnLeft = false,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
-  const [cityOpen, setCityOpen] = useState(false);
   const [catchOpen, setCatchOpen] = useState(false);
 
   useEffect(() => {
@@ -189,37 +178,9 @@ export function AtmosphericShell({
         </div>
       )}
 
-      <aside
-        className={`hud-dock absolute bottom-[6.8rem] left-3 flex max-h-[min(42vh,380px)] w-[min(18.5rem,calc(100vw-1.5rem))] flex-col gap-1.5 overflow-y-auto sm:left-7 ${
-          ready ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
-        }`}
-      >
-        <button
-          type="button"
-          className="hud-drawer-toggle pointer-events-auto"
-          aria-expanded={cityOpen}
-          onClick={() => setCityOpen((v) => !v)}
-        >
-          City
-        </button>
-        {cityOpen && (
-          <>
-            <p className="city-drawer-meta pointer-events-none">
-              {formatLiveCount(telemetry?.liveCount ?? 0)} live
-              {telemetry?.goldenLabel ? ` · ${telemetry.goldenLabel}` : ""}
-              {` · Flights ${flightCount}`}
-            </p>
-            {hudSlot}
-            {sunsetSlot}
-            {weatherSlot}
-            {transitSlot}
-          </>
-        )}
-      </aside>
-
       {catchSlot && catchOpen && (
         <div
-          className={`pointer-events-auto absolute top-[8.6rem] right-3 left-3 z-20 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
+          className={`pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-30 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
             catchOnLeft ? "sm:left-7 sm:right-auto" : "sm:left-auto sm:right-7"
           }`}
         >
@@ -227,14 +188,14 @@ export function AtmosphericShell({
         </div>
       )}
 
-      {focusPanelSlot && (
-        <div className="pointer-events-auto absolute top-[8.6rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+      {focusPanelSlot && !catchOpen && (
+        <div className="pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>
       )}
 
       {inspectorSlot && (
-        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[6.6rem] sm:left-auto sm:right-7 sm:top-auto">
+        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
           {inspectorSlot}
         </div>
       )}

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { AlertsSnapshot } from "@/lib/alerts/normalize";
-import { plainAlertText } from "@/lib/alerts/normalize";
+import { ALERT_MODE_LABEL, plainAlertText } from "@/lib/alerts/normalize";
 import type { AirSnapshot } from "@/lib/air/normalize";
 import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
 import type { RfsSnapshot } from "@/lib/rfs/normalize";
+import { rfsIncidentMeta } from "@/lib/rfs/normalize";
 
 interface CityServicesPanelProps {
   alerts: AlertsSnapshot | null;
@@ -21,6 +22,7 @@ export function CityServicesPanel({
   rfs,
 }: CityServicesPanelProps) {
   const [open, setOpen] = useState<"alerts" | "park" | "air" | "rfs">("alerts");
+  const [expandedAlert, setExpandedAlert] = useState<string | null>(null);
 
   return (
     <div className="glass-panel pointer-events-auto w-full px-3.5 py-2.5">
@@ -51,25 +53,38 @@ export function CityServicesPanel({
       </div>
 
       {open === "alerts" && (
-        <div className="mt-2 space-y-1.5">
+        <div className="city-alert-list mt-2">
           {alerts?.source !== "live" && (
             <p className="text-[0.7rem] text-[var(--text-muted)]">
               {alerts?.reason ?? "Service alerts unavailable."}
             </p>
           )}
-          {alerts?.alerts.slice(0, 5).map((alert) => (
-            <div key={alert.id}>
-              <p className="text-[0.72rem]">
-                <span className="mr-1.5 font-[family-name:var(--font-mono)] text-[0.58rem] uppercase text-[var(--accent-warm)]">
-                  {alert.mode}
-                </span>
-                {alert.header}
-              </p>
-              <p className="text-[0.66rem] leading-snug text-[var(--text-muted)]">
-                {plainAlertText(alert)}
-              </p>
-            </div>
-          ))}
+          {alerts?.alerts.slice(0, 6).map((alert) => {
+            const expanded = expandedAlert === alert.id;
+            return (
+              <button
+                key={alert.id}
+                type="button"
+                className="city-alert-item"
+                onClick={() =>
+                  setExpandedAlert((current) => (current === alert.id ? null : alert.id))
+                }
+              >
+                <p className="text-[0.72rem] leading-snug">
+                  <span className="city-alert-mode">{ALERT_MODE_LABEL[alert.mode]}</span>
+                  {" "}
+                  {alert.header}
+                </p>
+                <p
+                  className={`mt-0.5 text-[0.66rem] leading-snug text-[var(--text-muted)] ${
+                    expanded ? "" : "city-alert-clamp"
+                  }`}
+                >
+                  {plainAlertText(alert)}
+                </p>
+              </button>
+            );
+          })}
           {alerts?.source === "live" && alerts.alerts.length === 0 && (
             <p className="text-[0.7rem] text-[var(--text-muted)]">No active disruptions.</p>
           )}
@@ -124,12 +139,17 @@ export function CityServicesPanel({
               {rfs?.reason ?? "RFS feed unavailable."}
             </p>
           )}
-          {rfs?.incidents.slice(0, 5).map((incident) => (
-            <p key={incident.id} className="text-[0.68rem] leading-snug">
-              {incident.title}
-              <span className="ml-1 text-[var(--text-muted)]">· {incident.category}</span>
-            </p>
-          ))}
+          {rfs?.incidents.slice(0, 5).map((incident) => {
+            const meta = rfsIncidentMeta(incident);
+            return (
+              <p key={incident.id} className="text-[0.68rem] leading-snug">
+                {incident.title}
+                {meta ? (
+                  <span className="ml-1 text-[var(--text-muted)]">· {meta}</span>
+                ) : null}
+              </p>
+            );
+          })}
           {rfs?.source === "live" && rfs.incidents.length === 0 && (
             <p className="text-[0.7rem] text-[var(--text-muted)]">No incidents near Sydney metro.</p>
           )}

@@ -1,5 +1,12 @@
 export type AlertMode = "sydneytrains" | "metro" | "ferries" | "lightrail";
 
+export const ALERT_MODE_LABEL: Record<AlertMode, string> = {
+  sydneytrains: "Sydney Trains",
+  metro: "Metro",
+  ferries: "Ferries",
+  lightrail: "Light Rail",
+};
+
 export interface ServiceAlert {
   id: string;
   mode: AlertMode;

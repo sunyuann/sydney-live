@@ -7,8 +7,11 @@ import { beachTone } from "@/lib/beaches/normalize";
 
 interface CoastPanelProps {
   marine: MarineSnapshot | null;
+  marineLoading: boolean;
   beaches: BeachSnapshot | null;
+  beachesLoading: boolean;
   vessels: VesselSnapshot | null;
+  vesselsLoading: boolean;
   shipsOn: boolean;
   onToggleShips: () => void;
   selectedBeach: BeachSite | null;
@@ -17,8 +20,11 @@ interface CoastPanelProps {
 
 export function CoastPanel({
   marine,
+  marineLoading,
   beaches,
+  beachesLoading,
   vessels,
+  vesselsLoading,
   shipsOn,
   onToggleShips,
   selectedBeach,
@@ -26,6 +32,10 @@ export function CoastPanel({
 }: CoastPanelProps) {
   const bondi = marine?.sites.find((s) => s.id === "bondi");
   const harbour = marine?.sites.find((s) => s.id === "harbour");
+  const waiting =
+    (marineLoading && !marine) ||
+    (beachesLoading && !beaches) ||
+    (vesselsLoading && !vessels);
 
   return (
     <div className="glass-panel pointer-events-auto w-full px-3.5 py-2.5">
@@ -40,20 +50,28 @@ export function CoastPanel({
           Ships
         </button>
       </div>
-      <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.62rem] leading-relaxed text-[var(--text-muted)]">
-        {bondi
-          ? `Bondi swell ${bondi.swellHeightM.toFixed(1)} m / ${bondi.swellPeriodS.toFixed(0)} s · ${Math.round(bondi.swellDirectionDeg)}°`
-          : "Marine —"}
-        {harbour
-          ? ` · Harbour ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
-          : ""}
-        {bondi ? ` · wind ${Math.round(bondi.windKmh)} / gust ${Math.round(bondi.windGustKmh)} km/h` : ""}
-      </p>
-      <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-        Beachwatch {beaches?.source === "live" ? `${beaches.sites.length} sites` : "unavailable"}
-        {" · "}
-        AIS {vessels?.source === "live" ? `${vessels.vessels.length} ships` : vessels?.reason ?? "offline"}
-      </p>
+      {waiting ? (
+        <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.62rem] leading-relaxed text-[var(--text-muted)]">
+          Loading coast & vessels…
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.62rem] leading-relaxed text-[var(--text-muted)]">
+            {bondi
+              ? `Bondi swell ${bondi.swellHeightM.toFixed(1)} m / ${bondi.swellPeriodS.toFixed(0)} s · ${Math.round(bondi.swellDirectionDeg)}°`
+              : "Marine —"}
+            {harbour
+              ? ` · Harbour chop ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
+              : ""}
+            {bondi ? ` · wind ${Math.round(bondi.windKmh)} / gust ${Math.round(bondi.windGustKmh)} km/h` : ""}
+          </p>
+          <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
+            Beachwatch {beaches?.source === "live" ? `${beaches.sites.length} sites` : "unavailable"}
+            {" · "}
+            AIS {vessels?.source === "live" ? `${vessels.vessels.length} ships` : vessels?.reason ?? "offline"}
+          </p>
+        </>
+      )}
       <div className="mt-2 flex flex-wrap gap-2 text-[0.6rem] text-[var(--text-muted)]">
         <span className="inline-flex items-center gap-1"><i className="beach-dot beach-dot-emerald" /> Good</span>
         <span className="inline-flex items-center gap-1"><i className="beach-dot beach-dot-amber" /> Fair</span>

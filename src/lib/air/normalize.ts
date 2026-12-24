@@ -64,8 +64,12 @@ export function normalizeAirQuality(
         (row) =>
           row.Site_Id === siteId && row.Parameter?.ParameterCode === "AQC",
       );
-      if (hourly?.Value != null || aqc?.AirQualityCategory) {
-        pm25 = hourly?.Value != null ? Math.round(hourly.Value * 10) / 10 : null;
+      const hourlyValue =
+        hourly?.Value != null && Number.isFinite(Number(hourly.Value))
+          ? Number(hourly.Value)
+          : null;
+      if (hourlyValue != null) {
+        pm25 = Math.round(hourlyValue * 10) / 10;
         category = aqc?.AirQualityCategory ?? hourly?.AirQualityCategory ?? null;
         hour = hourly?.HourDescription ?? aqc?.HourDescription ?? null;
         siteName = siteNames.get(siteId) ?? spec.fallbackName;

@@ -32,6 +32,7 @@ export function normalizeCameras(geojson: unknown): TrafficCamera[] {
       href: href.startsWith("https://") ? href : null,
       lat,
       lng,
+      pageUrl: "https://www.livetraffic.com/",
     });
   }
   return cameras;
@@ -82,6 +83,14 @@ export function hazardTone(kind: HazardKind): "amber" | "crimson" | "slate" {
   if (kind === "incident" || kind === "fire") return "crimson";
   if (kind === "flood" || kind === "roadwork") return "amber";
   return "slate";
+}
+
+export function isCameraStillImage(
+  contentType: string | null | undefined,
+  byteLength: number,
+): boolean {
+  const type = (contentType ?? "").toLowerCase();
+  return type.startsWith("image/") && byteLength >= 400;
 }
 
 export function isAllowedCameraImageUrl(url: string): boolean {

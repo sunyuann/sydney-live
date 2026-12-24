@@ -14,7 +14,21 @@ interface MarineCurrent {
   swell_wave_height?: number;
   swell_wave_period?: number;
   swell_wave_direction?: number;
+  wind_wave_height?: number;
   sea_surface_temperature?: number;
+}
+
+/** Harbour coords snap to the ocean marine cell; show local wind chop instead of ocean wave height. */
+export function harbourChopHeightM(current: MarineCurrent | undefined): number {
+  const windWave = current?.wind_wave_height;
+  if (windWave != null && Number.isFinite(Number(windWave))) {
+    return Math.round(Number(windWave) * 100) / 100;
+  }
+  const wave = current?.wave_height;
+  if (wave != null && Number.isFinite(Number(wave))) {
+    return Math.min(0.8, Math.round(Number(wave) * 100) / 100);
+  }
+  return 0.4;
 }
 
 interface MarineBlock {
@@ -38,6 +52,7 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
       "swell_wave_height",
       "swell_wave_period",
       "swell_wave_direction",
+      "wind_wave_height",
       "sea_surface_temperature",
     ].join(","),
   );
@@ -62,7 +77,8 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
     const cur = blocks[i]?.current ?? blocks[0]?.current;
     return {
       ...site,
-      waveHeightM: n(cur?.wave_height, 1),
+      waveHeightM:
+        site.id === "harbour" ? harbourChopHeightM(cur) : n(cur?.wave_height, 1),
       wavePeriodS: n(cur?.wave_period, 7),
       swellHeightM: n(cur?.swell_wave_height, 0.9),
       swellPeriodS: n(cur?.swell_wave_period, 8),

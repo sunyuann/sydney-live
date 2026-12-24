@@ -1,7 +1,12 @@
 import { TtlCache } from "@/lib/cache";
 import { getTfNswApiKey } from "@/lib/transit/tfnsw";
-import { normalizeCameras, normalizeHazards } from "./normalize";
-import type { HazardKind, TrafficSnapshot } from "./types";
+import {
+  isAllowedCameraImageUrl,
+  isCameraStillImage,
+  normalizeCameras,
+  normalizeHazards,
+} from "./normalize";
+import type { HazardKind, TrafficCamera, TrafficSnapshot } from "./types";
 
 const CACHE_MS = 90_000;
 const cache = new TtlCache<TrafficSnapshot>(CACHE_MS);
@@ -58,12 +63,14 @@ export async function getTrafficSnapshot(): Promise<TrafficSnapshot> {
     const hazards = HAZARD_KINDS.flatMap((kind, i) =>
       hazardRaws[i] ? normalizeHazards(hazardRaws[i], kind) : [],
     );
+    const stillsAvailable = await probeCameraStills(cameras);
     return cache.set({
       source: "live",
       keyed: true,
       updatedAt: Date.now(),
       cameras,
       hazards,
+      stillsAvailable,
     });
   } catch (err) {
     const stale = cache.peek();
@@ -93,4 +100,26 @@ export function findCameraHref(
   id: string,
 ): string | null {
   return snapshot.cameras.find((camera) => camera.id === id)?.href ?? null;
+}
+
+async function probeCameraStills(cameras: TrafficCamera[]): Promise<boolean> {
+  const sample = cameras.find((camera) => camera.href && isAllowedCameraImageUrl(camera.href));
+  if (!sample?.href) return false;
+  try {
+    const res = await fetch(sample.href, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+      headers: {
+        Accept: "image/jpeg,image/*;q=0.8",
+        Referer: "https://www.livetraffic.com/",
+        "User-Agent":
+          "Mozilla/5.0 (compatible; sydney-live/0.1; +https://github.com/sunyuann/sydney-live)",
+      },
+    });
+    const type = res.headers.get("content-type");
+    const body = await res.arrayBuffer();
+    return res.ok && isCameraStillImage(type, body.byteLength);
+  } catch {
+    return false;
+  }
 }
