@@ -59,7 +59,7 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
 
     map.addControl(
       new AttributionControl({ compact: true }),
-      "bottom-left",
+      "bottom-right",
     );
     map.addControl(
       new NavigationControl({ visualizePitch: false, showCompass: false }),
