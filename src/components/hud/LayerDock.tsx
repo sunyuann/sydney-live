@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { MODE_COLORS } from "@/lib/transit/colors";
 import type { LayerVisibility } from "@/components/hud/LayerPanel";
 
@@ -12,6 +13,7 @@ export interface LayerDockCounts {
   buses: number;
   flights: number;
   sunset: number;
+  lines: number;
 }
 
 interface LayerDockProps {
@@ -25,13 +27,15 @@ interface LayerDockProps {
 const PILLS: {
   key: keyof LayerVisibility;
   label: string;
-  countKey: keyof LayerDockCounts;
+  shortLabel?: string;
+  countKey?: keyof LayerDockCounts;
   color: string;
 }[] = [
+  { key: "lines", label: "Lines", color: "#E8D3B0" },
   { key: "trains", label: "Trains", countKey: "trains", color: MODE_COLORS.train },
-  { key: "nswTrains", label: "NSW", countKey: "nswTrains", color: MODE_COLORS.nsw_train },
+  { key: "nswTrains", label: "NSW", shortLabel: "NSW", countKey: "nswTrains", color: MODE_COLORS.nsw_train },
   { key: "metro", label: "Metro", countKey: "metro", color: MODE_COLORS.metro },
-  { key: "lightRail", label: "Light Rail", countKey: "lightRail", color: MODE_COLORS.light_rail },
+  { key: "lightRail", label: "Light Rail", shortLabel: "LRT", countKey: "lightRail", color: MODE_COLORS.light_rail },
   { key: "ferries", label: "Ferries", countKey: "ferries", color: MODE_COLORS.ferry },
   { key: "buses", label: "Buses", countKey: "buses", color: MODE_COLORS.bus },
   { key: "flights", label: "Flights", countKey: "flights", color: "#F4EEE3" },
@@ -53,6 +57,29 @@ export function LayerDock({
   onToggle,
   onShowAll,
 }: LayerDockProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [overflow, setOverflow] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setOverflow({
+        left: el.scrollLeft > 2,
+        right: max > 2 && el.scrollLeft < max - 2,
+      });
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <div className="layer-dock pointer-events-auto">
       <button
@@ -63,8 +90,12 @@ export function LayerDock({
       >
         All
       </button>
-      <div className="layer-dock-scroll-wrap">
-        <div className="layer-dock-scroll">
+      <div
+        className={`layer-dock-scroll-wrap ${overflow.left ? "is-overflow-left" : ""} ${
+          overflow.right ? "is-overflow-right" : ""
+        }`}
+      >
+        <div className="layer-dock-scroll" ref={scrollRef}>
           {PILLS.map((pill) => {
             const on = layers[pill.key];
             return (
@@ -91,13 +122,22 @@ export function LayerDock({
                   }}
                   aria-hidden
                 />
-                <span>{pill.label}</span>
-                <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+                <span className="layer-dock-label-full">{pill.label}</span>
+                <span className="layer-dock-label-short">
+                  {pill.shortLabel ?? pill.label}
+                </span>
+                {pill.countKey ? (
+                  <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+                ) : null}
               </button>
             );
           })}
         </div>
-        <span className="layer-dock-fade" aria-hidden />
+        <span className="layer-dock-fade layer-dock-fade-left" aria-hidden />
+        <span className="layer-dock-fade layer-dock-fade-right" aria-hidden />
+        <span className="layer-dock-scroll-hint" aria-hidden>
+          ›
+        </span>
       </div>
       <span className="layer-dock-feed" aria-label={`Feed ${feedLabel}`}>
         <span className="layer-dock-feed-dot" aria-hidden />

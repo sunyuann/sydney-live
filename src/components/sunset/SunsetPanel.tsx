@@ -1,6 +1,12 @@
 "use client";
 
 import type { SunsetForecast } from "@/lib/sunset";
+import {
+  formatSunsetClock,
+  goldenTelemetryLabel,
+  resolveSunsetWindow,
+  sunsetWindowCountdown,
+} from "@/lib/sunset/goldenStatus";
 
 interface SunsetPanelProps {
   sunset: SunsetForecast | null;
@@ -8,18 +14,7 @@ interface SunsetPanelProps {
   error: string | null;
   msToSunset: number | null;
   msToGoldenHour: number | null;
-}
-
-function formatCountdown(ms: number | null): string {
-  if (ms == null) return "—";
-  if (ms <= 0) return "now";
-  const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s.toString().padStart(2, "0")}s`;
-  return `${s}s`;
+  displayAt?: Date;
 }
 
 function formatLocalHm(iso: string): string {
@@ -52,7 +47,22 @@ export function SunsetPanel({
   error,
   msToSunset,
   msToGoldenHour,
+  displayAt,
 }: SunsetPanelProps) {
+  const window = sunset
+    ? resolveSunsetWindow(
+        displayAt ?? new Date(),
+        sunset.goldenHourAt,
+        sunset.sunsetAt,
+      )
+    : null;
+  const goldenStatus = sunset
+    ? goldenTelemetryLabel(
+        displayAt ?? new Date(),
+        window?.goldenHourAt ?? sunset.goldenHourAt,
+        window?.sunsetAt ?? sunset.sunsetAt,
+      )
+    : null;
   const sourceLabel =
     sunset?.source === "live"
       ? "Open-Meteo"
@@ -107,18 +117,26 @@ export function SunsetPanel({
               <p>
                 Golden{" "}
                 <span className="text-[var(--text-primary)]/85">
-                  {formatCountdown(msToGoldenHour)}
+                  {goldenStatus?.text === "Golden now"
+                    ? "Golden now"
+                    : sunsetWindowCountdown(
+                        msToGoldenHour,
+                        formatSunsetClock(window?.goldenHourAt ?? sunset.goldenHourAt),
+                      )}
                 </span>
               </p>
               <p className="mt-1">
                 Sunset{" "}
                 <span className="text-[var(--text-primary)]/85">
-                  {formatCountdown(msToSunset)}
+                  {sunsetWindowCountdown(
+                    msToSunset,
+                    formatSunsetClock(window?.sunsetAt ?? sunset.sunsetAt),
+                  )}
                 </span>
               </p>
               <p className="mt-1 opacity-70">
-                {formatLocalHm(sunset.goldenHourAt)} →{" "}
-                {formatLocalHm(sunset.sunsetAt)}
+                {formatLocalHm(window?.goldenHourAt ?? sunset.goldenHourAt)} →{" "}
+                {formatLocalHm(window?.sunsetAt ?? sunset.sunsetAt)}
               </p>
             </div>
           </div>

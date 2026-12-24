@@ -56,7 +56,9 @@ Also accepted for Cesium: `NEXT_PUBLIC_CESIUM_TOKEN`, or server-only `CESIUM_ION
 
 Restart `npm run dev` after changing `.env.local`. `NEXT_PUBLIC_*` values are inlined at build time, so rebuild after changing the Cesium token for production.
 
-When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, Metro, Light Rail (Inner West v2, CBD & South East, Parramatta), Ferries (`/v1/gtfs/vehiclepos/ferries/sydneyferries`), Buses, plus service alerts, with ~15s server-side caching. Sydney Trains, Metro, and Inner West Light Rail use GTFS-RT **v2**; the other modes stay on v1. Each feed fails independently and falls back to a documented alternate path on HTTP 400/404.
+When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, Metro, Light Rail (Inner West v2, CBD & South East, Parramatta), Ferries (`/v1/gtfs/vehiclepos/ferries/sydneyferries`), Buses, plus service alerts, with ~15s server-side caching. Sydney Trains, Metro, and Inner West Light Rail use GTFS-RT **v2**; the other modes stay on v1. Each feed fails independently and falls back to a documented alternate path on HTTP 400/404. CBD & South East (`/v1/gtfs/vehiclepos/lightrail/cbdandsoutheast`) also retries the combined `/v1/gtfs/realtime/lightrail/cbdandsoutheast` sibling when vehicle positions come back empty. Sydney Trains positions are track-circuit based, so the v2 feed commonly omits `bearing` and `speed`; the inspector shows `—` unless consecutive polls can infer motion.
+
+Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m). Cesium heights are WGS84 ellipsoidal, while Google 3D Tiles follow the geoid, so a raw `+16–22 m` ribbon sits in the harbour or under the mesh.
 
 ## Stack
 

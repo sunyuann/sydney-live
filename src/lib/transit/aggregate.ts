@@ -7,7 +7,7 @@ import {
   fetchTfNswFeed,
   getTfNswApiKey,
   parseGtfsRtAlerts,
-  parseGtfsRtVehicles,
+  parseGtfsRtVehicleFeed,
   TfNswHttpError,
   TFNSW_FEEDS,
   type TfNswFeed,
@@ -69,7 +69,7 @@ function sleep(ms: number): Promise<void> {
 async function fetchFeedWithRetry(
   feed: TfNswFeed,
   apiKey: string,
-): Promise<{ buffer: ArrayBuffer; url: string }> {
+): Promise<{ buffer: ArrayBuffer; url: string; index: number }> {
   try {
     return await fetchTfNswFeed(feed, apiKey);
   } catch (err) {
@@ -101,11 +101,44 @@ async function loadFeed(
   }
 
   try {
-    const { buffer } = await fetchFeedWithRetry(feed, apiKey);
-    const parsed = clipToSydney(
-      await parseGtfsRtVehicles(buffer, feed.mode, feed.id),
+    let fetched = await fetchFeedWithRetry(feed, apiKey);
+    let decoded = await parseGtfsRtVehicleFeed(
+      fetched.buffer,
+      feed.mode,
+      feed.id,
     );
+    let parsed = clipToSydney(decoded.vehicles);
+
+    // A 200 with zero usable vehicles can still be an upstream blip; try the
+    // next documented URL (CSELR combined realtime, v1 siblings, etc.).
+    if (parsed.length === 0 && fetched.index < feed.urls.length - 1) {
+      try {
+        const fallback = await fetchTfNswFeed(feed, apiKey, {
+          startAt: fetched.index + 1,
+        });
+        const fallbackDecoded = await parseGtfsRtVehicleFeed(
+          fallback.buffer,
+          feed.mode,
+          feed.id,
+        );
+        const fallbackParsed = clipToSydney(fallbackDecoded.vehicles);
+        if (fallbackParsed.length > 0) {
+          fetched = fallback;
+          decoded = fallbackDecoded;
+          parsed = fallbackParsed;
+        }
+      } catch {
+        /* keep the empty primary snapshot and report it */
+      }
+    }
+
     feedCache.set(feed.id, { vehicles: parsed, updatedAt: at });
+    const emptyDetail =
+      decoded.entityCount === 0
+        ? "Empty feed"
+        : decoded.vehicleEntityCount === 0
+          ? `Empty feed (${decoded.entityCount} non-vehicle entities)`
+          : `Empty feed (${decoded.vehicleEntityCount} vehicles, ${decoded.skippedNoPosition} without a usable fix)`;
     return {
       vehicles: parsed,
       report: {
@@ -114,7 +147,7 @@ async function loadFeed(
         status: parsed.length > 0 ? "ok" : "degraded",
         vehicleCount: parsed.length,
         updatedAt: at,
-        error: parsed.length === 0 ? "Empty feed" : undefined,
+        error: parsed.length === 0 ? emptyDetail : undefined,
       },
     };
   } catch (err) {

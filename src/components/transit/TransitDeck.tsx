@@ -10,7 +10,11 @@ import {
   TextLayer,
 } from "@deck.gl/layers";
 import { hexToRgba, lineColorForRoute } from "@/lib/transit/colors";
-import { corridorLines, type CorridorLine } from "@/lib/transit/corridors";
+import {
+  corridorLines,
+  mergeFerryCorridors,
+  type CorridorLine,
+} from "@/lib/transit/corridors";
 import { canonicalRouteId, corridorMatchesVehicle } from "@/lib/transit/labels";
 import { subscribeCityMood, type TimeOfDay } from "@/lib/cityMood";
 import { iconDef, vehicleIconUrl } from "@/lib/mapIcons";
@@ -33,6 +37,7 @@ interface TransitDeckProps {
   selectedId?: string | null;
   selectedFlightId?: string | null;
   highlightRoute?: string | null;
+  linesVisible?: boolean;
   onHover: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onSelect?: (vehicle: GlideVehicle | null) => void;
 }
@@ -86,6 +91,7 @@ export function TransitDeck({
   selectedId = null,
   selectedFlightId = null,
   highlightRoute = null,
+  linesVisible = false,
   onHover,
   onSelect,
 }: TransitDeckProps) {
@@ -99,7 +105,14 @@ export function TransitDeck({
     () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
     [vehicles, visibility],
   );
-  const corridors = useMemo(() => corridorLines(visibility), [visibility]);
+  const corridors = useMemo(() => {
+    const lines = corridorLines(visibility);
+    if (linesVisible) return mergeFerryCorridors(lines);
+    if (!highlightRoute) return [];
+    return lines.filter((line) =>
+      corridorMatchesVehicle(line.route, line.mode, highlightRoute, line.mode),
+    );
+  }, [visibility, linesVisible, highlightRoute]);
   const anySelection = Boolean(selectedId || selectedFlightId);
 
   useEffect(() => {
@@ -166,21 +179,22 @@ export function TransitDeck({
     const ferries = visible.filter((v) => v.mode === "ferry");
     const buses = visible.filter((v) => v.mode === "bus");
 
-    const bars: Bar[] = rails.map((v) => {
-      const emphasis = v.id === selectedId || v.id === hoveredId;
-      const size = capsuleSize(
-        v.mode as "train" | "nsw_train" | "metro" | "light_rail",
-        zoom,
-        emphasis,
-      );
-      return {
-        vehicle: v,
-        path: capsulePath(v, size.length, zoom, pitch),
-        color: lineColorForRoute(v.route, v.mode),
-        width: size.width,
-        halo: size.width + 3.2,
-      };
-    });
+    const bars: Bar[] = rails
+      .filter((v) => v.id === selectedId || v.id === hoveredId)
+      .map((v) => {
+        const size = capsuleSize(
+          v.mode as "train" | "nsw_train" | "metro" | "light_rail",
+          zoom,
+          true,
+        );
+        return {
+          vehicle: v,
+          path: capsulePath(v, size.length, zoom, pitch),
+          color: lineColorForRoute(v.route, v.mode),
+          width: size.width,
+          halo: size.width + 3.2,
+        };
+      });
 
     const halo = new PathLayer<CorridorLine>({
       id: "sydney-corridor-halo",
@@ -190,8 +204,8 @@ export function TransitDeck({
         const selected = corridorSelected(d);
         const dimmed = Boolean(highlightRoute && corridorHit && !selected);
         return hexToRgba(
-          d.color,
-          selected ? 110 : dimmed ? 10 : d.mode === "bus" ? 12 : night ? 70 : 48,
+          d.mode === "ferry" && !selected ? "#5AB031" : d.color,
+          selected ? 90 : dimmed ? 8 : d.mode === "ferry" ? 22 : night ? 48 : 32,
         );
       },
       getWidth: (d) => d.haloWidth,
@@ -209,8 +223,8 @@ export function TransitDeck({
       getColor: (d) => {
         const selected = corridorSelected(d);
         const dimmed = Boolean(highlightRoute && corridorHit && !selected);
-        const alpha = selected ? 250 : dimmed ? 36 : d.mode === "bus" ? 34 : night ? 230 : 200;
-        return hexToRgba(d.color, alpha);
+        const alpha = selected ? 220 : dimmed ? 18 : d.mode === "ferry" ? 48 : night ? 150 : 120;
+        return hexToRgba(d.mode === "ferry" && !selected ? "#5AB031" : d.color, alpha);
       },
       getWidth: (d) =>
         corridorSelected(d) ? d.coreWidth + 0.7 : d.coreWidth,
@@ -226,6 +240,7 @@ export function TransitDeck({
 
     const wakes: WakeSeg[] = [];
     for (const v of [...rails, ...ferries]) {
+      if (v.id !== selectedId && v.id !== hoveredId) continue;
       const bearing = v.displayBearing ?? v.bearing ?? 0;
       const color = lineColorForRoute(v.route, v.mode);
       const mpp = metersPerPixel(v.displayLat, zoom);
@@ -344,6 +359,36 @@ export function TransitDeck({
       capRounded: true,
       pickable: false,
       updateTriggers: { getPath: positionTrigger },
+    });
+
+    const railDots = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-rail-dots",
+      data: rails.filter((v) => v.id !== selectedId && v.id !== hoveredId),
+      pickable: true,
+      radiusUnits: "pixels",
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getRadius: 2.75,
+      getFillColor: (d) =>
+        hexToRgba(
+          lineColorForRoute(d.route, d.mode),
+          dimAlpha(d.id, selectedId, hoveredId, anySelection, 235),
+        ),
+      stroked: true,
+      getLineColor: [11, 16, 22, 210],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.1,
+      onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
+        setHoveredId(info.object?.id ?? null);
+        if (info.object) onHover(info.object, info.x, info.y);
+        else onHover(null, 0, 0);
+      },
+      onClick: (info: { object?: GlideVehicle }) => {
+        onSelect?.(info.object ?? null);
+      },
+      updateTriggers: {
+        getPosition: positionTrigger,
+        getFillColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+      },
     });
 
     const ferryIcons = new IconLayer<GlideVehicle>({
@@ -476,6 +521,7 @@ export function TransitDeck({
         halo,
         stroke,
         wakeLayer,
+        railDots,
         barHalo,
         barCore,
         barHighlight,
@@ -496,6 +542,7 @@ export function TransitDeck({
     selectedFlightId,
     hoveredId,
     highlightRoute,
+    linesVisible,
     zoom,
     pitch,
     anySelection,

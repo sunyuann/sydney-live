@@ -18,6 +18,7 @@ export interface TfNswFeed {
 
 const V1 = "https://api.transport.nsw.gov.au/v1/gtfs/vehiclepos";
 const V2 = "https://api.transport.nsw.gov.au/v2/gtfs/vehiclepos";
+const V1_REALTIME = "https://api.transport.nsw.gov.au/v1/gtfs/realtime";
 
 export const TFNSW_FEEDS: TfNswFeed[] = [
   {
@@ -47,7 +48,12 @@ export const TFNSW_FEEDS: TfNswFeed[] = [
   {
     id: "lightrail-cbdandsoutheast",
     mode: "light_rail",
-    urls: [`${V1}/lightrail/cbdandsoutheast`, `${V1}/lightrail`],
+    // CSELR stays on v1. Combined realtime is a documented sibling feed that
+    // still carries VehiclePosition entities when vehiclepos is empty.
+    urls: [
+      `${V1}/lightrail/cbdandsoutheast`,
+      `${V1_REALTIME}/lightrail/cbdandsoutheast`,
+    ],
   },
   {
     id: "lightrail-parramatta",
@@ -86,6 +92,42 @@ function routeLabel(entity: {
   );
 }
 
+export interface ParsedVehicleFeed {
+  vehicles: Vehicle[];
+  entityCount: number;
+  vehicleEntityCount: number;
+  skippedNoPosition: number;
+}
+
+function optionalProtoNumber(
+  message: object,
+  key: "bearing" | "speed",
+): number | null {
+  // protobufjs leaves omitted optional floats at the prototype default 0.
+  if (!Object.prototype.hasOwnProperty.call(message, key)) return null;
+  const value = Number((message as Record<string, unknown>)[key]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function hasUsableFix(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  // TfNSW publishes 0,0 when a vehicle has no GPS lock.
+  if (lat === 0 && lng === 0) return false;
+  return true;
+}
+
+async function loadGtfsRealtime() {
+  const mod = await import("gtfs-realtime-bindings");
+  const root =
+    mod.transit_realtime ??
+    (mod as { default?: { transit_realtime?: typeof mod.transit_realtime } })
+      .default?.transit_realtime;
+  if (!root) {
+    throw new Error("gtfs-realtime-bindings missing transit_realtime");
+  }
+  return root;
+}
+
 /**
  * Decode a GTFS-RT FeedMessage buffer into Vehicle[].
  * Uses dynamic import so the demo path never needs the protobuf dep loaded eagerly.
@@ -95,16 +137,37 @@ export async function parseGtfsRtVehicles(
   mode: TransitMode,
   sourceId: string,
 ): Promise<Vehicle[]> {
-  const mod = await import("gtfs-realtime-bindings");
-  const FeedMessage = mod.transit_realtime.FeedMessage;
+  const parsed = await parseGtfsRtVehicleFeed(buffer, mode, sourceId);
+  return parsed.vehicles;
+}
+
+export async function parseGtfsRtVehicleFeed(
+  buffer: ArrayBuffer,
+  mode: TransitMode,
+  sourceId: string,
+): Promise<ParsedVehicleFeed> {
+  const FeedMessage = (await loadGtfsRealtime()).FeedMessage;
   const feed = FeedMessage.decode(new Uint8Array(buffer));
   const now = Date.now();
   const vehicles: Vehicle[] = [];
+  const entities = feed.entity ?? [];
+  let vehicleEntityCount = 0;
+  let skippedNoPosition = 0;
 
-  for (const entity of feed.entity ?? []) {
+  for (const entity of entities) {
     const v = entity.vehicle;
-    const pos = v?.position;
-    if (!pos || pos.latitude == null || pos.longitude == null) continue;
+    if (!v) continue;
+    vehicleEntityCount += 1;
+    const pos = v.position;
+    if (
+      !pos ||
+      pos.latitude == null ||
+      pos.longitude == null ||
+      !hasUsableFix(pos.latitude, pos.longitude)
+    ) {
+      skippedNoPosition += 1;
+      continue;
+    }
 
     const delaySec = 0;
     const rawRoute = routeLabel(entity);
@@ -114,11 +177,10 @@ export async function parseGtfsRtVehicles(
       entity.id ||
       "Service";
     const route = canonicalRouteId(rawRoute, mode);
-    const rawBearing = pos.bearing != null ? Number(pos.bearing) : null;
+    const rawBearing = optionalProtoNumber(pos, "bearing");
+    const rawSpeedMs = optionalProtoNumber(pos, "speed");
     const rawSpeed =
-      pos.speed != null && Number.isFinite(Number(pos.speed))
-        ? Math.round(Number(pos.speed) * 3.6)
-        : null;
+      rawSpeedMs != null ? Math.round(rawSpeedMs * 3.6) : null;
     const headingMissing =
       rawBearing == null ||
       (rawBearing === 0 && (rawSpeed == null || rawSpeed === 0));
@@ -140,7 +202,12 @@ export async function parseGtfsRtVehicles(
     });
   }
 
-  return vehicles;
+  return {
+    vehicles,
+    entityCount: entities.length,
+    vehicleEntityCount,
+    skippedNoPosition,
+  };
 }
 
 export class TfNswHttpError extends Error {
@@ -178,13 +245,15 @@ async function fetchTfNswUrl(
 export async function fetchTfNswFeed(
   feed: TfNswFeed,
   apiKey: string,
-): Promise<{ buffer: ArrayBuffer; url: string }> {
+  options?: { startAt?: number },
+): Promise<{ buffer: ArrayBuffer; url: string; index: number }> {
   let lastError: Error | null = null;
-  for (let i = 0; i < feed.urls.length; i++) {
+  const startAt = options?.startAt ?? 0;
+  for (let i = startAt; i < feed.urls.length; i++) {
     const url = feed.urls[i]!;
     try {
       const buffer = await fetchTfNswUrl(url, apiKey);
-      return { buffer, url };
+      return { buffer, url, index: i };
     } catch (err) {
       lastError = err instanceof Error ? err : new Error("Fetch failed");
       const status = err instanceof TfNswHttpError ? err.status : 0;
@@ -209,8 +278,7 @@ function translated(
 export async function parseGtfsRtAlerts(
   buffer: ArrayBuffer,
 ): Promise<{ id: string; source: string; header: string; description: string }[]> {
-  const mod = await import("gtfs-realtime-bindings");
-  const FeedMessage = mod.transit_realtime.FeedMessage;
+  const FeedMessage = (await loadGtfsRealtime()).FeedMessage;
   const feed = FeedMessage.decode(new Uint8Array(buffer));
   const alerts: {
     id: string;

@@ -16,6 +16,7 @@ interface CatchPanelProps {
   error: string | null;
   source: "demo" | "live" | null;
   originName?: string | null;
+  onClose?: () => void;
 }
 
 function verdictLabel(v: ReachVerdict): string {
@@ -54,6 +55,7 @@ export function CatchPanel({
   error,
   source,
   originName,
+  onClose,
 }: CatchPanelProps) {
   const selected = spots.find((s) => s.id === selectedId) ?? null;
   const selectedReach = selected ? byId.get(selected.id) : null;
@@ -75,13 +77,25 @@ export function CatchPanel({
             Catch the sunset
           </span>
         </div>
-        <span className="font-[family-name:var(--font-mono)] text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]">
-          {loading && !spots.length
-            ? "…"
-            : source === "live"
-              ? "Live clocks"
-              : "Demo"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-[family-name:var(--font-mono)] text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]">
+            {loading && !spots.length
+              ? "…"
+              : source === "live"
+                ? "Live clocks"
+                : "Demo"}
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              className="catch-panel-close"
+              aria-label="Close Catch the Sunset"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       {error && !spots.length && (
@@ -134,7 +148,7 @@ export function CatchPanel({
         </div>
       )}
 
-      <ul className="catch-spot-list mt-2 max-h-[min(22vh,180px)] space-y-1 overflow-y-auto pr-0.5 sm:max-h-[min(38vh,280px)]">
+      <ul className="catch-spot-list mt-2 max-h-[min(42vh,320px)] space-y-1 overflow-y-auto pr-0.5 pb-2 sm:max-h-[min(52vh,420px)]">
         {ordered.map((spot) => {
           const r = byId.get(spot.id);
           const active = spot.id === selectedId;

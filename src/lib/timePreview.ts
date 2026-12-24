@@ -50,19 +50,26 @@ export function sydneyDateAtMinutes(minutes: number, now = new Date()): Date {
   const hh = Math.floor(clamped / 60);
   const mm = clamped % 60;
 
-  // Iterate from a UTC guess until Sydney wall-clock matches.
+  // Iterate from a UTC guess until the Sydney calendar day and clock match.
   let utc = Date.UTC(y, m - 1, d, hh, mm, 0);
-  for (let i = 0; i < 4; i++) {
-    const shown = new Intl.DateTimeFormat("en-AU", {
+  for (let i = 0; i < 6; i++) {
+    const shown = new Intl.DateTimeFormat("en-CA", {
       timeZone: SYDNEY.timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
-      day: "2-digit",
     }).formatToParts(new Date(utc));
+    const gotY = Number(part(shown, "year"));
+    const gotM = Number(part(shown, "month"));
+    const gotD = Number(part(shown, "day"));
     const gotH = Number(part(shown, "hour")) % 24;
-    const gotM = Number(part(shown, "minute"));
-    const deltaMin = hh * 60 + mm - (gotH * 60 + gotM);
+    const gotMin = Number(part(shown, "minute"));
+    const shownUtc = Date.UTC(gotY, gotM - 1, gotD, gotH, gotMin, 0);
+    const targetUtc = Date.UTC(y, m - 1, d, hh, mm, 0);
+    const deltaMin = Math.round((targetUtc - shownUtc) / 60_000);
     if (deltaMin === 0) break;
     utc += deltaMin * 60_000;
   }

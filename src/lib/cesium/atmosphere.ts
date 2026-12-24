@@ -25,7 +25,9 @@ export function cesiumLookForMood(mood: CityMood): CesiumAtmosphereLook {
   fogDensity += Math.min(0.0004, rainMm / 4000);
   if (vis < 8000) fogDensity += 0.00035;
   if (mood.timeOfDay === "night") fogDensity += 0.00032;
-  if (mood.timeOfDay === "golden" || mood.timeOfDay === "dusk") fogDensity += 0.00024;
+  if (mood.timeOfDay === "golden") fogDensity += 0.00024;
+  if (mood.timeOfDay === "dusk") fogDensity += 0.00038;
+  fogDensity += 0.00012;
 
   let hueShift = 0;
   let saturationShift = 0.06;
@@ -35,9 +37,9 @@ export function cesiumLookForMood(mood: CityMood): CesiumAtmosphereLook {
     saturationShift = 0.34;
     brightnessShift = -0.02;
   } else if (mood.timeOfDay === "dusk") {
-    hueShift = -0.18;
-    saturationShift = 0.08;
-    brightnessShift = -0.26;
+    hueShift = 0.08;
+    saturationShift = -0.04;
+    brightnessShift = -0.22;
   } else if (mood.timeOfDay === "night") {
     hueShift = -0.24;
     saturationShift = -0.04;
