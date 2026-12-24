@@ -65,6 +65,10 @@ body {
   opacity: 0.92;
 }
 
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 0 0.28rem 0 1.75rem !important;
+}
+
 .maplibregl-ctrl-group {
   background: rgba(28, 18, 12, 0.72) !important;
   border: 1px solid var(--bg-panel-border) !important;
