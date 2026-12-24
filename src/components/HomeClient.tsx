@@ -44,6 +44,11 @@ import {
   previewDate,
   type TimePreviewState,
 } from "@/lib/timePreview";
+import {
+  goldenTelemetryLabel,
+  resolveSunsetWindow,
+  sunsetSpotsInWindow,
+} from "@/lib/sunset/goldenStatus";
 import { refreshCityMood, setMoodPreviewAt } from "@/lib/cityMood";
 import { setWeatherMoodEnabled } from "@/lib/sceneFlags";
 
@@ -118,6 +123,8 @@ export function HomeClient() {
         (caps.cesiumIonToken ? "3d" : "2d"));
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYER_VISIBILITY);
+  const [sunsetManual, setSunsetManual] = useState(false);
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const [timePreview, setTimePreview] =
     useState<TimePreviewState>(DEFAULT_TIME_PREVIEW);
   const [hover, setHover] = useState<{
@@ -161,12 +168,41 @@ export function HomeClient() {
   }, [layers.weatherMood]);
 
   useEffect(() => {
+    const id = window.setInterval(() => setClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const displayAt = useMemo(
+    () => previewDate(timePreview, new Date(clockMs)),
+    [timePreview, clockMs],
+  );
+
+  useEffect(() => {
     if (timePreview.mode === "live") {
       setMoodPreviewAt(null);
       return;
     }
     setMoodPreviewAt(previewDate(timePreview));
   }, [timePreview]);
+
+  const sunsetWindow = resolveSunsetWindow(
+    displayAt,
+    sunsetFeed.sunset?.goldenHourAt,
+    sunsetFeed.sunset?.sunsetAt,
+  );
+  const sunsetSpotsVisible = sunsetManual
+    ? layers.sunsetSpots
+    : sunsetSpotsInWindow(
+        displayAt,
+        sunsetWindow?.goldenHourAt,
+        sunsetWindow?.sunsetAt,
+      );
+  const dockLayers = { ...layers, sunsetSpots: sunsetSpotsVisible };
+  const goldenStatus = goldenTelemetryLabel(
+    displayAt,
+    sunsetWindow?.goldenHourAt,
+    sunsetWindow?.sunsetAt,
+  );
 
   const onToggleMode = useCallback((mode: TransitMode) => {
     setLayers((prev) => {
@@ -181,9 +217,17 @@ export function HomeClient() {
     });
   }, []);
 
-  const onToggleLayer = useCallback((key: keyof LayerVisibility) => {
+  const onToggleLayer = (key: keyof LayerVisibility) => {
+    if (key === "sunsetSpots") {
+      setSunsetManual(true);
+      setLayers((prev) => ({
+        ...prev,
+        sunsetSpots: sunsetManual ? !prev.sunsetSpots : !sunsetSpotsVisible,
+      }));
+      return;
+    }
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
+  };
 
   useEffect(() => {
     if (!map || !cameraPreset) return;
@@ -214,6 +258,7 @@ export function HomeClient() {
   }, [map, selectedVehicle]);
 
   const onShowAllLayers = useCallback(() => {
+    setSunsetManual(true);
     setLayers((prev) => ({
       ...prev,
       trains: true,
@@ -285,7 +330,7 @@ export function HomeClient() {
           flightsVisible={layers.flights}
           spots={spotsFeed.spots}
           reachability={spotsFeed.byId}
-          spotsVisible={layers.sunsetSpots}
+          spotsVisible={sunsetSpotsVisible}
           selectedSpotId={spotsFeed.selectedId}
           weatherMoodEnabled={layers.weatherMood}
           onSelectSpot={spotsFeed.select}
@@ -342,7 +387,7 @@ export function HomeClient() {
               if (a) setSelectedVehicle(null);
             }}
           />
-          {layers.sunsetSpots && (
+          {sunsetSpotsVisible && (
             <SpotsMapLayer
               map={map}
               spots={spotsFeed.spots}
@@ -364,11 +409,8 @@ export function HomeClient() {
           weatherLabel: weatherFeed.weather?.label ?? null,
           sunsetScore: sunsetFeed.sunset?.score ?? null,
           liveCount: feed.vehicles.length,
-          goldenLabel: sunsetFeed.msToGoldenHour != null
-            ? sunsetFeed.msToGoldenHour > 0
-              ? `Golden ${Math.max(1, Math.round(sunsetFeed.msToGoldenHour / 60000))}m`
-              : "Golden now"
-            : null,
+          goldenLabel: goldenStatus?.text ?? null,
+          goldenMuted: goldenStatus?.muted ?? false,
         }}
         cameraSlot={
           <CameraBar
@@ -388,8 +430,18 @@ export function HomeClient() {
             sunset={sunsetFeed.sunset}
             loading={sunsetFeed.loading}
             error={sunsetFeed.error}
-            msToSunset={sunsetFeed.msToSunset}
-            msToGoldenHour={sunsetFeed.msToGoldenHour}
+            msToSunset={
+              sunsetWindow
+                ? new Date(sunsetWindow.sunsetAt).getTime() - displayAt.getTime()
+                : sunsetFeed.msToSunset
+            }
+            msToGoldenHour={
+              sunsetWindow
+                ? new Date(sunsetWindow.goldenHourAt).getTime() -
+                  displayAt.getTime()
+                : sunsetFeed.msToGoldenHour
+            }
+            displayAt={displayAt}
           />
         }
         weatherSlot={
@@ -449,7 +501,7 @@ export function HomeClient() {
         }
         dockSlot={
           <LayerDock
-            layers={layers}
+            layers={dockLayers}
             counts={dockCounts}
             feedLabel={
               !feed.keyed
@@ -463,19 +515,17 @@ export function HomeClient() {
           />
         }
         catchSlot={
-          layers.sunsetSpots ? (
-            <CatchPanel
-              spots={spotsFeed.spots}
-              reachability={spotsFeed.reachability}
-              byId={spotsFeed.byId}
-              selectedId={spotsFeed.selectedId}
-              onSelect={spotsFeed.select}
-              loading={spotsFeed.loading}
-              error={spotsFeed.error}
-              source={spotsFeed.source}
-              originName={spotsFeed.origin?.name}
-            />
-          ) : null
+          <CatchPanel
+            spots={spotsFeed.spots}
+            reachability={spotsFeed.reachability}
+            byId={spotsFeed.byId}
+            selectedId={spotsFeed.selectedId}
+            onSelect={spotsFeed.select}
+            loading={spotsFeed.loading}
+            error={spotsFeed.error}
+            source={spotsFeed.source}
+            originName={spotsFeed.origin?.name}
+          />
         }
       />
       <VehicleTooltip vehicle={hover.vehicle} x={hover.x} y={hover.y} />

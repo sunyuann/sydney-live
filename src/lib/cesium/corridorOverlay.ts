@@ -152,11 +152,11 @@ export function corridorInk(timeOfDay: TimeOfDay = "day"): {
   core: number;
   halo: number;
 } {
-  if (timeOfDay === "night") return { core: 0.3, halo: 0.1 };
+  if (timeOfDay === "night") return { core: 0.22, halo: 0.07 };
   if (timeOfDay === "golden" || timeOfDay === "dusk") {
-    return { core: 0.24, halo: 0.08 };
+    return { core: 0.18, halo: 0.06 };
   }
-  return { core: 0.2, halo: 0.07 };
+  return { core: 0.16, halo: 0.05 };
 }
 
 export function corridorHudStrokes(
@@ -182,15 +182,16 @@ export function corridorHudStrokes(
       );
       if (!linesVisible && !selected) return [];
       const dimmed = Boolean(linesVisible && highlightRoute && !selected);
+      const ferryQuiet = line.mode === "ferry" && !selected;
       return [{
-        color: line.color,
+        color: ferryQuiet ? "#5AB031" : line.color,
         path: line.path,
         height: corridorRibbonEllipsoidM(line.mode),
         mode: line.mode,
-        coreWidth: selected ? 1.7 : 1.1,
-        haloWidth: selected ? 3.2 : 2.3,
-        coreAlpha: selected ? 0.62 : dimmed ? 0.08 : ink.core,
-        haloAlpha: selected ? 0.2 : dimmed ? 0.03 : ink.halo,
+        coreWidth: selected ? 1.55 : ferryQuiet ? 0.8 : 0.9,
+        haloWidth: selected ? 2.8 : ferryQuiet ? 1.6 : 1.9,
+        coreAlpha: selected ? 0.7 : dimmed ? 0.05 : ferryQuiet ? 0.12 : ink.core,
+        haloAlpha: selected ? 0.18 : dimmed ? 0.02 : ferryQuiet ? 0.04 : ink.halo,
       }];
     });
 }
@@ -348,6 +349,13 @@ export function drawCorridorHud(
 ): void {
   const maxSegmentPx =
     Math.hypot(scene.canvas.clientWidth, scene.canvas.clientHeight) * 1.35;
+  const cameraHeight = scene.camera.positionCartographic?.height ?? 2500;
+  const distanceFade =
+    cameraHeight <= 2500
+      ? 1
+      : cameraHeight >= 18000
+        ? 0.28
+        : 1 - ((cameraHeight - 2500) / 15500) * 0.72;
 
   for (const stroke of strokes) {
     const runs = splitProjectedRuns(
@@ -360,8 +368,20 @@ export function drawCorridorHud(
       ),
       maxSegmentPx,
     );
-    strokeRuns(ctx, runs, stroke.color, stroke.haloWidth, stroke.haloAlpha);
-    strokeRuns(ctx, runs, stroke.color, stroke.coreWidth, stroke.coreAlpha);
+    strokeRuns(
+      ctx,
+      runs,
+      stroke.color,
+      stroke.haloWidth,
+      stroke.haloAlpha * distanceFade,
+    );
+    strokeRuns(
+      ctx,
+      runs,
+      stroke.color,
+      stroke.coreWidth,
+      stroke.coreAlpha * distanceFade,
+    );
   }
 
   for (const wake of wakes) {

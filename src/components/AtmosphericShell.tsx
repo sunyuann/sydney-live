@@ -32,6 +32,7 @@ export interface HudTelemetry {
   sunsetScore: number | null;
   liveCount: number;
   goldenLabel: string | null;
+  goldenMuted?: boolean;
 }
 
 interface AtmosphericShellProps {
@@ -69,10 +70,7 @@ export function AtmosphericShell({
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
-  const [open, setOpen] = useState({
-    city: false,
-    layers: false,
-  });
+  const [cityOpen, setCityOpen] = useState(false);
   const [catchOpen, setCatchOpen] = useState(false);
 
   useEffect(() => {
@@ -92,6 +90,8 @@ export function AtmosphericShell({
   const time = mood?.timeOfDay ?? "day";
   const weather = mood?.weather ?? "clear";
   const health = networkHealth ?? mood?.networkHealth ?? "demo";
+  const score =
+    telemetry?.sunsetScore != null ? Math.round(telemetry.sunsetScore) : "—";
 
   return (
     <div
@@ -121,32 +121,45 @@ export function AtmosphericShell({
                 {telemetry?.tempC != null ? `${Math.round(telemetry.tempC)}°` : "—"}
                 {telemetry?.weatherLabel ? ` · ${telemetry.weatherLabel}` : ""}
               </span>
-              <span>
-                Sunset {telemetry?.sunsetScore != null ? Math.round(telemetry.sunsetScore) : "—"}
-                /100
+              {catchSlot ? (
+                <button
+                  type="button"
+                  className="telemetry-sunset pointer-events-auto"
+                  aria-expanded={catchOpen}
+                  aria-label={`Catch sunset, score ${score} of 100`}
+                  onClick={() => setCatchOpen((v) => !v)}
+                >
+                  <span className="telemetry-sunset-full">Sunset {score}/100</span>
+                  <span className="telemetry-sunset-compact">◐ {score}</span>
+                </button>
+              ) : (
+                <span>
+                  Sunset {score}/100
+                </span>
+              )}
+              <span className="telemetry-extra">
+                {formatLiveCount(telemetry?.liveCount ?? 0)} live
               </span>
-              <span>{formatLiveCount(telemetry?.liveCount ?? 0)} live</span>
-              {telemetry?.goldenLabel && <span>{telemetry.goldenLabel}</span>}
-              {health === "degraded" && <span>Partial</span>}
+              {telemetry?.goldenLabel && (
+                <span
+                  className={`telemetry-extra ${
+                    telemetry.goldenMuted ? "telemetry-muted" : ""
+                  }`}
+                >
+                  {telemetry.goldenLabel}
+                </span>
+              )}
+              {health === "degraded" && (
+                <span className="telemetry-extra">Partial</span>
+              )}
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          {viewSlot}
-          {catchSlot && (
-            <button
-              type="button"
-              className="hud-drawer-toggle pointer-events-auto w-auto max-w-[10.5rem] sm:hidden"
-              onClick={() => setCatchOpen((v) => !v)}
-            >
-              {catchOpen ? "Hide sunset" : "Catch sunset"}
-            </button>
-          )}
-        </div>
+        <div className="flex shrink-0 flex-col items-end gap-2">{viewSlot}</div>
       </header>
 
       {cameraSlot && (
-        <div className="absolute left-1/2 top-[8.6rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[5.2rem]">
+        <div className="absolute left-1/2 top-[6.4rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[5.2rem]">
           {cameraSlot}
         </div>
       )}
@@ -159,42 +172,37 @@ export function AtmosphericShell({
         <button
           type="button"
           className="hud-drawer-toggle pointer-events-auto"
-          onClick={() => setOpen((s) => ({ ...s, city: !s.city }))}
+          aria-expanded={cityOpen}
+          onClick={() => setCityOpen((v) => !v)}
         >
           City
         </button>
-        {open.city && (
+        {cityOpen && (
           <>
+            <p className="city-drawer-meta pointer-events-none">
+              {formatLiveCount(telemetry?.liveCount ?? 0)} live
+              {telemetry?.goldenLabel ? ` · ${telemetry.goldenLabel}` : ""}
+              {` · Flights ${flightCount}`}
+            </p>
+            {hudSlot}
             {sunsetSlot}
             {weatherSlot}
             {transitSlot}
           </>
         )}
-        <button
-          type="button"
-          className="hud-drawer-toggle pointer-events-auto"
-          onClick={() => setOpen((s) => ({ ...s, layers: !s.layers }))}
-        >
-          Time · Flights {flightCount}
-        </button>
-        {open.layers && hudSlot}
       </aside>
 
-      {catchSlot && (
-        <>
+      {catchSlot && catchOpen && (
+        <div className="pointer-events-auto absolute top-[7.4rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
           <button
             type="button"
-            className="hud-drawer-toggle pointer-events-auto absolute top-[5.1rem] right-7 z-20 hidden w-auto max-w-[10.5rem] sm:block"
-            onClick={() => setCatchOpen((v) => !v)}
+            className="hud-drawer-toggle mb-1.5"
+            onClick={() => setCatchOpen(false)}
           >
-            {catchOpen ? "Hide sunset" : "Catch sunset"}
+            Hide sunset
           </button>
-          {catchOpen && (
-            <div className="pointer-events-auto absolute top-[11.4rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
-              {catchSlot}
-            </div>
-          )}
-        </>
+          {catchSlot}
+        </div>
       )}
 
       {inspectorSlot && (

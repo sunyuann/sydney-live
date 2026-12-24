@@ -20,13 +20,13 @@ export interface LayerVisibility {
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   trains: true,
-  nswTrains: true,
+  nswTrains: false,
   metro: true,
-  buses: true,
+  buses: false,
   ferries: true,
   lightRail: true,
   flights: true,
-  sunsetSpots: true,
+  sunsetSpots: false,
   weatherMood: true,
   lines: false,
 };

@@ -171,8 +171,9 @@ describe("3D corridor heights", () => {
       linesVisible: true,
     });
     assert.ok(strokes.every((stroke) => stroke.height > 27));
-    assert.ok(strokes.every((stroke) => stroke.coreAlpha <= 0.28));
-    assert.ok(strokes.every((stroke) => stroke.coreWidth <= 1.2));
+    assert.ok(strokes.every((stroke) => stroke.coreAlpha <= 0.14));
+    assert.ok(strokes.every((stroke) => stroke.coreWidth <= 0.9));
+    assert.ok(strokes.every((stroke) => stroke.color === "#5AB031"));
     assert.equal(
       corridorHudStrokes(ferries, { timeOfDay: "day", linesVisible: false }).length,
       0,
@@ -234,10 +235,10 @@ describe("3D corridor heights", () => {
     assert.equal(runs[0]?.length, 3);
     assert.equal(runs[1]?.length, 2);
     assert.ok(corridorInk("night").core > corridorInk("day").core);
-    assert.ok(corridorInk("day").core >= 0.18);
-    assert.ok(corridorInk("day").core <= 0.28);
-    assert.ok(corridorInk("night").core >= 0.24);
-    assert.ok(corridorInk("night").core <= 0.34);
+    assert.ok(corridorInk("day").core >= 0.14);
+    assert.ok(corridorInk("day").core <= 0.18);
+    assert.ok(corridorInk("night").core >= 0.18);
+    assert.ok(corridorInk("night").core <= 0.26);
     assert.ok(corridorInk("golden").core < corridorInk("night").core);
   });
 

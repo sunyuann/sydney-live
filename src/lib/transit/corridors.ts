@@ -51,8 +51,8 @@ export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
           route: shape.route,
           color: lineColorForRoute(shape.route, shape.mode),
           path: piece,
-          haloWidth: shape.mode === "ferry" ? 2.2 : 2.4,
-          coreWidth: shape.mode === "ferry" ? 1.05 : 1.15,
+          haloWidth: shape.mode === "ferry" ? 1.7 : 2.0,
+          coreWidth: shape.mode === "ferry" ? 0.85 : 0.9,
         });
       });
     });
@@ -155,10 +155,10 @@ export function mergeFerryCorridors(lines: CorridorLine[]): CorridorLine[] {
         id: `ferry:merged:${chainIndex}`,
         mode: "ferry",
         route: "F",
-        color: lineColorForRoute("F1", "ferry"),
+        color: "#5AB031",
         path,
-        haloWidth: 2.1,
-        coreWidth: 1.05,
+        haloWidth: 1.6,
+        coreWidth: 0.85,
       });
       chainIndex += 1;
     }

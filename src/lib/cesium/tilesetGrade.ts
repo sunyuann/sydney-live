@@ -33,13 +33,15 @@ export function tilesetGradeForMood(mood: CityMood): TilesetGrade {
       warm = 0.82;
       saturation = 1.08;
       break;
-    case "dusk":
+    case "dusk": {
+      const cool = Math.min(1, Math.max(0, -mood.solarElevationDeg / 6));
       exposure = 0.62;
-      warm = 0.38;
-      dusk = 0.72;
-      night = 0.28;
-      saturation = 0.92;
+      warm = 0.34 * (1 - cool);
+      dusk = 0.78;
+      night = 0.22 + cool * 0.18;
+      saturation = 0.9;
       break;
+    }
     case "night":
       exposure = 0.34;
       night = 1;
@@ -66,6 +68,9 @@ export const TILESET_GRADE_FRAGMENT = `
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 color = material.diffuse;
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float waterShadow = (1.0 - smoothstep(0.035, 0.17, luma)) * smoothstep(-0.01, 0.07, color.b - color.r);
+  color += vec3(0.038, 0.048, 0.062) * waterShadow;
+  luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
   vec3 grey = vec3(luma);
   color = mix(grey, color, u_saturation);
 
@@ -73,7 +78,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   golden = mix(golden, vec3(1.0, 0.76, 0.38) * max(luma, 0.18), 0.22);
   golden *= 0.96;
 
-  vec3 duskTint = mix(color * vec3(0.92, 0.62, 0.58), color * vec3(0.55, 0.58, 0.86), 0.45);
+  vec3 duskTint = mix(color * vec3(0.62, 0.70, 0.92), color * vec3(0.42, 0.52, 0.78), 0.55);
 
   vec3 shadows = color * vec3(0.36, 0.44, 0.78);
   vec3 highlights = mix(color, vec3(luma) * vec3(1.16, 0.94, 0.68), 0.4);
