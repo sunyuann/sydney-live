@@ -5,13 +5,15 @@ import { refreshCityMood } from "@/lib/cityMood";
 import { VehicleGlider, type GlideVehicle } from "@/lib/transit/interpolate";
 import type { TransitSnapshot, TransitSourceReport } from "@/lib/transit/types";
 
-const POLL_MS = 7000;
+const POLL_MS = 15_000;
 
 export interface TransitFeedState {
   vehicles: GlideVehicle[];
   sources: TransitSourceReport[];
   networkHealth: TransitSnapshot["networkHealth"];
   feedMode: TransitSnapshot["mode"];
+  alerts: TransitSnapshot["alerts"];
+  keyed: boolean;
   loading: boolean;
   error: string | null;
   lastAt: number | null;
@@ -24,6 +26,8 @@ export function useTransitFeed(enabled = true): TransitFeedState {
     useState<TransitSnapshot["networkHealth"]>("demo");
   const [feedMode, setFeedMode] =
     useState<TransitSnapshot["mode"]>("demo");
+  const [alerts, setAlerts] = useState<TransitSnapshot["alerts"]>([]);
+  const [keyed, setKeyed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastAt, setLastAt] = useState<number | null>(null);
@@ -60,6 +64,8 @@ export function useTransitFeed(enabled = true): TransitFeedState {
         setSources(data.sources);
         setNetworkHealth(data.networkHealth);
         setFeedMode(data.mode);
+        setAlerts(data.alerts ?? []);
+        setKeyed(Boolean(data.keyed));
         setLastAt(data.at);
         setError(null);
         setLoading(false);
@@ -76,12 +82,13 @@ export function useTransitFeed(enabled = true): TransitFeedState {
 
     void poll();
     pollTimer = window.setInterval(() => void poll(), POLL_MS);
+    const glider = gliderRef.current;
 
     return () => {
       cancelled = true;
       window.clearInterval(pollTimer);
       cancelAnimationFrame(rafRef.current);
-      gliderRef.current.clear();
+      glider.clear();
     };
   }, [enabled]);
 
@@ -90,6 +97,8 @@ export function useTransitFeed(enabled = true): TransitFeedState {
     sources,
     networkHealth,
     feedMode,
+    alerts,
+    keyed,
     loading,
     error,
     lastAt,

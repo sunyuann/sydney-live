@@ -18,6 +18,13 @@ export function buildDemoWeather(at = Date.now()): WeatherSnapshot {
     feelsLikeC,
     windKmh: Math.round(12 + Math.abs(wave) * 8),
     windDirDeg: 160,
+    cloudCover: 12,
+    cloudCoverLow: 4,
+    cloudCoverMid: 8,
+    cloudCoverHigh: 10,
+    precipitationMm: 0,
+    visibilityM: 24000,
+    uvIndex: Math.max(0, Math.round(wave * 8 * 10) / 10),
     source: "demo",
     updatedAt: at,
   };

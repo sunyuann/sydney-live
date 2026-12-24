@@ -3,8 +3,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IControl, Map as MapLibreMap } from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { ScatterplotLayer } from "@deck.gl/layers";
-import { colorForVehicle } from "@/lib/transit/colors";
+import {
+  IconLayer,
+  PathLayer,
+  ScatterplotLayer,
+  TextLayer,
+} from "@deck.gl/layers";
+import { hexToRgba, lineColorForRoute } from "@/lib/transit/colors";
+import { corridorLines, type CorridorLine } from "@/lib/transit/corridors";
+import { canonicalRouteId, corridorMatchesVehicle } from "@/lib/transit/labels";
+import { subscribeCityMood, type TimeOfDay } from "@/lib/cityMood";
+import { iconDef, vehicleIconUrl } from "@/lib/mapIcons";
+import {
+  busRadius,
+  capsuleSize,
+  ferrySize,
+  ferryWake,
+  metersPerPixel,
+  offsetLngLat,
+  wakeSegments,
+} from "@/lib/mapGlyphs";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
 
@@ -12,54 +30,95 @@ interface TransitDeckProps {
   map: MapLibreMap | null;
   vehicles: GlideVehicle[];
   visibility: ModeVisibility;
+  selectedId?: string | null;
+  selectedFlightId?: string | null;
+  highlightRoute?: string | null;
   onHover: (vehicle: GlideVehicle | null, x: number, y: number) => void;
+  onSelect?: (vehicle: GlideVehicle | null) => void;
 }
 
-function radiusForMode(mode: TransitMode): number {
-  switch (mode) {
-    case "ferry":
-      return 7;
-    case "train":
-    case "metro":
-      return 6;
-    case "light_rail":
-      return 5.5;
-    case "bus":
-    default:
-      return 5;
-  }
+interface Bar {
+  vehicle: GlideVehicle;
+  path: [number, number][];
+  color: string;
+  width: number;
+  halo: number;
 }
 
-/**
- * Soft glowy dots coloured by transit mode — bloom halo + bright core.
- * No mode shapes; smooth glide + toggles stay in the feed/UI layer.
- */
+interface WakeSeg {
+  id: string;
+  path: [number, number][];
+  color: [number, number, number, number];
+  width: number;
+}
+
+function dimAlpha(
+  id: string,
+  selectedId: string | null,
+  hoveredId: string | null,
+  anySelection: boolean,
+  base: number,
+): number {
+  if (id === selectedId || id === hoveredId) return Math.min(255, base + 10);
+  if (anySelection) return Math.round(base * 0.45);
+  return base;
+}
+
+function capsulePath(
+  v: GlideVehicle,
+  lengthPx: number,
+  zoom: number,
+  pitchDeg: number,
+): [number, number][] {
+  const bearing = v.displayBearing ?? v.bearing ?? 0;
+  const pitchScale = 1 + Math.max(0, pitchDeg - 20) / 180;
+  const halfM = (lengthPx * pitchScale * metersPerPixel(v.displayLat, zoom)) / 2;
+  return [
+    offsetLngLat(v.displayLng, v.displayLat, (bearing + 180) % 360, halfM),
+    offsetLngLat(v.displayLng, v.displayLat, bearing, halfM),
+  ];
+}
+
 export function TransitDeck({
   map,
   vehicles,
   visibility,
+  selectedId = null,
+  selectedFlightId = null,
+  highlightRoute = null,
   onHover,
+  onSelect,
 }: TransitDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
-  const [ready, setReady] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(11);
+  const [pitch, setPitch] = useState(52);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
 
   const visible = useMemo(
     () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
     [vehicles, visibility],
   );
+  const corridors = useMemo(() => corridorLines(visibility), [visibility]);
+  const anySelection = Boolean(selectedId || selectedFlightId);
 
   useEffect(() => {
     if (!map) return;
-
-    const overlay = new MapboxOverlay({
-      interleaved: false,
-      layers: [],
-    });
+    const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
     map.addControl(overlay as unknown as IControl);
     overlayRef.current = overlay;
-    setReady(true);
-
+    const onView = () => {
+      setZoom(map.getZoom());
+      setPitch(map.getPitch());
+    };
+    onView();
+    map.on("zoom", onView);
+    map.on("pitch", onView);
+    const unsub = subscribeCityMood((mood) => setTimeOfDay(mood.timeOfDay));
     return () => {
+      unsub();
+      map.off("zoom", onView);
+      map.off("pitch", onView);
       try {
         map.removeControl(overlay as unknown as IControl);
       } catch {
@@ -67,109 +126,381 @@ export function TransitDeck({
       }
       overlay.finalize();
       overlayRef.current = null;
-      setReady(false);
     };
   }, [map]);
 
   useEffect(() => {
-    if (!ready || !overlayRef.current) return;
+    if (!map || !overlayRef.current) return;
 
-    const positionTrigger = visible
-      .map((v) => `${v.id}:${v.displayLng.toFixed(5)},${v.displayLat.toFixed(5)}`)
-      .join("|");
-    const colorTrigger = visible.map((v) => `${v.id}:${v.delaySec}`).join("|");
+    const positionTrigger = `${visible.length}:${zoom.toFixed(2)}:${visible[0]?.updatedAt ?? 0}:${visible[0]?.displayLng.toFixed(4) ?? 0}`;
+    const night = timeOfDay === "night" || timeOfDay === "dusk";
+    const corridorHit = highlightRoute
+      ? corridors.some((line) =>
+          corridorMatchesVehicle(
+            line.route,
+            line.mode,
+            highlightRoute,
+            visible.find((v) => v.route === highlightRoute)?.mode ?? line.mode,
+          ),
+        )
+      : false;
+    const corridorSelected = (line: CorridorLine) =>
+      Boolean(
+        highlightRoute &&
+          corridorHit &&
+          corridorMatchesVehicle(
+            line.route,
+            line.mode,
+            highlightRoute,
+            visible.find((v) => v.route === highlightRoute)?.mode ?? line.mode,
+          ),
+      );
 
-    const getPosition = (d: GlideVehicle): [number, number] => [
-      d.displayLng,
-      d.displayLat,
-    ];
+    const rails = visible.filter(
+      (v) =>
+        v.mode === "train" ||
+        v.mode === "nsw_train" ||
+        v.mode === "metro" ||
+        v.mode === "light_rail",
+    );
+    const ferries = visible.filter((v) => v.mode === "ferry");
+    const buses = visible.filter((v) => v.mode === "bus");
 
-    const onLayerHover = (info: {
-      object?: GlideVehicle;
-      x: number;
-      y: number;
-    }) => {
-      if (info.object) onHover(info.object, info.x, info.y);
-      else onHover(null, 0, 0);
-    };
+    const bars: Bar[] = rails.map((v) => {
+      const emphasis = v.id === selectedId || v.id === hoveredId;
+      const size = capsuleSize(
+        v.mode as "train" | "nsw_train" | "metro" | "light_rail",
+        zoom,
+        emphasis,
+      );
+      return {
+        vehicle: v,
+        path: capsulePath(v, size.length, zoom, pitch),
+        color: lineColorForRoute(v.route, v.mode),
+        width: size.width,
+        halo: size.width + 3.2,
+      };
+    });
 
-    // Soft outer glow
-    const bloom = new ScatterplotLayer<GlideVehicle>({
-      id: "sydney-transit-bloom",
-      data: visible,
-      pickable: false,
-      opacity: 0.9,
-      stroked: false,
-      filled: true,
-      radiusUnits: "pixels",
-      radiusMinPixels: 8,
-      radiusMaxPixels: 22,
-      getPosition,
-      getRadius: (d) => radiusForMode(d.mode) * 2.4,
-      getFillColor: (d) => {
-        const c = colorForVehicle(d.mode, d.delaySec);
-        return [c[0], c[1], c[2], 55];
+    const halo = new PathLayer<CorridorLine>({
+      id: "sydney-corridor-halo",
+      data: corridors,
+      getPath: (d) => d.path,
+      getColor: (d) => {
+        const selected = corridorSelected(d);
+        const dimmed = Boolean(highlightRoute && corridorHit && !selected);
+        return hexToRgba(
+          d.color,
+          selected ? 110 : dimmed ? 10 : d.mode === "bus" ? 12 : night ? 70 : 48,
+        );
       },
+      getWidth: (d) => d.haloWidth,
+      widthUnits: "pixels",
+      capRounded: true,
+      jointRounded: true,
+      pickable: false,
+      updateTriggers: { getColor: highlightRoute },
+    });
+
+    const stroke = new PathLayer<CorridorLine>({
+      id: "sydney-corridor-stroke",
+      data: corridors,
+      getPath: (d) => d.path,
+      getColor: (d) => {
+        const selected = corridorSelected(d);
+        const dimmed = Boolean(highlightRoute && corridorHit && !selected);
+        const alpha = selected ? 250 : dimmed ? 36 : d.mode === "bus" ? 34 : night ? 230 : 200;
+        return hexToRgba(d.color, alpha);
+      },
+      getWidth: (d) =>
+        corridorSelected(d) ? d.coreWidth + 0.7 : d.coreWidth,
+      widthUnits: "pixels",
+      capRounded: true,
+      jointRounded: true,
+      pickable: false,
       updateTriggers: {
-        getFillColor: colorTrigger,
-        getPosition: positionTrigger,
+        getColor: highlightRoute,
+        getWidth: highlightRoute,
       },
     });
 
-    // Mid glow ring
-    const mid = new ScatterplotLayer<GlideVehicle>({
-      id: "sydney-transit-mid",
-      data: visible,
+    const wakes: WakeSeg[] = [];
+    for (const v of [...rails, ...ferries]) {
+      const bearing = v.displayBearing ?? v.bearing ?? 0;
+      const color = lineColorForRoute(v.route, v.mode);
+      const mpp = metersPerPixel(v.displayLat, zoom);
+      const selected = v.id === selectedId;
+      if (v.mode === "ferry") {
+        ferryWake(
+          v.displayLng,
+          v.displayLat,
+          bearing,
+          (selected ? 34 : 20) * mpp,
+        ).forEach((path, i) => {
+          wakes.push({
+            id: `${v.id}:fw:${i}`,
+            path,
+            color: hexToRgba(
+              color,
+              dimAlpha(v.id, selectedId, hoveredId, anySelection, selected ? 140 : 70),
+            ),
+            width: selected ? 1.6 : 1.1,
+          });
+        });
+      } else {
+        wakeSegments(
+          v.displayLng,
+          v.displayLat,
+          bearing,
+          (selected ? 28 : 16) * mpp,
+          selected ? 5 : 3,
+        ).forEach((seg, i) => {
+          wakes.push({
+            id: `${v.id}:w:${i}`,
+            path: seg.path,
+            color: hexToRgba(
+              color,
+              dimAlpha(
+                v.id,
+                selectedId,
+                hoveredId,
+                anySelection,
+                Math.round((selected ? 170 : 110) * (1 - seg.t * 0.72)),
+              ),
+            ),
+            width: selected ? 1.7 : 1.2,
+          });
+        });
+      }
+    }
+
+    const wakeLayer = new PathLayer<WakeSeg>({
+      id: "sydney-vehicle-wakes",
+      data: wakes,
+      getPath: (d) => d.path,
+      getColor: (d) => d.color,
+      getWidth: (d) => d.width,
+      widthUnits: "pixels",
+      capRounded: true,
+      pickable: false,
+    });
+
+    const barHalo = new PathLayer<Bar>({
+      id: "sydney-rail-halo",
+      data: bars,
+      getPath: (d) => d.path,
+      getColor: (d) =>
+        hexToRgba(
+          d.color,
+          dimAlpha(d.vehicle.id, selectedId, hoveredId, anySelection, 70),
+        ),
+      getWidth: (d) => d.halo,
+      widthUnits: "pixels",
+      capRounded: true,
+      pickable: false,
+      updateTriggers: {
+        getPath: positionTrigger,
+        getColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+        getWidth: zoom,
+      },
+    });
+
+    const barCore = new PathLayer<Bar>({
+      id: "sydney-rail-core",
+      data: bars,
+      getPath: (d) => d.path,
+      getColor: (d) =>
+        hexToRgba(
+          d.color,
+          dimAlpha(d.vehicle.id, selectedId, hoveredId, anySelection, 245),
+        ),
+      getWidth: (d) => d.width,
+      widthUnits: "pixels",
+      capRounded: true,
       pickable: true,
-      opacity: 0.95,
-      stroked: false,
-      filled: true,
-      radiusUnits: "pixels",
-      radiusMinPixels: 4,
-      radiusMaxPixels: 12,
-      getPosition,
-      getRadius: (d) => radiusForMode(d.mode) * 1.15,
-      getFillColor: (d) => {
-        const c = colorForVehicle(d.mode, d.delaySec);
-        return [c[0], c[1], c[2], 160];
+      onHover: (info: { object?: Bar; x: number; y: number }) => {
+        const vehicle = info.object?.vehicle ?? null;
+        setHoveredId(vehicle?.id ?? null);
+        if (vehicle) onHover(vehicle, info.x, info.y);
+        else onHover(null, 0, 0);
       },
-      onHover: onLayerHover,
+      onClick: (info: { object?: Bar }) => {
+        onSelect?.(info.object?.vehicle ?? null);
+      },
       updateTriggers: {
-        getFillColor: colorTrigger,
-        getPosition: positionTrigger,
+        getPath: positionTrigger,
+        getColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+        getWidth: `${zoom}:${selectedId ?? ""}:${hoveredId ?? ""}`,
       },
     });
 
-    // Bright core
-    const core = new ScatterplotLayer<GlideVehicle>({
-      id: "sydney-transit-core",
-      data: visible,
+    const barHighlight = new PathLayer<Bar>({
+      id: "sydney-rail-specular",
+      data: bars.filter((d) => d.vehicle.mode === "metro" || zoom >= 13.5),
+      getPath: (d) => d.path,
+      getColor: [247, 243, 234, 120],
+      getWidth: 1,
+      widthUnits: "pixels",
+      capRounded: true,
       pickable: false,
-      opacity: 1,
-      stroked: false,
-      filled: true,
-      radiusUnits: "pixels",
-      radiusMinPixels: 2,
-      radiusMaxPixels: 5,
-      getPosition,
-      getRadius: (d) => radiusForMode(d.mode) * 0.45,
-      getFillColor: (d) => {
-        const c = colorForVehicle(d.mode, d.delaySec);
-        return [
-          Math.min(255, c[0] + 70),
-          Math.min(255, c[1] + 70),
-          Math.min(255, c[2] + 70),
-          255,
-        ];
+      updateTriggers: { getPath: positionTrigger },
+    });
+
+    const ferryIcons = new IconLayer<GlideVehicle>({
+      id: "sydney-ferry-icons",
+      data: ferries,
+      pickable: true,
+      billboard: true,
+      sizeUnits: "pixels",
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getIcon: (d) =>
+        iconDef(vehicleIconUrl("ferry", lineColorForRoute(d.route, d.mode)), 32, 20),
+      getSize: (d) =>
+        ferrySize(zoom, d.id === selectedId || d.id === hoveredId).width,
+      getAngle: (d) => -(d.displayBearing ?? d.bearing ?? 0),
+      getColor: (d) => [
+        255,
+        255,
+        255,
+        dimAlpha(d.id, selectedId, hoveredId, anySelection, 245),
+      ],
+      onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
+        setHoveredId(info.object?.id ?? null);
+        if (info.object) onHover(info.object, info.x, info.y);
+        else onHover(null, 0, 0);
+      },
+      onClick: (info: { object?: GlideVehicle }) => {
+        onSelect?.(info.object ?? null);
       },
       updateTriggers: {
-        getFillColor: colorTrigger,
         getPosition: positionTrigger,
+        getAngle: positionTrigger,
+        getSize: `${zoom}:${selectedId ?? ""}:${hoveredId ?? ""}`,
+        getColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
       },
     });
 
-    overlayRef.current.setProps({ layers: [bloom, mid, core] });
-  }, [visible, ready, onHover]);
+    const busGlow = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-bus-glow",
+      data: buses.length > 700 ? [] : buses,
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getRadius: (d) =>
+        busRadius(zoom, d.id === selectedId || d.id === hoveredId) + 2.2,
+      radiusUnits: "pixels",
+      getFillColor: (d) =>
+        hexToRgba(
+          lineColorForRoute(d.route, d.mode),
+          dimAlpha(d.id, selectedId, hoveredId, anySelection, 50),
+        ),
+      stroked: false,
+      pickable: false,
+      updateTriggers: {
+        getPosition: positionTrigger,
+        getFillColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+      },
+    });
+
+    const busDots = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-bus-dots",
+      data: buses,
+      pickable: true,
+      radiusUnits: "pixels",
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getRadius: (d) =>
+        busRadius(zoom, d.id === selectedId || d.id === hoveredId),
+      getFillColor: (d) =>
+        hexToRgba(
+          zoom < 12.2 ? "#9eb4c4" : lineColorForRoute(d.route, d.mode),
+          dimAlpha(
+            d.id,
+            selectedId,
+            hoveredId,
+            anySelection,
+            zoom < 11.6 ? 70 : zoom < 12.6 ? 110 : 175,
+          ),
+        ),
+      stroked: false,
+      onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
+        setHoveredId(info.object?.id ?? null);
+        if (info.object) onHover(info.object, info.x, info.y);
+        else onHover(null, 0, 0);
+      },
+      onClick: (info: { object?: GlideVehicle }) => {
+        onSelect?.(info.object ?? null);
+      },
+      updateTriggers: {
+        getPosition: positionTrigger,
+        getRadius: `${zoom}:${selectedId ?? ""}:${hoveredId ?? ""}`,
+        getFillColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+      },
+    });
+
+    const hitTargets = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-transit-hit",
+      data: visible.filter((v) => v.mode !== "bus"),
+      pickable: true,
+      radiusUnits: "pixels",
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getRadius: 10,
+      getFillColor: [8, 8, 8, 1],
+      stroked: false,
+      onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
+        setHoveredId(info.object?.id ?? null);
+        if (info.object) onHover(info.object, info.x, info.y);
+        else onHover(null, 0, 0);
+      },
+      onClick: (info: { object?: GlideVehicle }) => {
+        onSelect?.(info.object ?? null);
+      },
+      updateTriggers: { getPosition: positionTrigger },
+    });
+
+    const showPills = zoom >= 14.85;
+    const labels = new TextLayer<GlideVehicle>({
+      id: "sydney-route-pills",
+      data: rails.filter(
+        (d) => showPills || d.id === selectedId || d.id === hoveredId,
+      ),
+      pickable: false,
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getText: (d) => canonicalRouteId(d.route, d.mode),
+      getSize: 9,
+      getColor: [244, 239, 230, 210],
+      getPixelOffset: [0, -9],
+      fontFamily: "IBM Plex Mono, monospace",
+      updateTriggers: { getPosition: positionTrigger },
+    });
+
+    overlayRef.current.setProps({
+      layers: [
+        halo,
+        stroke,
+        wakeLayer,
+        barHalo,
+        barCore,
+        barHighlight,
+        ferryIcons,
+        busGlow,
+        busDots,
+        hitTargets,
+        labels,
+      ],
+    });
+  }, [
+    visible,
+    corridors,
+    map,
+    onHover,
+    onSelect,
+    selectedId,
+    selectedFlightId,
+    hoveredId,
+    highlightRoute,
+    zoom,
+    pitch,
+    anySelection,
+    timeOfDay,
+  ]);
 
   return null;
 }

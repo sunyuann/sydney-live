@@ -23,7 +23,7 @@ const ibmMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Sydney Live",
   description:
-    "A real-time 3D window onto Sydney — solar-lit harbour, demo mode, zero API keys.",
+    "A real-time window onto the whole of Sydney — live weather, transit, flights, and golden hour.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

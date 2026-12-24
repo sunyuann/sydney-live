@@ -15,11 +15,17 @@ function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n));
 }
 
-function classifyTimeOfDay(elevationDeg: number): TimeOfDay {
+function classifyTimeOfDay(
+  elevationDeg: number,
+  azimuthDeg: number,
+): TimeOfDay {
   if (elevationDeg < -6) return "night";
   if (elevationDeg < 0) return "dusk";
+  const evening = azimuthDeg >= 180;
   if (elevationDeg < 8) return "golden";
-  if (elevationDeg < 18) return "dawn";
+  // Low evening sun is still golden hour; morning stays "dawn".
+  if (elevationDeg < 14 && evening) return "golden";
+  if (elevationDeg < 18) return evening ? "day" : "dawn";
   return "day";
 }
 
@@ -165,7 +171,7 @@ export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
   const pos = getPosition(at, lat, lng);
   const solarElevationDeg = pos.altitude;
   const solarAzimuthDeg = ((pos.azimuth % 360) + 360) % 360;
-  const realTimeOfDay = classifyTimeOfDay(solarElevationDeg);
+  const realTimeOfDay = classifyTimeOfDay(solarElevationDeg, solarAzimuthDeg);
   const timeOfDay: TimeOfDay = DEMO_LOOK.forceGoldenHour
     ? "golden"
     : realTimeOfDay;

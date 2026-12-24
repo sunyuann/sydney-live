@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# Cesium static assets (copied from node_modules on dev/build)
+/public/cesium/
+
 # production
 /build
 

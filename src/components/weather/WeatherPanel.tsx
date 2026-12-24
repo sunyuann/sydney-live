@@ -18,7 +18,7 @@ export function WeatherPanel({ weather, loading, error }: WeatherPanelProps) {
         : "…";
 
   return (
-    <div className="glass-panel weather-panel pointer-events-auto w-full max-w-sm px-4 py-3 sm:px-5 sm:py-3.5">
+    <div className="glass-panel weather-panel pointer-events-auto w-full max-w-sm px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span
@@ -61,6 +61,9 @@ export function WeatherPanel({ weather, loading, error }: WeatherPanelProps) {
             <p>Feels {Math.round(weather.feelsLikeC)}°</p>
             <p className="mt-1">
               Wind {weather.windKmh} km/h {windCompass(weather.windDirDeg)}
+            </p>
+            <p className="mt-1">
+              Cloud {weather.cloudCover ?? 0}% · UV {weather.uvIndex ?? 0}
             </p>
           </div>
         </div>
