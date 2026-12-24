@@ -910,6 +910,7 @@ body {
 
 .maplibregl-ctrl-bottom-right {
   right: 0.55rem !important;
+  bottom: 0 !important;
 }
 
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
