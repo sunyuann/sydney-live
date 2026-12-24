@@ -10,20 +10,19 @@ import {
 } from "@/lib/cesium/tilesetGrade";
 import {
   appendWakePoint,
-  corridorHudStrokes,
   drawCorridorHud,
   runwayHudStrokes,
   type WakeHudStroke,
   type WakePoint,
 } from "@/lib/cesium/corridorOverlay";
+import {
+  corridorStrokesForPaint,
+  getCorridorLinesVisible,
+  setCorridorLinesVisible,
+} from "@/lib/cesium/corridorVisibility";
 import { spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
 import { lineColorForRoute } from "@/lib/transit/colors";
-import {
-  CORRIDOR_ATTRIBUTION,
-  corridorLines,
-  mergeFerryCorridors,
-} from "@/lib/transit/corridors";
-import { corridorMatchesVehicle } from "@/lib/transit/labels";
+import { CORRIDOR_ATTRIBUTION } from "@/lib/transit/corridors";
 import { distanceMeters } from "@/lib/transit/kinematics";
 import type { TimeOfDay } from "@/lib/cityMood";
 import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
@@ -122,7 +121,6 @@ export function CesiumSydney({
   const spotsVisibleRef = useRef(spotsVisible);
   const selectedRef = useRef(selectedSpotId);
   const weatherRef = useRef(weatherMoodEnabled);
-  const linesVisibleRef = useRef(linesVisible);
   const highlightRouteRef = useRef(highlightRoute);
   const highlightModeRef = useRef(highlightMode);
   const cameraPresetRef = useRef(cameraPreset);
@@ -131,6 +129,8 @@ export function CesiumSydney({
   const selectRef = useRef(onSelectSpot);
   const selectVRef = useRef(onSelectVehicle);
   const selectFRef = useRef(onSelectFlight);
+
+  setCorridorLinesVisible(linesVisible);
 
   useEffect(() => {
     vehiclesRef.current = vehicles;
@@ -142,7 +142,6 @@ export function CesiumSydney({
     spotsVisibleRef.current = spotsVisible;
     selectedRef.current = selectedSpotId;
     weatherRef.current = weatherMoodEnabled;
-    linesVisibleRef.current = linesVisible;
     highlightRouteRef.current = highlightRoute;
     highlightModeRef.current = highlightMode;
     cameraPresetRef.current = cameraPreset;
@@ -842,30 +841,14 @@ export function CesiumSydney({
 
       const highlightRouteNow = highlightRouteRef.current;
       const highlightModeNow = highlightModeRef.current;
-      const rawLines = corridorLines(visibilityNow);
-      const ferryHighlight = Boolean(
-        highlightRouteNow &&
-          rawLines.some(
-            (line) =>
-              line.mode === "ferry" &&
-              corridorMatchesVehicle(
-                line.route,
-                line.mode,
-                highlightRouteNow,
-                highlightModeNow ?? line.mode,
-              ),
-          ),
+      const linesOn = getCorridorLinesVisible();
+      const strokes = corridorStrokesForPaint(
+        visibilityNow,
+        linesOn,
+        highlightRouteNow,
+        highlightModeNow,
+        moodRef.current,
       );
-      const displayLines =
-        linesVisibleRef.current && !ferryHighlight
-          ? mergeFerryCorridors(rawLines)
-          : rawLines;
-      const strokes = corridorHudStrokes(displayLines, {
-        highlightRoute: highlightRouteNow,
-        highlightMode: highlightModeNow,
-        timeOfDay: moodRef.current,
-        linesVisible: linesVisibleRef.current,
-      });
       const camera = viewer.camera.positionCartographic;
       const cameraHeight = camera?.height ?? 0;
       const nearAirport =

@@ -49,6 +49,7 @@ import {
   resolveSunsetWindow,
   sunsetSpotsInWindow,
 } from "@/lib/sunset/goldenStatus";
+import { setCorridorLinesVisible } from "@/lib/cesium/corridorVisibility";
 import { refreshCityMood, setMoodPreviewAt } from "@/lib/cityMood";
 import { setWeatherMoodEnabled } from "@/lib/sceneFlags";
 
@@ -159,6 +160,7 @@ export function HomeClient() {
   });
 
   const visibility = useMemo(() => layersToModes(layers), [layers]);
+  setCorridorLinesVisible(layers.lines);
   const showCesium =
     view === "3d" && Boolean(caps.cesiumIonToken) && !cesiumFailed;
 
