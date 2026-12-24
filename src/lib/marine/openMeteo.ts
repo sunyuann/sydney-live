@@ -13,6 +13,7 @@ interface MarineCurrent {
   wave_period?: number;
   swell_wave_height?: number;
   swell_wave_period?: number;
+  swell_wave_direction?: number;
   sea_surface_temperature?: number;
 }
 
@@ -36,6 +37,7 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
       "wave_period",
       "swell_wave_height",
       "swell_wave_period",
+      "swell_wave_direction",
       "sea_surface_temperature",
     ].join(","),
   );
@@ -50,6 +52,12 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
   const raw = (await res.json()) as MarineBlock | MarineBlock[];
   const blocks = Array.isArray(raw) ? raw : [raw];
 
+  const wind = await fetchHarbourWind().catch(() => ({
+    windKmh: 14,
+    windGustKmh: 22,
+    windDirDeg: 160,
+  }));
+
   const sites: MarineSite[] = SITES.map((site, i) => {
     const cur = blocks[i]?.current ?? blocks[0]?.current;
     return {
@@ -58,9 +66,46 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
       wavePeriodS: n(cur?.wave_period, 7),
       swellHeightM: n(cur?.swell_wave_height, 0.9),
       swellPeriodS: n(cur?.swell_wave_period, 8),
+      swellDirectionDeg: n(cur?.swell_wave_direction, 160),
       seaTempC: n(cur?.sea_surface_temperature, 21),
+      windKmh: wind.windKmh,
+      windGustKmh: wind.windGustKmh,
+      windDirDeg: wind.windDirDeg,
     };
   });
 
   return { sites, source: "live", updatedAt: Date.now() };
+}
+
+async function fetchHarbourWind(): Promise<{
+  windKmh: number;
+  windGustKmh: number;
+  windDirDeg: number;
+}> {
+  const url = new URL("https://api.open-meteo.com/v1/forecast");
+  url.searchParams.set("latitude", "-33.86");
+  url.searchParams.set("longitude", "151.27");
+  url.searchParams.set(
+    "current",
+    "wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+  );
+  url.searchParams.set("wind_speed_unit", "kmh");
+  url.searchParams.set("timezone", "Australia/Sydney");
+  const res = await fetch(url.toString(), {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`Open-Meteo wind HTTP ${res.status}`);
+  const data = (await res.json()) as {
+    current?: {
+      wind_speed_10m?: number;
+      wind_gusts_10m?: number;
+      wind_direction_10m?: number;
+    };
+  };
+  return {
+    windKmh: Math.round(n(data.current?.wind_speed_10m, 14)),
+    windGustKmh: Math.round(n(data.current?.wind_gusts_10m, 22)),
+    windDirDeg: Math.round(n(data.current?.wind_direction_10m, 160)),
+  };
 }

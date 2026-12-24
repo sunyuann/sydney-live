@@ -841,6 +841,11 @@ body {
   .camera-bar {
     max-width: calc(100vw - 1.1rem);
   }
+  .focus-switcher-btn {
+    padding: 0.22rem 0.38rem;
+    font-size: 0.54rem;
+    letter-spacing: 0.08em;
+  }
   .layer-dock {
     width: calc(100vw - 0.7rem);
     max-width: calc(100vw - 0.7rem);
@@ -945,6 +950,64 @@ body {
   width: 0.38rem;
   height: 0.38rem;
   border-radius: 999px;
+}
+
+.focus-switcher {
+  display: flex;
+  gap: 0.18rem;
+  padding: 0.18rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 211, 176, 0.16);
+  background: rgba(12, 12, 14, 0.62);
+  backdrop-filter: blur(16px);
+}
+
+.focus-switcher-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.52rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.focus-switcher-btn-on {
+  color: var(--text-primary);
+  background: rgba(255, 176, 96, 0.16);
+}
+
+.beach-dot {
+  display: inline-block;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+}
+
+.beach-dot-emerald { background: #5ac496; }
+.beach-dot-amber { background: #d6a45a; }
+.beach-dot-crimson { background: #c45c56; }
+
+.beach-tone-emerald { color: #8ee0bc; }
+.beach-tone-amber { color: #e8c48a; }
+.beach-tone-crimson { color: #e0a09a; }
+
+.park-bar {
+  margin-top: 0.18rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.park-bar span {
+  display: block;
+  height: 100%;
+  background: rgba(232, 211, 176, 0.7);
 }
 
 .view-toggle-btn {

@@ -73,7 +73,15 @@ export function vehicleIconUrl(
   return url;
 }
 
+function shipSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <path d="M14 2.4 L22.6 23.2 L14 19.4 L5.4 23.2 Z" fill="#f3e6cc" stroke="#2a2118" stroke-opacity="0.55" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M14 6.2 L14 18.2" stroke="#fff8ee" stroke-opacity="0.45" stroke-width="1" stroke-linecap="round"/>
+  </svg>`;
+}
+
 export const PLANE_ICON_URL = svgUrl(planeSvg());
+export const SHIP_ICON_URL = svgUrl(shipSvg());
 
 export function iconDef(
   url: string,

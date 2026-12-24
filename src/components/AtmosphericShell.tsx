@@ -54,9 +54,13 @@ interface AtmosphericShellProps {
   inspectorSlot?: ReactNode;
   dockSlot?: ReactNode;
   cameraSlot?: ReactNode;
+  focusSlot?: ReactNode;
+  focusPanelSlot?: ReactNode;
   telemetry?: HudTelemetry;
   viewHint?: string | null;
   flightCount?: number;
+  catchEventLabel?: string;
+  catchOnLeft?: boolean;
 }
 
 export function AtmosphericShell({
@@ -71,9 +75,13 @@ export function AtmosphericShell({
   inspectorSlot,
   dockSlot,
   cameraSlot,
+  focusSlot,
+  focusPanelSlot,
   telemetry,
   viewHint = null,
   flightCount = 0,
+  catchEventLabel = "Sunset",
+  catchOnLeft = false,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -139,8 +147,8 @@ export function AtmosphericShell({
                   type="button"
                   className="telemetry-sunset pointer-events-auto"
                   aria-expanded={catchOpen}
-                  aria-label={`Sunset score ${score} of 100 — open Catch the Sunset`}
-                  title={`Sunset score ${score} of 100 — open Catch the Sunset`}
+                  aria-label={`${catchEventLabel} score ${score} of 100 — open Catch the Sky`}
+                  title={`${catchEventLabel} score ${score} of 100 — open Catch the Sky`}
                   onClick={() => setCatchOpen((v) => !v)}
                 >
                   ◐ {score}
@@ -169,8 +177,14 @@ export function AtmosphericShell({
         <div className="flex shrink-0 flex-col items-end gap-2">{viewSlot}</div>
       </header>
 
+      {focusSlot && (
+        <div className="absolute left-1/2 top-[4.55rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[4.35rem]">
+          {focusSlot}
+        </div>
+      )}
+
       {cameraSlot && (
-        <div className="absolute left-1/2 top-[6.4rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[5.2rem]">
+        <div className="absolute left-1/2 top-[7.15rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[6.55rem]">
           {cameraSlot}
         </div>
       )}
@@ -204,8 +218,18 @@ export function AtmosphericShell({
       </aside>
 
       {catchSlot && catchOpen && (
-        <div className="pointer-events-auto absolute top-[7.4rem] right-3 left-3 z-20 max-h-[min(72vh,560px)] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
+        <div
+          className={`pointer-events-auto absolute top-[8.6rem] right-3 left-3 z-20 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
+            catchOnLeft ? "sm:left-7 sm:right-auto" : "sm:left-auto sm:right-7"
+          }`}
+        >
           {catchPanel}
+        </div>
+      )}
+
+      {focusPanelSlot && (
+        <div className="pointer-events-auto absolute top-[8.6rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+          {focusPanelSlot}
         </div>
       )}
 

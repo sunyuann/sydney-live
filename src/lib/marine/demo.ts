@@ -14,7 +14,11 @@ export function buildDemoMarine(at = Date.now()): MarineSnapshot {
         wavePeriodS: 8.4,
         swellHeightM: 1.1,
         swellPeriodS: 9.2,
+        swellDirectionDeg: 168,
         seaTempC: 21.4,
+        windKmh: 18,
+        windGustKmh: 28,
+        windDirDeg: 150,
       },
       {
         id: "harbour",
@@ -25,7 +29,11 @@ export function buildDemoMarine(at = Date.now()): MarineSnapshot {
         wavePeriodS: 4.1,
         swellHeightM: 0.3,
         swellPeriodS: 5.0,
+        swellDirectionDeg: 140,
         seaTempC: 21.1,
+        windKmh: 12,
+        windGustKmh: 18,
+        windDirDeg: 145,
       },
     ],
   };

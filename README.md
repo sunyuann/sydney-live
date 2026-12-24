@@ -8,6 +8,7 @@ Stage 3: live weather (Open-Meteo).
 Stage 4: sunset predictor (score + cloud-layer reason).  
 Stage 5: **Catch the sunset** (curated spots + PT reachability).  
 Stage 6: **whole-of-Sydney live 3D** (CesiumJS photoreal + flights + marine + time-of-day preview).  
+Stage 7: **focused views** — Live, Sky, Roads, Coast, City.  
 Trails / sound come later.
 
 ## Run locally
@@ -32,6 +33,14 @@ No keys required.
 - `/api/flights` — ADSB.lol over Sydney (cached; demo/stale fallback)
 - `/api/marine` — Open-Meteo Marine for Bondi + Harbour
 - `/api/scene` — whether photoreal 3D / TfNSW are configured
+- `/api/sky` — sunrise + sunset scores and sun windows (Open-Meteo)
+- `/api/traffic` — TfNSW live cameras + hazards (`TFNSW_API_KEY`)
+- `/api/beaches` — Beachwatch NSW water quality
+- `/api/vessels` — Open Waters AIS harbour ships (CC0-1.0)
+- `/api/alerts` — TfNSW GTFS-RT service alerts
+- `/api/parkride` — TfNSW Park&Ride occupancy
+- `/api/air` — Air Quality NSW hourly PM2.5
+- `/api/rfs` — NSW RFS incidents near Sydney
 
 Without `NEXT_PUBLIC_CESIUM_ION_TOKEN` the MapLibre city shell stays the default. The 3D toggle stays available and explains that photoreal mode lights up once the token is set — never a blank canvas.
 
@@ -84,8 +93,17 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Click a train, ferry, bus, or plane for the inspector card
 - Feed pills: **Live** / **Demo fallback** / **Needs key**
 - 10 west-facing Catch spots with fly-to
-- QA: `?forceCatch=make|miss`, `?spot=<spot-id>`, `?forceSunset=epic|poor|clear`, `?forceWeather=rain|cloud|clear`, `?view=2d|3d`
+- QA: `?forceCatch=make|miss`, `?spot=<spot-id>`, `?forceSunset=epic|poor|clear`, `?forceWeather=rain|cloud|clear`, `?view=2d|3d`, `?focus=live|sky|roads|coast|city`
+
+## Stage 7 features
+
+- Compact view switcher: **Live** (default, same calm HUD as Stage 6), **Sky**, **Roads**, **Coast**, **City**
+- Sky: sunrise + sunset scores, next upcoming event, cloud/rain/visibility breakdown, time preview chips
+- Roads: TfNSW cameras and hazards, graceful needs-key / unavailable states
+- Coast: marine card, Beachwatch markers, Open Waters harbour ships (off by default in Live)
+- City: service alerts, Park&Ride, air quality, RFS summary
+- Public feeds return `{ source: "live" | "unavailable" }` instead of throwing
 
 ## Scripts
 
-- `npm run dev` / `npm run build` / `npm start` / `npm run lint` / `npm run typecheck`
+- `npm run dev` / `npm run build` / `npm start` / `npm run lint` / `npm run typecheck` / `npm test`
