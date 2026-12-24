@@ -92,12 +92,12 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
-          22,
-          14,
+          8,
+          3.2,
         ],
         "circle-color": ["get", "color"],
-        "circle-opacity": 0.28,
-        "circle-blur": 0.65,
+        "circle-opacity": 0.22,
+        "circle-blur": 0.8,
       },
     });
   }
@@ -110,13 +110,13 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
-          8,
-          5.5,
+          3.4,
+          1.7,
         ],
         "circle-color": ["get", "color"],
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": "rgba(255, 245, 230, 0.85)",
-        "circle-opacity": 0.95,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": "rgba(255, 245, 230, 0.7)",
+        "circle-opacity": 0.72,
       },
     });
   }
@@ -127,9 +127,9 @@ function ensureLayers(map: MapLibreMap): void {
       source: SOURCE_ID,
       filter: ["==", ["get", "selected"], true],
       paint: {
-        "circle-radius": 28,
+        "circle-radius": 14,
         "circle-color": "#ffb060",
-        "circle-opacity": 0.12,
+        "circle-opacity": 0.1,
         "circle-blur": 0.8,
       },
     });
@@ -147,8 +147,11 @@ export function SpotsMapLayer({
   onSelect,
 }: SpotsMapLayerProps) {
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
   const installedRef = useRef(false);
+
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
   useEffect(() => {
     if (!map) return;
@@ -209,8 +212,18 @@ export function SpotsMapLayer({
     else map.once("load", push);
   }, [map, spots, reachability, selectedId]);
 
+  const skipHeroFly = useRef(true);
+
   useEffect(() => {
     if (!map || !selectedId) return;
+    if (skipHeroFly.current) {
+      skipHeroFly.current = false;
+      // Deep-link ?spot= should still fly; first paint without a user pick stays wide.
+      const deep =
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("spot");
+      if (!deep) return;
+    }
     const spot = spots.find((s) => s.id === selectedId);
     if (!spot) return;
     map.easeTo({

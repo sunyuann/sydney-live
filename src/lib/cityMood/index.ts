@@ -4,6 +4,8 @@ export {
   subscribeCityMood,
   refreshCityMood,
   startCityMoodClock,
+  setMoodPreviewAt,
+  getMoodPreviewAt,
 } from "./clock";
 export type {
   CityMood,

@@ -134,7 +134,7 @@ export function CatchPanel({
         </div>
       )}
 
-      <ul className="catch-spot-list mt-2 max-h-[min(38vh,280px)] space-y-1 overflow-y-auto pr-0.5">
+      <ul className="catch-spot-list mt-2 max-h-[min(22vh,180px)] space-y-1 overflow-y-auto pr-0.5 sm:max-h-[min(38vh,280px)]">
         {ordered.map((spot) => {
           const r = byId.get(spot.id);
           const active = spot.id === selectedId;

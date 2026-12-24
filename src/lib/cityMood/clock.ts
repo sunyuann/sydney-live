@@ -5,6 +5,8 @@ const listeners = new Set<CityMoodListener>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let latest: CityMood | null = null;
 let clockOptions: GetCityMoodOptions = {};
+/** When set, mood uses this instant instead of wall clock (time-of-day preview). */
+let previewAt: Date | null = null;
 
 function emit(mood: CityMood): void {
   latest = mood;
@@ -33,10 +35,25 @@ export function subscribeCityMood(listener: CityMoodListener): () => void {
 }
 
 export function refreshCityMood(options?: GetCityMoodOptions): CityMood {
-  if (options) clockOptions = { ...clockOptions, ...options };
-  const mood = getCityMood(clockOptions);
+  if (options) {
+    const rest = { ...options };
+    delete rest.at;
+    clockOptions = { ...clockOptions, ...rest };
+  }
+  const at = options?.at ?? previewAt ?? new Date();
+  const mood = getCityMood({ ...clockOptions, at });
   emit(mood);
   return mood;
+}
+
+/** Pin mood to a preview instant, or pass null to resume Live Now. */
+export function setMoodPreviewAt(at: Date | null): CityMood {
+  previewAt = at;
+  return refreshCityMood();
+}
+
+export function getMoodPreviewAt(): Date | null {
+  return previewAt;
 }
 
 /**

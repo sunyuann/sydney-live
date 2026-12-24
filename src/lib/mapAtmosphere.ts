@@ -7,6 +7,7 @@ import type {
 import type { CityMood } from "@/lib/cityMood";
 import { LANDMARKS } from "@/lib/landmarks";
 import { buildingPaintForMood } from "@/lib/sunLighting";
+import { isWeatherMoodEnabled } from "@/lib/sceneFlags";
 
 export const BUILDING_LAYER_ID = "sydney-3d-buildings";
 export const LANDMARK_SOURCE_ID = "sydney-landmarks";
@@ -18,12 +19,13 @@ export const LANDMARK_CORE_LAYER_ID = "sydney-landmark-core";
 const BASE_PAINT: Record<string, Record<string, unknown>> = {
   background: { "background-color": "#1c1410" },
   water: {
-    "fill-color": "#2a3848",
+    "fill-color": "#14344a",
     "fill-opacity": 1,
+    "fill-antialias": true,
   },
   waterway: {
-    "line-color": "#4a5868",
-    "line-opacity": 0.38,
+    "line-color": "#6d8496",
+    "line-opacity": 0.5,
   },
   landcover_grass: {
     "fill-color": "#242018",
@@ -123,20 +125,22 @@ export function applyCityBaseStyle(map: MapLibreMap): void {
     }
 
     if (layer.type === "symbol") {
-      // Hide most labels — keep only place / water names faintly.
-      const keep =
-        id.includes("place") ||
-        id.includes("water") ||
-        id.includes("harbour") ||
-        id.includes("bay");
-      if (!keep) {
+      // Keep harbour / water names and only the largest place labels.
+      const waterName =
+        id.includes("water") || id.includes("harbour") || id.includes("bay");
+      const majorPlace =
+        id.includes("place_city") ||
+        id.includes("place_town") ||
+        id === "place_city" ||
+        id === "place_town";
+      if (!waterName && !majorPlace) {
         safeSetLayout(map, id, "visibility", "none");
       } else {
         safeSetPaint(map, id, "text-color", LABEL_COLOR);
         safeSetPaint(map, id, "text-halo-color", LABEL_HALO);
         safeSetPaint(map, id, "text-halo-width", 1.4);
-        safeSetPaint(map, id, "text-opacity", 0.42);
-        safeSetPaint(map, id, "icon-opacity", 0.25);
+        safeSetPaint(map, id, "text-opacity", waterName ? 0.38 : 0.22);
+        safeSetPaint(map, id, "icon-opacity", 0.18);
       }
     }
 
@@ -145,7 +149,10 @@ export function applyCityBaseStyle(map: MapLibreMap): void {
       id.includes("aeroway") ||
       id.includes("boundary") ||
       id.includes("housenumber") ||
-      id.includes("poi")
+      id.includes("poi") ||
+      id.includes("landcover_wood") ||
+      id.includes("landcover_ice") ||
+      id.includes("landcover_glacier")
     ) {
       safeSetLayout(map, id, "visibility", "none");
     }
@@ -214,7 +221,7 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
         type: "fill-extrusion",
         source: "openmaptiles",
         "source-layer": "building",
-        minzoom: 13.8,
+        minzoom: 12.7,
         filter,
         paint: {
           "fill-extrusion-color": colorRamp,
@@ -224,10 +231,10 @@ export function ensureStylisedBuildings(map: MapLibreMap, mood: CityMood): void 
             "interpolate",
             ["linear"],
             ["zoom"],
-            12.8,
-            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.35],
-            13.6,
-            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.75],
+            12.6,
+            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.55],
+            13.4,
+            ["*", ["case", [">", heightExpr, 0], heightExpr, 28], 0.88],
             14.2,
             ["case", [">", heightExpr, 0], heightExpr, 28],
           ],
@@ -353,6 +360,7 @@ export function ensureLandmarkMarkers(map: MapLibreMap): void {
 
 /** Extra greying of base layers when overcast / rain. */
 function applyWeatherBaseTint(map: MapLibreMap, mood: CityMood): void {
+  if (!isWeatherMoodEnabled()) return;
   const wet = mood.weather === "rain" || mood.weather === "cloud";
   if (!wet) return;
 
@@ -364,9 +372,24 @@ function applyWeatherBaseTint(map: MapLibreMap, mood: CityMood): void {
   safeSetPaint(map, "landcover_grass", "fill-color", rain ? "#1a1e22" : "#20241e");
 }
 
+function applyTimeOfDayTint(map: MapLibreMap, mood: CityMood): void {
+  if (mood.timeOfDay === "night" || mood.timeOfDay === "dusk") {
+    safeSetPaint(map, "background", "background-color", "#070b14");
+    safeSetPaint(map, "water", "fill-color", "#0b1c2c");
+    safeSetPaint(map, "waterway", "line-color", "#3d5870");
+    return;
+  }
+  if (mood.timeOfDay === "golden" || mood.timeOfDay === "dawn") {
+    safeSetPaint(map, "background", "background-color", "#24160f");
+    safeSetPaint(map, "water", "fill-color", "#1a3344");
+    safeSetPaint(map, "waterway", "line-color", "#8a6a52");
+  }
+}
+
 export function applyMapAtmosphere(map: MapLibreMap, mood: CityMood): void {
   applyCityBaseStyle(map);
   applyWeatherBaseTint(map, mood);
+  applyTimeOfDayTint(map, mood);
   ensureStylisedBuildings(map, mood);
   ensureLandmarkMarkers(map);
 }

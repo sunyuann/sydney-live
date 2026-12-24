@@ -60,6 +60,7 @@ export function simulateDemoVehicles(at = Date.now()): Vehicle[] {
         lng,
         lat,
         bearing: i % 2 === 0 ? bearing : (bearing + 180) % 360,
+        speedKmh: Math.round(route.speed * 3.6),
         delaySec,
         updatedAt: at,
       });
@@ -73,6 +74,7 @@ export function buildDemoSnapshot(at = Date.now()): TransitSnapshot {
   const vehicles = simulateDemoVehicles(at);
   const modes: TransitMode[] = [
     "train",
+    "nsw_train",
     "metro",
     "light_rail",
     "ferry",
@@ -91,6 +93,16 @@ export function buildDemoSnapshot(at = Date.now()): TransitSnapshot {
     mode: "demo",
     vehicles,
     sources,
+    alerts: [
+      {
+        id: "demo-alert-1",
+        source: "demo",
+        header: "Demo · weekend trackwork on T1 North Shore",
+        description:
+          "Realistic placeholder until TFNSW_API_KEY streams live service alerts.",
+      },
+    ],
+    keyed: false,
     networkHealth: "demo",
   };
 }

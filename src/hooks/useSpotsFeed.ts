@@ -44,13 +44,11 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [forceCatch, setForceCatch] = useState<"make" | "miss" | null>(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const v = params.get("forceCatch");
-    setForceCatch(v === "make" || v === "miss" ? v : null);
-  }, []);
+  const [forceCatch] = useState<"make" | "miss" | null>(() => {
+    if (typeof window === "undefined") return null;
+    const v = new URLSearchParams(window.location.search).get("forceCatch");
+    return v === "make" || v === "miss" ? v : null;
+  });
 
   const load = useCallback(async () => {
     try {
@@ -72,11 +70,8 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
         if (spotParam && data.spots.some((s) => s.id === spotParam)) {
           return spotParam;
         }
-        // Prefer first golden/sunset catch
-        const best = data.reachability.find(
-          (r) => r.verdict === "golden" || r.verdict === "sunset",
-        );
-        return best?.spotId ?? data.spots[0]?.id ?? null;
+        // Stage 6 landing stays on the whole-of-Sydney hero until a pin is chosen.
+        return prev;
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Spots feed failed");
@@ -86,9 +81,12 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
 
   useEffect(() => {
     if (!enabled) return;
-    void load();
+    const kick = window.setTimeout(() => void load(), 0);
     const id = window.setInterval(() => void load(), 10 * 60_000);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearTimeout(kick);
+      window.clearInterval(id);
+    };
   }, [enabled, load]);
 
   const reachability = useMemo(() => {

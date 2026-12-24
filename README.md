@@ -1,12 +1,13 @@
 # Sydney Live
 
-A real-time 3D window onto Sydney — solar-lit city massing, live transit, live weather, sunset predictor, Catch-the-sunset spots, atmospheric chrome, demo mode with **zero API keys**.
+A real-time window onto the whole of Sydney — photoreal 3D when keyed, MapLibre fallback with zero keys, live weather and sun, all public-transport modes, flights, marine conditions, sunset predictor, and Catch-the-sunset spots.
 
 Stage 1: city map shell.  
 Stage 2: live transit.  
 Stage 3: live weather (Open-Meteo).  
 Stage 4: sunset predictor (score + cloud-layer reason).  
 Stage 5: **Catch the sunset** (curated spots + PT reachability).  
+Stage 6: **whole-of-Sydney live 3D** (CesiumJS photoreal + flights + marine + time-of-day preview).  
 Trails / sound come later.
 
 ## Run locally
@@ -18,6 +19,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+`npm run dev` / `npm run build` copy Cesium static assets into `public/cesium` (Turbopack cannot use the old webpack copy plugin).
+
 ### Demo mode (default)
 
 No keys required.
@@ -26,35 +29,61 @@ No keys required.
 - `/api/weather` — Open-Meteo (demo fallback)
 - `/api/sunset` — Open-Meteo cloud layers → sunset score (demo fallback)
 - `/api/spots` — curated Catch spots + reachability vs golden hour / sunset
+- `/api/flights` — ADSB.lol over Sydney (cached; demo/stale fallback)
+- `/api/marine` — Open-Meteo Marine for Bondi + Harbour
+- `/api/scene` — whether photoreal 3D / TfNSW are configured
 
-### Live TfNSW feeds (optional)
+Without `NEXT_PUBLIC_CESIUM_ION_TOKEN` the MapLibre city shell stays the default. The 3D toggle stays available and explains that photoreal mode lights up once the token is set — never a blank canvas.
+
+### Live keys (optional)
+
+Copy `.env.example` to `.env.local`.
 
 ```bash
-# .env.local — server only, never NEXT_PUBLIC_*
-TFNSW_API_KEY=your_key_here
+# Server only — never NEXT_PUBLIC_*
+TFNSW_API_KEY=your_tfnsw_key
+
+# Browser-visible Cesium ion token for Google Photorealistic 3D Tiles
+NEXT_PUBLIC_CESIUM_ION_TOKEN=your_cesium_ion_token
 ```
 
-Get a key: [Open Data Transport NSW](https://opendata.transport.nsw.gov.au/).
+Also accepted for Cesium: `NEXT_PUBLIC_CESIUM_TOKEN`, or server-only `CESIUM_ION_TOKEN` (forwarded to the client by `/api/scene`).
+
+| Key | Where to get it |
+| --- | --- |
+| `TFNSW_API_KEY` | [TfNSW Open Data Hub](https://opendata.transport.nsw.gov.au/) — sign in → Profile → **API Tokens** → **Create API Token**. One token covers GTFS-RT v1, v2, and Trip Planner. The token is shown once. |
+| `NEXT_PUBLIC_CESIUM_ION_TOKEN` | [Cesium ion tokens](https://ion.cesium.com/tokens) — free Community token |
+
+Restart `npm run dev` after changing `.env.local`. `NEXT_PUBLIC_*` values are inlined at build time, so rebuild after changing the Cesium token for production.
+
+When `TFNSW_API_KEY` is set, `/api/transit` streams Sydney Trains, NSW Trains, Metro, Light Rail (Inner West v2, CBD & South East, Parramatta), Ferries (`/v1/gtfs/vehiclepos/ferries/sydneyferries`), Buses, plus service alerts, with ~15s server-side caching. Sydney Trains, Metro, and Inner West Light Rail use GTFS-RT **v2**; the other modes stay on v1. Each feed fails independently and falls back to a documented alternate path on HTTP 400/404.
 
 ## Stack
 
 | Layer | Choice |
 | --- | --- |
-| Map | MapLibre + OpenFreeMap |
-| Transit | deck.gl + `/api/transit` |
+| 2D / fallback map | MapLibre + OpenFreeMap |
+| Photoreal 3D | CesiumJS + Google Photorealistic 3D Tiles via ion |
+| Transit | deck.gl / Cesium entities + `/api/transit` |
+| Flights | ADSB.lol `/api/flights` |
 | Weather | Open-Meteo `/api/weather` |
+| Marine | Open-Meteo Marine `/api/marine` |
 | Sunset | Open-Meteo cloud layers → `/api/sunset` score |
 | Catch | Curated spots + demo PT legs → `/api/spots` |
-| Mood | `cityMood` (network, weather, sunsetScore) |
+| Mood | `cityMood` (network, weather, sunsetScore, time preview) |
 
-## Stage 5 features
+## Stage 6 features
 
-- Curated west-facing / harbour viewing spots on the map
-- Public-transport reachability from Circular Quay / CBD (curated legs + buffer)
-- Verdict: make golden hour / make sunset / too late
-- Glassy Catch panel; fly-to on select; pin colours by verdict
-- QA: `?forceCatch=make|miss`, `?spot=<spot-id>` (e.g. `cremorne-point`, `bondi-icebergs`); also `?forceSunset=epic|poor|clear`
+- Wide hero camera over the harbour, Opera House, Bridge, CBD, Barangaroo, North Shore, and eastern beaches
+- 3D / 2D toggle; MapLibre remains the zero-key default
+- Real Sydney sun, golden hour, weather-driven fog/haze; **Live Now** plus a scrubbable time-of-day preview
+- Layer HUD: Trains, NSW Trains, Metro, Buses, Ferries, Light Rail, Flights, Sunset Spots, Weather Mood
+- Colour-coded network corridors and crisp directional vehicle / aircraft icons
+- Click a train, ferry, bus, or plane for the inspector card
+- Feed pills: **Live** / **Demo fallback** / **Needs key**
+- 10 west-facing Catch spots with fly-to
+- QA: `?forceCatch=make|miss`, `?spot=<spot-id>`, `?forceSunset=epic|poor|clear`, `?forceWeather=rain|cloud|clear`, `?view=2d|3d`
 
 ## Scripts
 
-- `npm run dev` / `npm run build` / `npm start` / `npm run lint`
+- `npm run dev` / `npm run build` / `npm start` / `npm run lint` / `npm run typecheck`
