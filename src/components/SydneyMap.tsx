@@ -29,9 +29,10 @@ function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
 
 interface SydneyMapProps {
   className?: string;
+  onReady?: (map: MapLibreMapType | null) => void;
 }
 
-export function SydneyMap({ className }: SydneyMapProps) {
+export function SydneyMap({ className, onReady }: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
 
@@ -75,22 +76,24 @@ export function SydneyMap({ className }: SydneyMapProps) {
         if (!mapRef.current) return;
         applyMoodToMap(mapRef.current, mood);
       });
+      onReady?.(map);
     });
 
     return () => {
       stopClock();
       unsubscribe?.();
+      onReady?.(null);
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [onReady]);
 
   return (
     <div
       ref={containerRef}
       className={className}
       role="img"
-      aria-label="3D map of Sydney CBD and harbour"
+      aria-label="3D map of Sydney CBD and harbour with live transit"
     />
   );
 }

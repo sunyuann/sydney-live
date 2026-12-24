@@ -3,7 +3,7 @@ export type TimeOfDay = "dawn" | "day" | "golden" | "dusk" | "night";
 /** Placeholder until Open-Meteo lands in a later stage. */
 export type WeatherPlaceholder = "clear" | "cloud" | "rain" | "unknown";
 
-/** Placeholder until live transit / network probes land. */
+/** Populated by Stage 2 transit aggregate (`/api/transit`). */
 export type NetworkHealth = "demo" | "healthy" | "degraded" | "offline";
 
 export interface CityAtmosphere {

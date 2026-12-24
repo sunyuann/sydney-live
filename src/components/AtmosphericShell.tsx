@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   subscribeCityMood,
   startCityMoodClock,
   type CityMood,
+  type NetworkHealth,
 } from "@/lib/cityMood";
 
 function formatLocalTime(date: Date): string {
@@ -21,11 +22,32 @@ function formatMoodLabel(mood: CityMood): string {
   return mood.atmosphere.label;
 }
 
-interface AtmosphericShellProps {
-  visible?: boolean;
+function networkLabel(h: NetworkHealth): string | null {
+  switch (h) {
+    case "healthy":
+      return "Network healthy";
+    case "degraded":
+      return "Network degraded";
+    case "offline":
+      return "Network offline";
+    case "demo":
+      return null;
+    default:
+      return null;
+  }
 }
 
-export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
+interface AtmosphericShellProps {
+  visible?: boolean;
+  networkHealth?: NetworkHealth;
+  transitSlot?: ReactNode;
+}
+
+export function AtmosphericShell({
+  visible = true,
+  networkHealth,
+  transitSlot,
+}: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -45,6 +67,8 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
 
   const overlayTint = mood?.atmosphere.overlayTint ?? "rgba(40, 18, 8, 0.22)";
   const horizonTint = mood?.atmosphere.horizonTint ?? "#ff9a4a";
+  const health = networkHealth ?? mood?.networkHealth ?? "demo";
+  const netLine = networkLabel(health);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -82,6 +106,8 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
           ready ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
+        {transitSlot}
+
         <div className="glass-panel pointer-events-auto px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
@@ -101,6 +127,7 @@ export function AtmosphericShell({ visible = true }: AtmosphericShellProps) {
             <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.7rem] tabular-nums text-[var(--text-muted)]">
               Sun {mood.solarElevationDeg.toFixed(1)}° · az{" "}
               {Math.round(mood.solarAzimuthDeg)}°
+              {netLine ? ` · ${netLine}` : ""}
             </p>
           )}
         </div>

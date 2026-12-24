@@ -93,8 +93,8 @@ export interface GetCityMoodOptions {
 
 /**
  * Snapshot of Sydney's current atmospheric mood.
- * Weather / sunset score / network are placeholders until later stages;
- * sound mode can subscribe via `subscribeCityMood`.
+ * Weather / sunset score remain placeholders until later stages.
+ * `networkHealth` is driven by Stage 2 transit. Sound can subscribe via `subscribeCityMood`.
  */
 export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
   const at = options.at ?? new Date();
