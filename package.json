@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/cesium/corridorVisibility.test.ts src/lib/sunset/goldenStatus.test.ts src/lib/transit/gtfsParse.test.ts src/lib/sky/windows.test.ts src/lib/vessels/parse.test.ts src/lib/feeds/normalize.test.ts"
+    "test": "tsx --test src/lib/cesium/corridorVisibility.test.ts src/lib/sunset/goldenStatus.test.ts src/lib/transit/gtfsParse.test.ts src/lib/sky/windows.test.ts src/lib/vessels/parse.test.ts src/lib/feeds/normalize.test.ts src/lib/serverCache.test.ts src/lib/uv/parse.test.ts src/lib/tides/parse.test.ts src/lib/transit/tripUpdates.test.ts src/lib/motion/interpolate.test.ts src/lib/radar/select.test.ts"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.1",

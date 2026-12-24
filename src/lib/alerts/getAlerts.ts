@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { getTfNswApiKey } from "@/lib/transit/tfnsw";
 import {
   interleaveAlertsByMode,
@@ -23,7 +24,7 @@ async function fetchAlerts(mode: AlertMode, apiKey: string): Promise<ArrayBuffer
         Accept: "application/x-google-protobuf",
       },
       cache: "no-store",
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(8_000),
     });
     if (res.ok) return res.arrayBuffer();
     last = `TfNSW ${mode} alerts HTTP ${res.status}`;
@@ -33,6 +34,10 @@ async function fetchAlerts(mode: AlertMode, apiKey: string): Promise<ArrayBuffer
 }
 
 export async function getAlertsSnapshot(): Promise<AlertsSnapshot> {
+  return coalesce("alerts:tfnsw", loadAlertsSnapshot);
+}
+
+async function loadAlertsSnapshot(): Promise<AlertsSnapshot> {
   const apiKey = getTfNswApiKey();
   if (!apiKey) {
     return {

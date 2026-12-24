@@ -1,4 +1,5 @@
 import { HARBOUR_AIS_BBOX } from "@/lib/feed";
+import { coalesce } from "@/lib/serverCache";
 import {
   ingestSseChunk,
   mergeGeoJsonSnapshot,
@@ -49,7 +50,7 @@ async function pullSnapshot(): Promise<void> {
   const res = await fetch(SNAPSHOT_URL, {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Open Waters snapshot HTTP ${res.status}`);
   mergeGeoJsonSnapshot(state.store, await res.json());
@@ -136,6 +137,10 @@ export function stopVesselReader(): void {
 }
 
 export async function getVesselSnapshot(): Promise<VesselSnapshot> {
+  return coalesce("vessels:harbour", loadVesselSnapshot);
+}
+
+async function loadVesselSnapshot(): Promise<VesselSnapshot> {
   ensureVesselReader();
   pruneStaleVessels(state.store);
   if (state.store.size === 0) {

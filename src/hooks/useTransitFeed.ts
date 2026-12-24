@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { refreshCityMood } from "@/lib/cityMood";
+import { documentHidden, prefersReducedMotion } from "@/lib/motion/interpolate";
+import { motionStore } from "@/lib/motion/store";
 import { VehicleGlider, type GlideVehicle } from "@/lib/transit/interpolate";
 import type { TransitSnapshot, TransitSourceReport } from "@/lib/transit/types";
+import { pollIntervalMs } from "./usePageVisibility";
 
 const POLL_MS = 15_000;
+const HUD_MS = 400;
 
 export interface TransitFeedState {
   vehicles: GlideVehicle[];
@@ -40,14 +44,19 @@ export function useTransitFeed(enabled = true): TransitFeedState {
 
     let cancelled = false;
     let pollTimer = 0;
+    let lastHud = 0;
 
-    let lastDraw = 0;
     const tickDraw = (now: number) => {
       if (cancelled) return;
-      // ~20 fps glide samples — smooth without flooding React
-      if (now - lastDraw >= 50) {
-        lastDraw = now;
-        setVehicles(gliderRef.current.sample(now));
+      if (!documentHidden()) {
+        const sampled = prefersReducedMotion()
+          ? gliderRef.current.sample(now + POLL_MS)
+          : gliderRef.current.sample(now);
+        motionStore.setVehicles(sampled);
+        if (now - lastHud >= HUD_MS) {
+          lastHud = now;
+          setVehicles(sampled);
+        }
       }
       rafRef.current = requestAnimationFrame(tickDraw);
     };
@@ -69,8 +78,6 @@ export function useTransitFeed(enabled = true): TransitFeedState {
         setLastAt(data.at);
         setError(null);
         setLoading(false);
-
-        // Wire Stage 2 network health into cityMood
         refreshCityMood({ networkHealth: data.networkHealth });
       } catch (err) {
         if (cancelled) return;
@@ -80,14 +87,28 @@ export function useTransitFeed(enabled = true): TransitFeedState {
       }
     };
 
+    const schedule = () => {
+      window.clearInterval(pollTimer);
+      pollTimer = window.setInterval(
+        () => void poll(),
+        pollIntervalMs(POLL_MS, !document.hidden),
+      );
+    };
+
     void poll();
-    pollTimer = window.setInterval(() => void poll(), POLL_MS);
+    schedule();
+    const onVis = () => {
+      schedule();
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener("visibilitychange", onVis);
     const glider = gliderRef.current;
 
     return () => {
       cancelled = true;
       window.clearInterval(pollTimer);
       cancelAnimationFrame(rafRef.current);
+      document.removeEventListener("visibilitychange", onVis);
       glider.clear();
     };
   }, [enabled]);

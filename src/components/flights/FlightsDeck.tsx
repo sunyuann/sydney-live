@@ -13,6 +13,7 @@ import type { Aircraft } from "@/lib/flights";
 import { SYD_RUNWAYS } from "@/lib/flights";
 import { iconDef, PLANE_ICON_URL } from "@/lib/mapIcons";
 import { metersPerPixel, planeSize, taperedTrail } from "@/lib/mapGlyphs";
+import { motionStore } from "@/lib/motion/store";
 
 interface FlightsDeckProps {
   map: MapLibreMap | null;
@@ -44,7 +45,12 @@ export function FlightsDeck({
   const [zoom, setZoom] = useState(11);
 
   const data = useMemo(
-    () => (visible ? aircraft.filter((a) => !a.onGround) : []),
+    () =>
+      visible
+        ? (motionStore.aircraft.length ? motionStore.aircraft : aircraft).filter(
+            (a) => !a.onGround,
+          )
+        : [],
     [aircraft, visible],
   );
   const anySelection = Boolean(selectedId || selectedVehicleId);
@@ -79,8 +85,8 @@ export function FlightsDeck({
       const selected = ac.id === selectedId;
       const dimmed = anySelection && !selected && ac.id !== hoveredId;
       taperedTrail(ac.lng, ac.lat, heading, lengthM, 8).forEach((seg, i) => {
-        const fade = 0.55 * (1 - seg.t);
-        const alpha = Math.round(255 * fade * (dimmed ? 0.45 : selected ? 1.15 : 1));
+        const fade = 0.32 * (1 - seg.t);
+        const alpha = Math.round(255 * fade * (dimmed ? 0.4 : selected ? 1.05 : 0.85));
         trailData.push({
           id: `${ac.id}:${i}`,
           path: seg.path,

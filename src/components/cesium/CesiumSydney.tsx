@@ -41,6 +41,10 @@ import type { Aircraft } from "@/lib/flights";
 import { SYD_RUNWAYS } from "@/lib/flights";
 import type { SpotReachability, SunsetSpot } from "@/lib/spots";
 import { SYDNEY } from "@/lib/sydney";
+import { motionStore } from "@/lib/motion/store";
+import { rainviewerTileUrl, type RadarSnapshot } from "@/lib/radar/select";
+import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
+import type { SharkDetection } from "@/lib/sharks/getSharks";
 
 interface CesiumSydneyProps {
   token: string;
@@ -76,6 +80,12 @@ interface CesiumSydneyProps {
   onSelectCamera?: (camera: TrafficCamera | null) => void;
   onSelectHazard?: (hazard: TrafficHazard | null) => void;
   onSelectBeach?: (beach: BeachSite | null) => void;
+  radarOn?: boolean;
+  radar?: RadarSnapshot | null;
+  hubs?: TransitHub[];
+  hubsVisible?: boolean;
+  sharks?: SharkDetection[];
+  onSelectHub?: (hub: TransitHub | null) => void;
 }
 
 type CesiumNS = typeof import("cesium");
@@ -127,6 +137,12 @@ export function CesiumSydney({
   onSelectCamera,
   onSelectHazard,
   onSelectBeach,
+  radarOn = false,
+  radar = null,
+  hubs = SYDNEY_HUBS,
+  hubsVisible = false,
+  sharks = [],
+  onSelectHub,
 }: CesiumSydneyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -170,7 +186,9 @@ export function CesiumSydney({
   const selectCamRef = useRef(onSelectCamera);
   const selectHazRef = useRef(onSelectHazard);
   const selectBeachRef = useRef(onSelectBeach);
+  const selectHubRef = useRef(onSelectHub);
   const linesVisibleRef = useRef(linesVisible);
+  const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -203,8 +221,38 @@ export function CesiumSydney({
     selectCamRef.current = onSelectCamera;
     selectHazRef.current = onSelectHazard;
     selectBeachRef.current = onSelectBeach;
+    selectHubRef.current = onSelectHub;
     linesVisibleRef.current = linesVisible;
   });
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium) return;
+    if (radarLayerRef.current) {
+      viewer.imageryLayers.remove(radarLayerRef.current, true);
+      radarLayerRef.current = null;
+    }
+    if (!radarOn || !radar?.latest) {
+      if (viewer.scene.globe) viewer.scene.globe.show = false;
+      return;
+    }
+    if (viewer.scene.globe) {
+      viewer.scene.globe.show = true;
+      viewer.scene.globe.baseColor = Cesium.Color.TRANSPARENT;
+      viewer.scene.globe.translucency.enabled = true;
+      viewer.scene.globe.translucency.frontFaceAlpha = 0.15;
+    }
+    const provider = new Cesium.UrlTemplateImageryProvider({
+      url: rainviewerTileUrl(radar.host, radar.latest.path),
+      maximumLevel: radar.maxZoom,
+      credit: radar.attribution,
+    });
+    const layer = viewer.imageryLayers.addImageryProvider(provider);
+    layer.alpha = 0.38;
+    radarLayerRef.current = layer;
+    viewer.creditDisplay.addStaticCredit(new Cesium.Credit(radar.attribution, true));
+  }, [radarOn, radar, viewerReady]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -239,6 +287,12 @@ export function CesiumSydney({
           globe: false,
         });
         if (viewer.scene.globe) viewer.scene.globe.show = false;
+        const mobile =
+          window.matchMedia("(max-width: 639px), (pointer: coarse)").matches;
+        const dpr = window.devicePixelRatio || 1;
+        const cap = mobile ? 1.5 : 2;
+        viewer.resolutionScale = Math.min(1, cap / dpr);
+        viewer.scene.globe.maximumScreenSpaceError = mobile ? 2.4 : 2;
         viewer.cesiumWidget.creditContainer.classList.add("sydney-cesium-credits");
         viewer.creditDisplay.addStaticCredit(
           new Cesium.Credit(CORRIDOR_ATTRIBUTION, true),
@@ -250,6 +304,7 @@ export function CesiumSydney({
         });
         if (cancelled || viewer.isDestroyed()) return;
         viewer.scene.primitives.add(tileset);
+        tileset.maximumScreenSpaceError = mobile ? 24 : 16;
         setViewerReady(true);
 
         const gradeShader = new Cesium.CustomShader({
@@ -406,6 +461,11 @@ export function CesiumSydney({
             if (id?.startsWith("beach:")) {
               const beach = beachesRef.current.find((item) => `beach:${item.id}` === id);
               selectBeachRef.current?.(beach ?? null);
+              return;
+            }
+            if (id?.startsWith("hub:")) {
+              const hub = SYDNEY_HUBS.find((item) => `hub:${item.id}` === id);
+              selectHubRef.current?.(hub ?? null);
             }
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
@@ -620,7 +680,22 @@ export function CesiumSydney({
     }
 
     const anySelection = Boolean(selectedVehicleId || selectedFlightId);
-    for (const v of vehicles) {
+    const liveVehicles = motionStore.vehicles.length ? motionStore.vehicles : vehicles;
+    const liveAircraft = motionStore.aircraft.length ? motionStore.aircraft : aircraft;
+    for (const v of liveVehicles) {
+      if (v.mode !== "bus" && v.delaySec >= 300) {
+        upsertPoint(
+          `delay:${v.id}`,
+          v.displayLng,
+          v.displayLat,
+          vehicleEllipsoidM(v.mode as TransitMode) - 0.4,
+          9.5,
+          v.delaySec >= 480 ? "#c45c56" : "#d6a45a",
+          "none",
+          0.28,
+          true,
+        );
+      }
       if (!visibility[v.mode as TransitMode]) continue;
       const selected = v.id === selectedVehicleId;
       const hovered = v.id === hoveredVehicleId;
@@ -744,8 +819,17 @@ export function CesiumSydney({
       upsertPoint(`rfs:${incident.id}`, incident.lng, incident.lat, spotEllipsoidM(), 5.4, color, "#1a1410", 0.88, true);
     }
 
+    if (hubsVisible) {
+      for (const hub of hubs) {
+        upsertPoint(`hub:${hub.id}`, hub.lng, hub.lat, spotEllipsoidM(), 5.6, "#e8d3b0", "#2a2118", 0.92, true);
+      }
+    }
+    for (const shark of sharks) {
+      upsertPoint(`shark:${shark.id}`, shark.lng, shark.lat, spotEllipsoidM(), 4.2, "#8fb8c9", "#102028", 0.8, true);
+    }
+
     if (flightsVisible) {
-      for (const a of aircraft) {
+      for (const a of liveAircraft) {
         if (a.onGround) continue;
         upsertBillboard(
           `flt:${a.id}`,
@@ -790,6 +874,9 @@ export function CesiumSydney({
     beaches,
     incidents,
     selectedShipId,
+    hubs,
+    hubsVisible,
+    sharks,
   ]);
 
   useEffect(() => {
@@ -910,7 +997,20 @@ export function CesiumSydney({
       const live = new Set<string>();
       const wakes: WakeHudStroke[] = [];
       const visibilityNow = visibilityRef.current;
-      for (const vehicle of vehiclesRef.current) {
+      const liveVehicles = motionStore.vehicles.length
+        ? motionStore.vehicles
+        : vehiclesRef.current;
+      for (const vehicle of liveVehicles) {
+        const entity = viewer.entities.getById(`veh:${vehicle.id}`);
+        if (entity) {
+          entity.position = new Cesium.ConstantPositionProperty(
+            Cesium.Cartesian3.fromDegrees(
+              vehicle.displayLng,
+              vehicle.displayLat,
+              vehicleEllipsoidM(vehicle.mode as TransitMode),
+            ),
+          );
+        }
         if (vehicle.mode === "bus" || !visibilityNow[vehicle.mode as TransitMode]) {
           continue;
         }
@@ -937,10 +1037,23 @@ export function CesiumSydney({
         }
       }
       if (flightsVisibleRef.current) {
-        for (const craft of aircraftRef.current) {
+        const liveCraft = motionStore.aircraft.length
+          ? motionStore.aircraft
+          : aircraftRef.current;
+        for (const craft of liveCraft) {
           if (craft.onGround) continue;
+          const entity = viewer.entities.getById(`flt:${craft.id}`);
+          if (entity) {
+            entity.position = new Cesium.ConstantPositionProperty(
+              Cesium.Cartesian3.fromDegrees(
+                craft.lng,
+                craft.lat,
+                Math.max(40, craft.altitudeM),
+              ),
+            );
+          }
           const id = `flt:${craft.id}`;
-          if (craft.id !== selectedFlightId) continue;
+          if (craft.id !== selectedFlightId && liveCraft.length > 18) continue;
           live.add(id);
           remember(id, craft.lng, craft.lat, Math.max(40, craft.altitudeM), "flight");
           const points = wakesRef.current.get(id) ?? [];
@@ -1022,7 +1135,7 @@ export function CesiumSydney({
       );
 
       const cameraHeadingDeg = Cesium.Math.toDegrees(viewer.camera.heading);
-      for (const vehicle of vehiclesRef.current) {
+      for (const vehicle of liveVehicles) {
         if (vehicle.mode === "bus" || vehicle.mode === "ferry") continue;
         const bearing = vehicle.displayBearing ?? vehicle.bearing;
         if (bearing == null) continue;

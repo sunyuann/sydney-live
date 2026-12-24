@@ -36,5 +36,11 @@ export function buildDemoMarine(at = Date.now()): MarineSnapshot {
         windDirDeg: 145,
       },
     ],
+    hourly: Array.from({ length: 12 }, (_, i) => ({
+      time: new Date(at + i * 3600_000).toISOString(),
+      seaSurfaceTempC: 21.1,
+      seaLevelMslM: Math.sin(i / 2) * 0.4,
+    })),
+    modelled: true,
   };
 }

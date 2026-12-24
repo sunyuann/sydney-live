@@ -21,6 +21,7 @@ import {
 } from "@/lib/cityMood";
 import { applySunLighting } from "@/lib/sunLighting";
 import { applyMapAtmosphere } from "@/lib/mapAtmosphere";
+import { rainviewerTileUrl, type RadarSnapshot } from "@/lib/radar/select";
 
 function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
   applySunLighting(map, mood);
@@ -30,9 +31,16 @@ function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
 interface SydneyMapProps {
   className?: string;
   onReady?: (map: MapLibreMapType | null) => void;
+  radarOn?: boolean;
+  radar?: RadarSnapshot | null;
 }
 
-export function SydneyMap({ className, onReady }: SydneyMapProps) {
+export function SydneyMap({
+  className,
+  onReady,
+  radarOn = false,
+  radar = null,
+}: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
 
@@ -111,6 +119,46 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
       mapRef.current = null;
     };
   }, [onReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const sourceId = "rainviewer-radar";
+    const layerId = "rainviewer-radar-layer";
+    const clear = () => {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    };
+    if (!radarOn || !radar?.latest) {
+      if (map.isStyleLoaded()) clear();
+      return;
+    }
+    const apply = () => {
+      clear();
+      map.addSource(sourceId, {
+        type: "raster",
+        tiles: [rainviewerTileUrl(radar.host, radar.latest!.path)],
+        tileSize: 256,
+        maxzoom: radar.maxZoom,
+        attribution: radar.attribution,
+      });
+      map.addLayer({
+        id: layerId,
+        type: "raster",
+        source: sourceId,
+        paint: { "raster-opacity": 0.38 },
+      });
+    };
+    if (map.isStyleLoaded()) apply();
+    else map.once("load", apply);
+    return () => {
+      try {
+        clear();
+      } catch {
+        /* map may already be gone */
+      }
+    };
+  }, [radarOn, radar, onReady]);
 
   return (
     <div

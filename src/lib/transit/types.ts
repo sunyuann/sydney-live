@@ -40,6 +40,10 @@ export interface Vehicle {
   /** Schedule delay in seconds; positive = late */
   delaySec: number;
   updatedAt: number;
+  tripId?: string | null;
+  nextStopId?: string | null;
+  nextStopName?: string | null;
+  nextStopEtaMin?: number | null;
 }
 
 export interface TransitSourceReport {

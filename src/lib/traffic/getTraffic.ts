@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { getTfNswApiKey } from "@/lib/transit/tfnsw";
 import {
   isAllowedCameraImageUrl,
@@ -27,13 +28,17 @@ async function fetchTfNswJson(url: string, apiKey: string): Promise<unknown> {
       Accept: "application/json",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`TfNSW ${url} → HTTP ${res.status}`);
   return res.json();
 }
 
 export async function getTrafficSnapshot(): Promise<TrafficSnapshot> {
+  return coalesce("traffic:tfnsw", loadTrafficSnapshot);
+}
+
+async function loadTrafficSnapshot(): Promise<TrafficSnapshot> {
   const apiKey = getTfNswApiKey();
   if (!apiKey) {
     return {

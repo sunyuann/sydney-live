@@ -19,6 +19,10 @@ interface CityServicesPanelProps {
   parkride: ParkRideSnapshot | null;
   air: AirSnapshot | null;
   rfs: RfsSnapshot | null;
+  onTime?: number;
+  delayed?: number;
+  hubsOn?: boolean;
+  onToggleHubs?: () => void;
 }
 
 export function CityServicesPanel({
@@ -26,6 +30,10 @@ export function CityServicesPanel({
   parkride,
   air,
   rfs,
+  onTime = 0,
+  delayed = 0,
+  hubsOn = false,
+  onToggleHubs,
 }: CityServicesPanelProps) {
   const [open, setOpen] = useState<"alerts" | "park" | "air" | "rfs">("alerts");
   const [expandedAlert, setExpandedAlert] = useState<string | null>(null);
@@ -47,10 +55,27 @@ export function CityServicesPanel({
     <div className="glass-panel pointer-events-auto w-full px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="hud-kicker">City</span>
-        <span className="font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
-          {rfs ? `${rfs.nearSydney} RFS` : "RFS —"}
+        <span className="flex items-center gap-2">
+          {onToggleHubs && (
+            <button
+              type="button"
+              className={`transit-chip ${hubsOn ? "transit-chip-on" : "transit-chip-off"}`}
+              aria-pressed={hubsOn}
+              onClick={onToggleHubs}
+            >
+              Hubs
+            </button>
+          )}
+          <span className="font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
+            {rfs ? `${rfs.nearSydney} RFS` : "RFS —"}
+          </span>
         </span>
       </div>
+      <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
+        {onTime + delayed > 0
+          ? `${onTime} on time · ${delayed} delayed ≥5 min`
+          : "Delay summary waits for live trip updates"}
+      </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {(
           [

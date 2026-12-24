@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { buildDemoSky } from "./demo";
 import { fetchOpenMeteoSky } from "./openMeteo";
 import type { SkyForecast } from "./types";
@@ -6,6 +7,10 @@ import type { SkyForecast } from "./types";
 const cache = new TtlCache<SkyForecast>(8 * 60_000);
 
 export async function getSkyForecast(at = new Date()): Promise<SkyForecast> {
+  return coalesce("sky:sydney", () => loadSkyForecast(at));
+}
+
+async function loadSkyForecast(at = new Date()): Promise<SkyForecast> {
   const hit = cache.get();
   if (hit) {
     return {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { pollIntervalMs } from "./usePageVisibility";
 
 export function useJsonFeed<T>(
   url: string,
@@ -32,11 +33,25 @@ export function useJsonFeed<T>(
       }
     };
 
+    const schedule = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(
+        () => void poll(),
+        pollIntervalMs(pollMs, !document.hidden),
+      );
+    };
+
     void poll();
-    timer = window.setInterval(() => void poll(), pollMs);
+    schedule();
+    const onVis = () => {
+      schedule();
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [url, enabled, pollMs]);
 

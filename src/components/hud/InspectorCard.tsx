@@ -1,6 +1,6 @@
 "use client";
 
-import { lineColorForRoute, MODE_LABELS } from "@/lib/transit/colors";
+import { formatDelay, lineColorForRoute, MODE_LABELS } from "@/lib/transit/colors";
 import { cleanDestination, displayRouteName } from "@/lib/transit/labels";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { Aircraft } from "@/lib/flights";
@@ -112,6 +112,21 @@ export function InspectorCard({
           <dt>Status</dt>
           <dd>{feedLabel}</dd>
         </div>
+        {vehicle!.mode !== "bus" && (
+          <div>
+            <dt>Delay</dt>
+            <dd>{formatDelay(vehicle!.delaySec)}</dd>
+          </div>
+        )}
+        {vehicle!.nextStopEtaMin != null && (
+          <div>
+            <dt>Next stop</dt>
+            <dd>
+              {vehicle!.nextStopName || vehicle!.nextStopId || "Upcoming"}
+              {` · ${vehicle!.nextStopEtaMin} min`}
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );

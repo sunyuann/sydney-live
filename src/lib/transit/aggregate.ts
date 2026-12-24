@@ -1,6 +1,8 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { inSydneyBbox } from "@/lib/sydney";
 import { buildDemoSnapshot } from "./demoSimulator";
+import { applyTripUpdates, getDelaySnapshot } from "./delays";
 import { enrichVehicleKinematics } from "./kinematics";
 import {
   fetchTfNswAlerts,
@@ -237,7 +239,15 @@ async function refreshLiveSnapshot(apiKey: string): Promise<TransitSnapshot> {
     deduped.push(v);
   }
 
-  const enriched = enrichVehicleKinematics(deduped);
+  let enriched = enrichVehicleKinematics(deduped);
+  try {
+    const delays = await getDelaySnapshot();
+    if (delays.status === "live") {
+      enriched = applyTripUpdates(enriched, delays.updates);
+    }
+  } catch {
+    /* keep vehicle positions even if trip updates hiccup */
+  }
   const health = overallHealth(sources, false);
   const anySoft = sources.some((s) => s.status === "error" || s.status === "degraded");
 
@@ -259,6 +269,10 @@ async function refreshLiveSnapshot(apiKey: string): Promise<TransitSnapshot> {
  * Stale snapshots return immediately while a refresh runs in the background.
  */
 export async function getTransitSnapshot(): Promise<TransitSnapshot> {
+  return coalesce("transit:snapshot", loadTransitSnapshot);
+}
+
+async function loadTransitSnapshot(): Promise<TransitSnapshot> {
   const apiKey = getTfNswApiKey();
   const at = Date.now();
 

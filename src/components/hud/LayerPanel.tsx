@@ -17,6 +17,7 @@ export interface LayerVisibility {
   weatherMood: boolean;
   lines: boolean;
   ships: boolean;
+  hubs: boolean;
 }
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
@@ -31,6 +32,7 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   weatherMood: true,
   lines: false,
   ships: false,
+  hubs: false,
 };
 
 type FeedPill = "Live" | "Demo" | "Needs key";

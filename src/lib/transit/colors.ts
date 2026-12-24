@@ -95,10 +95,14 @@ export function colorForVehicle(
 }
 
 export function formatDelay(delaySec: number): string {
-  if (delaySec <= 30) return "On time";
-  const mins = Math.round(delaySec / 60);
+  if (delaySec <= 30 && delaySec >= -30) return "On time";
+  const mins = Math.round(Math.abs(delaySec) / 60);
+  if (delaySec < 0) {
+    if (mins < 1) return `${delaySec}s early`;
+    return `-${mins}m early`;
+  }
   if (mins < 1) return `+${delaySec}s`;
-  return `+${mins} min`;
+  return `+${mins}m late`;
 }
 
 export function delayTone(delaySec: number): "ok" | "amber" | "red" {

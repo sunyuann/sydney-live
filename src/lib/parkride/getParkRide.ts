@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { getTfNswApiKey } from "@/lib/transit/tfnsw";
 import { normalizeParkRide, type ParkRideSnapshot } from "./normalize";
 
@@ -13,13 +14,17 @@ async function fetchPark(url: string, apiKey: string): Promise<unknown> {
       Accept: "application/json",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`TfNSW carpark HTTP ${res.status}`);
   return res.json();
 }
 
 export async function getParkRideSnapshot(): Promise<ParkRideSnapshot> {
+  return coalesce("parkride:tfnsw", loadParkRideSnapshot);
+}
+
+async function loadParkRideSnapshot(): Promise<ParkRideSnapshot> {
   const apiKey = getTfNswApiKey();
   if (!apiKey) {
     return {

@@ -29,6 +29,8 @@ import {
 } from "@/lib/mapGlyphs";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
+import { motionStore } from "@/lib/motion/store";
+import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
 
 interface TransitDeckProps {
   map: MapLibreMap | null;
@@ -40,6 +42,8 @@ interface TransitDeckProps {
   linesVisible?: boolean;
   onHover: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onSelect?: (vehicle: GlideVehicle | null) => void;
+  hubsVisible?: boolean;
+  onSelectHub?: (hub: TransitHub | null) => void;
 }
 
 interface Bar {
@@ -94,16 +98,20 @@ export function TransitDeck({
   linesVisible = false,
   onHover,
   onSelect,
+  hubsVisible = false,
+  onSelectHub,
 }: TransitDeckProps) {
+  const liveVehicles = motionStore.vehicles.length ? motionStore.vehicles : vehicles;
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(11);
   const [pitch, setPitch] = useState(52);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
+  const [motionTick, setMotionTick] = useState(0);
 
   const visible = useMemo(
-    () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
-    [vehicles, visibility],
+    () => liveVehicles.filter((v) => visibility[v.mode as TransitMode]),
+    [liveVehicles, visibility],
   );
   const corridors = useMemo(() => {
     const lines = corridorLines(visibility);
@@ -238,9 +246,55 @@ export function TransitDeck({
       },
     });
 
+    const delayRings = new ScatterplotLayer<GlideVehicle>({
+      id: "sydney-delay-rings",
+      data: visible.filter((v) => v.mode !== "bus" && v.delaySec >= 300),
+      getPosition: (d) => [d.displayLng, d.displayLat],
+      getRadius: 7.5,
+      radiusUnits: "pixels",
+      stroked: true,
+      filled: false,
+      getLineColor: (d) =>
+        d.delaySec >= 480 ? [196, 92, 86, 120] : [214, 164, 90, 110],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.15,
+      pickable: false,
+      updateTriggers: { getPosition: positionTrigger },
+    });
+
+    const hubLayer = new ScatterplotLayer<TransitHub>({
+      id: "sydney-hub-pins",
+      data: hubsVisible ? SYDNEY_HUBS : [],
+      getPosition: (d) => [d.lng, d.lat],
+      getRadius: 5.4,
+      radiusUnits: "pixels",
+      getFillColor: [232, 211, 176, 210],
+      stroked: true,
+      getLineColor: [20, 16, 12, 210],
+      lineWidthUnits: "pixels",
+      getLineWidth: 1.2,
+      pickable: true,
+      onClick: (info: { object?: TransitHub }) => {
+        onSelectHub?.(info.object ?? null);
+      },
+    });
+
+    const hubLabels = new TextLayer<TransitHub>({
+      id: "sydney-hub-labels",
+      data: hubsVisible && zoom >= 13.2 ? SYDNEY_HUBS : [],
+      pickable: false,
+      getPosition: (d) => [d.lng, d.lat],
+      getText: (d) => d.name,
+      getSize: 10,
+      getColor: [232, 211, 176, 200],
+      getPixelOffset: [0, -11],
+      fontFamily: "IBM Plex Mono, monospace",
+    });
+
     const wakes: WakeSeg[] = [];
     for (const v of [...rails, ...ferries]) {
-      if (v.id !== selectedId && v.id !== hoveredId) continue;
+      const ferryWakeOn = v.mode === "ferry" && zoom >= 13.1;
+      if (v.id !== selectedId && v.id !== hoveredId && !ferryWakeOn) continue;
       const bearing = v.displayBearing ?? v.bearing ?? 0;
       const color = lineColorForRoute(v.route, v.mode);
       const mpp = metersPerPixel(v.displayLat, zoom);
@@ -520,6 +574,9 @@ export function TransitDeck({
       layers: [
         halo,
         stroke,
+        delayRings,
+        hubLayer,
+        hubLabels,
         wakeLayer,
         railDots,
         barHalo,
@@ -547,7 +604,20 @@ export function TransitDeck({
     pitch,
     anySelection,
     timeOfDay,
+    hubsVisible,
+    onSelectHub,
+    motionTick,
   ]);
+
+  useEffect(() => {
+    let last = 0;
+    return motionStore.subscribe(() => {
+      const now = performance.now();
+      if (now - last < 50) return;
+      last = now;
+      setMotionTick(now);
+    });
+  }, []);
 
   return null;
 }

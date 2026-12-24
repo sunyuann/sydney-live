@@ -43,6 +43,7 @@ const PILLS: {
   { key: "flights", label: "Flights", countKey: "flights", color: "#F4EEE3" },
   { key: "sunsetSpots", label: "Sunset", countKey: "sunset", color: "#FFC56A" },
   { key: "ships", label: "Ships", countKey: "ships", color: "#F3E6CC" },
+  { key: "hubs", label: "Hubs", color: "#E8D3B0" },
 ];
 
 export function formatDockCount(n: number): string {

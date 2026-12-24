@@ -4,6 +4,11 @@ import type { MarineSnapshot } from "@/lib/marine";
 import type { BeachSite, BeachSnapshot } from "@/lib/beaches/types";
 import type { VesselSnapshot } from "@/lib/vessels";
 import { beachTone } from "@/lib/beaches/normalize";
+import type { UvSnapshot } from "@/lib/uv/getUv";
+import type { TideSnapshot } from "@/lib/tides/getTides";
+import type { SharkSnapshot } from "@/lib/sharks/getSharks";
+import { UvReadout } from "@/components/sky/UvReadout";
+import { TideSparkline } from "./TideSparkline";
 
 interface CoastPanelProps {
   marine: MarineSnapshot | null;
@@ -16,6 +21,9 @@ interface CoastPanelProps {
   onToggleShips: () => void;
   selectedBeach: BeachSite | null;
   onCloseBeach: () => void;
+  uv?: UvSnapshot | null;
+  tides?: TideSnapshot | null;
+  sharks?: SharkSnapshot | null;
 }
 
 export function CoastPanel({
@@ -29,6 +37,9 @@ export function CoastPanel({
   onToggleShips,
   selectedBeach,
   onCloseBeach,
+  uv = null,
+  tides = null,
+  sharks = null,
 }: CoastPanelProps) {
   const bondi = marine?.sites.find((s) => s.id === "bondi");
   const harbour = marine?.sites.find((s) => s.id === "harbour");
@@ -70,6 +81,15 @@ export function CoastPanel({
             {" · "}
             AIS {vessels?.source === "live" ? `${vessels.vessels.length} ships` : vessels?.reason ?? "offline"}
           </p>
+          <div className="mt-1.5">
+            <UvReadout uv={uv} />
+          </div>
+          <TideSparkline hourly={marine?.hourly} tides={tides} />
+          {sharks?.render && (
+            <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
+              SharkSmart · {sharks.detections.length} recent Sydney detections
+            </p>
+          )}
         </>
       )}
       <div className="mt-2 flex flex-wrap gap-2 text-[0.6rem] text-[var(--text-muted)]">
