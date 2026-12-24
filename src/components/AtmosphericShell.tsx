@@ -4,10 +4,12 @@ import {
   cloneElement,
   isValidElement,
   useEffect,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
 } from "react";
+import type { FocusView } from "@/lib/focusView";
 import { BrandMark } from "@/components/brand/BrandMark";
 import {
   subscribeCityMood,
@@ -56,6 +58,7 @@ interface AtmosphericShellProps {
   viewHint?: string | null;
   catchEventLabel?: string;
   catchOnLeft?: boolean;
+  focusView?: FocusView;
 }
 
 export function AtmosphericShell({
@@ -72,10 +75,12 @@ export function AtmosphericShell({
   viewHint = null,
   catchEventLabel = "Sunset",
   catchOnLeft = false,
+  focusView = "live",
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
   const [catchOpen, setCatchOpen] = useState(false);
+  const prevFocusView = useRef(focusView);
 
   useEffect(() => {
     if (!visible) return;
@@ -88,6 +93,12 @@ export function AtmosphericShell({
       cancelAnimationFrame(t);
     };
   }, [visible]);
+
+  useEffect(() => {
+    if (prevFocusView.current === focusView) return;
+    prevFocusView.current = focusView;
+    setCatchOpen(false);
+  }, [focusView]);
 
   if (!visible) return null;
 

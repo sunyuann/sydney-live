@@ -889,14 +889,30 @@ body {
 .sydney-cesium-credits {
   right: 0.7rem !important;
   left: auto !important;
-  bottom: 3.35rem !important;
+  bottom: 3.1rem !important;
   max-width: min(36rem, calc(100vw - 1.4rem));
-  color: rgba(244, 239, 230, 0.62);
-  font-size: 9.5px;
-  line-height: 1.25;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  color: rgba(244, 239, 230, 0.55);
+  font-size: 7.5px;
+  line-height: 1.1;
   text-align: right;
+  white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-  opacity: 1;
+  opacity: 0.45;
+  transition: opacity 160ms ease, color 160ms ease;
+}
+
+.cesium-credit-logoContainer img,
+.cesium-widget-credits img,
+.sydney-cesium-credits img {
+  max-height: 11px !important;
+  width: auto !important;
+  vertical-align: middle;
+  margin: 0 0.25rem 0 0 !important;
 }
 
 .cesium-widget-credits a,
@@ -905,9 +921,13 @@ body {
 }
 
 .cesium-viewer-bottom:hover,
+.cesium-viewer-bottom:focus-within,
 .cesium-widget-credits:hover,
-.sydney-cesium-credits:hover {
-  color: rgba(244, 239, 230, 1);
+.cesium-widget-credits:focus-within,
+.sydney-cesium-credits:hover,
+.sydney-cesium-credits:focus-within {
+  opacity: 0.95;
+  color: rgba(244, 239, 230, 0.95);
 }
 
 @media (max-width: 639px) {
@@ -918,18 +938,19 @@ body {
     left: 0.45rem !important;
     bottom: 3.15rem !important;
     max-width: calc(100vw - 0.9rem);
+    flex-wrap: wrap;
     white-space: normal;
     text-align: right;
-    font-size: 8.5px;
-    line-height: 1.2;
+    font-size: 7px;
+    line-height: 1.1;
   }
-  .cesium-credit-logoContainer,
+  .cesium-credit-logoContainer img,
   .cesium-widget-credits img,
-  .sydney-cesium-credits img,
-  .cesium-credit-logoContainer img {
-    max-height: 16px !important;
+  .sydney-cesium-credits img {
+    max-height: 10px !important;
     width: auto !important;
-    margin: 0 0.15rem 0 0 !important;
+    vertical-align: middle;
+    margin: 0 0.25rem 0 0 !important;
   }
 }
 
@@ -954,13 +975,19 @@ body {
   border-radius: 999px;
 }
 
+.city-alert-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
 .city-alert-list {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  max-height: min(42vh, 280px);
+  max-height: min(46vh, 320px);
   overflow-y: auto;
-  mask-image: linear-gradient(180deg, #000 86%, transparent);
+  mask-image: linear-gradient(180deg, #000 90%, transparent);
 }
 
 .city-alert-item {

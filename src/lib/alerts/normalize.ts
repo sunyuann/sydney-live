@@ -7,6 +7,35 @@ export const ALERT_MODE_LABEL: Record<AlertMode, string> = {
   lightrail: "Light Rail",
 };
 
+export const ALERT_MODES: AlertMode[] = [
+  "sydneytrains",
+  "metro",
+  "ferries",
+  "lightrail",
+];
+
+/** Round-robin modes so Metro / Ferries / Light Rail are not buried under Sydney Trains. */
+export function interleaveAlertsByMode(alerts: ServiceAlert[]): ServiceAlert[] {
+  const buckets = new Map<AlertMode, ServiceAlert[]>(
+    ALERT_MODES.map((mode) => [mode, []]),
+  );
+  for (const alert of alerts) {
+    buckets.get(alert.mode)?.push(alert);
+  }
+  const mixed: ServiceAlert[] = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const mode of ALERT_MODES) {
+      const next = buckets.get(mode)?.shift();
+      if (!next) continue;
+      mixed.push(next);
+      added = true;
+    }
+  }
+  return mixed;
+}
+
 export interface ServiceAlert {
   id: string;
   mode: AlertMode;

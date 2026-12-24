@@ -1,6 +1,7 @@
 import { TtlCache } from "@/lib/cache";
 import { getTfNswApiKey } from "@/lib/transit/tfnsw";
 import {
+  interleaveAlertsByMode,
   parseModeAlerts,
   type AlertMode,
   type AlertsSnapshot,
@@ -54,7 +55,7 @@ export async function getAlertsSnapshot(): Promise<AlertsSnapshot> {
         }
       }),
     );
-    const alerts = batches.flat().slice(0, 24);
+    const alerts = interleaveAlertsByMode(batches.flat());
     return cache.set({
       source: alerts.length || batches.some((b) => b.length === 0) ? "live" : "live",
       keyed: true,

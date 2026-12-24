@@ -514,6 +514,7 @@ export function HomeClient() {
         }}
         catchEventLabel={focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset"}
         catchOnLeft={focusView === "sky"}
+        focusView={focusView}
         focusSlot={
           <FocusViewSwitcher value={focusView} onChange={setFocusView} />
         }

@@ -8,7 +8,7 @@ import {
   normalizeHazards,
 } from "../traffic/normalize";
 import { harbourChopHeightM } from "../marine/openMeteo";
-import { ALERT_MODE_LABEL } from "../alerts/normalize";
+import { ALERT_MODE_LABEL, interleaveAlertsByMode } from "../alerts/normalize";
 import { normalizeParkRide } from "../parkride/normalize";
 import { normalizeAirQuality } from "../air/normalize";
 import { getTrafficSnapshot } from "../traffic/getTraffic";
@@ -204,6 +204,18 @@ describe("Beachwatch / RFS / traffic / Park&Ride / air normalization", () => {
     assert.equal(isCameraStillImage("image/jpeg", 24_000), true);
     assert.equal(ALERT_MODE_LABEL.sydneytrains, "Sydney Trains");
     assert.equal(ALERT_MODE_LABEL.lightrail, "Light Rail");
+    const mixed = interleaveAlertsByMode([
+      { id: "t1", mode: "sydneytrains", header: "T1", description: "", routes: [] },
+      { id: "t2", mode: "sydneytrains", header: "T2", description: "", routes: [] },
+      { id: "t3", mode: "sydneytrains", header: "T3", description: "", routes: [] },
+      { id: "m1", mode: "metro", header: "M1", description: "", routes: [] },
+      { id: "f1", mode: "ferries", header: "F1", description: "", routes: [] },
+      { id: "l1", mode: "lightrail", header: "L1", description: "", routes: [] },
+    ]);
+    assert.deepEqual(
+      mixed.map((alert) => alert.id),
+      ["t1", "m1", "f1", "l1", "t2", "t3"],
+    );
     assert.equal(harbourChopHeightM({ wave_height: 2.9, wind_wave_height: 1.5 }), 1.5);
   });
 });

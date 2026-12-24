@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import type { AlertsSnapshot } from "@/lib/alerts/normalize";
-import { ALERT_MODE_LABEL, plainAlertText } from "@/lib/alerts/normalize";
+import {
+  ALERT_MODE_LABEL,
+  ALERT_MODES,
+  interleaveAlertsByMode,
+  plainAlertText,
+  type AlertMode,
+} from "@/lib/alerts/normalize";
 import type { AirSnapshot } from "@/lib/air/normalize";
 import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
 import type { RfsSnapshot } from "@/lib/rfs/normalize";
@@ -23,6 +29,19 @@ export function CityServicesPanel({
 }: CityServicesPanelProps) {
   const [open, setOpen] = useState<"alerts" | "park" | "air" | "rfs">("alerts");
   const [expandedAlert, setExpandedAlert] = useState<string | null>(null);
+  const [alertMode, setAlertMode] = useState<AlertMode | "all">("all");
+  const liveAlerts = alerts?.alerts ?? [];
+  const modeCounts = Object.fromEntries(
+    ALERT_MODES.map((mode) => [
+      mode,
+      liveAlerts.filter((alert) => alert.mode === mode).length,
+    ]),
+  ) as Record<AlertMode, number>;
+  const visibleAlerts = interleaveAlertsByMode(
+    alertMode === "all"
+      ? liveAlerts
+      : liveAlerts.filter((alert) => alert.mode === alertMode),
+  );
 
   return (
     <div className="glass-panel pointer-events-auto w-full px-3.5 py-2.5">
@@ -59,7 +78,28 @@ export function CityServicesPanel({
               {alerts?.reason ?? "Service alerts unavailable."}
             </p>
           )}
-          {alerts?.alerts.slice(0, 6).map((alert) => {
+          {alerts?.source === "live" && liveAlerts.length > 0 && (
+            <div className="city-alert-filters">
+              <button
+                type="button"
+                className={`transit-chip ${alertMode === "all" ? "transit-chip-on" : "transit-chip-off"}`}
+                onClick={() => setAlertMode("all")}
+              >
+                All {liveAlerts.length}
+              </button>
+              {ALERT_MODES.filter((mode) => modeCounts[mode] > 0).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`transit-chip ${alertMode === mode ? "transit-chip-on" : "transit-chip-off"}`}
+                  onClick={() => setAlertMode(mode)}
+                >
+                  {ALERT_MODE_LABEL[mode]} {modeCounts[mode]}
+                </button>
+              ))}
+            </div>
+          )}
+          {visibleAlerts.map((alert) => {
             const expanded = expandedAlert === alert.id;
             return (
               <button
