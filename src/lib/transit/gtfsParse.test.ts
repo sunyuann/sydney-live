@@ -10,9 +10,12 @@ import {
   splitCorridorJumps,
 } from "./corridors";
 import {
+  appendWakePoint,
   corridorHudStrokes,
   corridorInk,
   splitProjectedRuns,
+  wakeDrawableRuns,
+  type WakePoint,
 } from "../cesium/corridorOverlay";
 import { distanceMeters } from "./kinematics";
 import { DEFAULT_MODE_VISIBILITY } from "./types";
@@ -251,5 +254,38 @@ describe("3D corridor heights", () => {
     assert.equal(pieces.length, 2);
     assert.equal(pieces[0]?.length, 2);
     assert.equal(pieces[1]?.length, 2);
+  });
+
+  it("resets a wake after a teleport and refuses to draw a long streak", () => {
+    const start: WakePoint = {
+      lng: 151.209,
+      lat: -33.868,
+      height: 38,
+      t: 1_000,
+    };
+    const nearby: WakePoint = {
+      lng: 151.2094,
+      lat: -33.8677,
+      height: 38,
+      t: 2_000,
+    };
+    const jumped: WakePoint = {
+      lng: 151.23,
+      lat: -33.85,
+      height: 38,
+      t: 3_000,
+    };
+    const grown = appendWakePoint(appendWakePoint([], start), nearby);
+    assert.equal(grown.length, 2);
+    const reset = appendWakePoint(grown, jumped);
+    assert.equal(reset.length, 1);
+    assert.equal(reset[0]?.lng, jumped.lng);
+
+    const streak = wakeDrawableRuns([start, jumped]);
+    assert.equal(streak.length, 0);
+
+    const short = wakeDrawableRuns([start, nearby]);
+    assert.equal(short.length, 1);
+    assert.equal(short[0]?.length, 2);
   });
 });

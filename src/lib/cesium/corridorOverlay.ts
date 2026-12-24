@@ -4,6 +4,7 @@ import {
   densifyCorridorPath,
   type CorridorLine,
 } from "@/lib/transit/corridors";
+import { distanceMeters } from "@/lib/transit/kinematics";
 import type { TransitMode } from "@/lib/transit/types";
 import {
   corridorRibbonEllipsoidM,
@@ -36,10 +37,114 @@ export interface CorridorHudStroke {
   haloAlpha: number;
 }
 
+export interface WakePoint {
+  lng: number;
+  lat: number;
+  height: number;
+  t: number;
+}
+
+export type WakeKind = "ground" | "flight";
+
 export interface WakeHudStroke {
   color: string;
-  points: [number, number, number][];
+  points: WakePoint[];
   selected?: boolean;
+  kind?: WakeKind;
+}
+
+export interface WakeLimits {
+  jumpM: number;
+  heightJumpM: number;
+  maxPoints: number;
+  maxLengthM: number;
+  maxSegmentM: number;
+  maxAgeMs: number;
+}
+
+export function wakeLimits(kind: WakeKind = "ground"): WakeLimits {
+  if (kind === "flight") {
+    return {
+      jumpM: 1200,
+      heightJumpM: Number.POSITIVE_INFINITY,
+      maxPoints: 10,
+      maxLengthM: 1500,
+      maxSegmentM: 900,
+      maxAgeMs: 12000,
+    };
+  }
+  return {
+    jumpM: 250,
+    heightJumpM: 60,
+    maxPoints: 10,
+    maxLengthM: 350,
+    maxSegmentM: 200,
+    maxAgeMs: 12000,
+  };
+}
+
+function wakeDistance(a: WakePoint, b: WakePoint): number {
+  return distanceMeters(a.lng, a.lat, b.lng, b.lat);
+}
+
+/** Drop expired, excess, or over-long wake history. */
+export function trimWake(
+  points: WakePoint[],
+  now: number,
+  kind: WakeKind = "ground",
+): WakePoint[] {
+  const limits = wakeLimits(kind);
+  let next = points.filter((point) => now - point.t <= limits.maxAgeMs);
+  if (next.length > limits.maxPoints) next = next.slice(-limits.maxPoints);
+  while (next.length >= 2) {
+    let length = 0;
+    for (let i = 1; i < next.length; i++) {
+      length += wakeDistance(next[i - 1]!, next[i]!);
+    }
+    if (length <= limits.maxLengthM) break;
+    next = next.slice(1);
+  }
+  return next;
+}
+
+/** Append a wake sample, resetting the buffer after a teleport or track snap. */
+export function appendWakePoint(
+  prev: WakePoint[],
+  next: WakePoint,
+  kind: WakeKind = "ground",
+): WakePoint[] {
+  const limits = wakeLimits(kind);
+  const last = prev[prev.length - 1];
+  if (!last) return [next];
+  const jump = wakeDistance(last, next);
+  const heightJump = Math.abs(last.height - next.height);
+  if (jump > limits.jumpM || heightJump > limits.heightJumpM) {
+    return [next];
+  }
+  const moved = jump >= 5 || heightJump >= 8;
+  const history = moved ? [...prev, next] : prev;
+  return trimWake(history, next.t, kind);
+}
+
+/** Split a wake wherever a single segment is longer than the draw cap. */
+export function wakeDrawableRuns(
+  points: WakePoint[],
+  kind: WakeKind = "ground",
+): WakePoint[][] {
+  const maxSegmentM = wakeLimits(kind).maxSegmentM;
+  const runs: WakePoint[][] = [];
+  let current: WakePoint[] = [];
+  for (const point of points) {
+    const prev = current[current.length - 1];
+    if (prev && wakeDistance(prev, point) > maxSegmentM) {
+      if (current.length >= 2) runs.push(current);
+      current = [point];
+      continue;
+    }
+    current.push(point);
+  }
+  if (current.length >= 2) runs.push(current);
+  return runs;
 }
 
 /** Daylight stays quiet; night lifts the hairline so it still reads on dark water. */
@@ -260,14 +365,24 @@ export function drawCorridorHud(
   }
 
   for (const wake of wakes) {
-    if (wake.points.length < 2) continue;
-    const runs = splitProjectedRuns(
-      projectCorridorPath(Cesium, scene, wake.points),
-      maxSegmentPx,
-    );
-    const alpha = wake.selected ? 0.62 : 0.42;
-    strokeRuns(ctx, runs, wake.color, wake.selected ? 3.4 : 2.8, alpha * 0.32);
-    strokeRuns(ctx, runs, wake.color, wake.selected ? 1.7 : 1.35, alpha);
+    const kind = wake.kind ?? "ground";
+    const drawable = wakeDrawableRuns(wake.points, kind);
+    for (const run of drawable) {
+      for (let i = 1; i < run.length; i++) {
+        const fade = i / (run.length - 1);
+        const segment: [number, number, number][] = [
+          [run[i - 1]!.lng, run[i - 1]!.lat, run[i - 1]!.height],
+          [run[i]!.lng, run[i]!.lat, run[i]!.height],
+        ];
+        const projected = splitProjectedRuns(
+          projectCorridorPath(Cesium, scene, segment),
+          maxSegmentPx,
+        );
+        const alpha = (wake.selected ? 0.46 : 0.28) * (0.25 + 0.75 * fade);
+        strokeRuns(ctx, projected, wake.color, wake.selected ? 2.4 : 1.8, alpha * 0.28);
+        strokeRuns(ctx, projected, wake.color, wake.selected ? 1.25 : 1.05, alpha);
+      }
+    }
   }
 }
 

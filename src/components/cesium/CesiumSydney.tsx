@@ -9,10 +9,12 @@ import {
   tilesetGradeForMood,
 } from "@/lib/cesium/tilesetGrade";
 import {
+  appendWakePoint,
   corridorHudStrokes,
   drawCorridorHud,
   runwayHudStrokes,
   type WakeHudStroke,
+  type WakePoint,
 } from "@/lib/cesium/corridorOverlay";
 import { spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
 import { lineColorForRoute } from "@/lib/transit/colors";
@@ -102,7 +104,7 @@ export function CesiumSydney({
   const viewerRef = useRef<import("cesium").Viewer | null>(null);
   const cesiumRef = useRef<CesiumNS | null>(null);
   const moodRef = useRef<TimeOfDay>("day");
-  const wakesRef = useRef(new Map<string, [number, number, number][]>());
+  const wakesRef = useRef(new Map<string, WakePoint[]>());
   const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(
     null,
   );
@@ -607,6 +609,7 @@ export function CesiumSydney({
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
     if (!viewer || viewer.isDestroyed() || !Cesium || !cameraPreset) return;
+    wakesRef.current.clear();
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(
         cameraPreset.cesium.lng,
@@ -663,18 +666,17 @@ export function CesiumSydney({
       lng: number,
       lat: number,
       height: number,
+      kind: "ground" | "flight",
     ) => {
       const prev = wakesRef.current.get(id) ?? [];
-      const last = prev[prev.length - 1];
-      if (
-        last &&
-        distanceMeters(last[0], last[1], lng, lat) < 5 &&
-        Math.abs(last[2] - height) < 8
-      ) {
-        return;
-      }
-      const point: [number, number, number] = [lng, lat, height];
-      wakesRef.current.set(id, [...prev, point].slice(-28));
+      wakesRef.current.set(
+        id,
+        appendWakePoint(
+          prev,
+          { lng, lat, height, t: performance.now() },
+          kind,
+        ),
+      );
     };
 
     const paint = () => {
@@ -704,6 +706,7 @@ export function CesiumSydney({
           vehicle.displayLng,
           vehicle.displayLat,
           vehicleEllipsoidM(vehicle.mode as TransitMode),
+          "ground",
         );
         let points = wakesRef.current.get(vehicle.id) ?? [];
         const bearing = vehicle.displayBearing ?? vehicle.bearing;
@@ -714,17 +717,21 @@ export function CesiumSydney({
           const dLng =
             (-Math.sin(heading) * backM) /
             (111320 * Math.max(0.2, Math.cos((vehicle.displayLat * Math.PI) / 180)));
+          const now = performance.now();
+          const height = vehicleEllipsoidM(vehicle.mode as TransitMode);
           points = [
-            [
-              vehicle.displayLng + dLng,
-              vehicle.displayLat + dLat,
-              vehicleEllipsoidM(vehicle.mode as TransitMode),
-            ],
-            [
-              vehicle.displayLng,
-              vehicle.displayLat,
-              vehicleEllipsoidM(vehicle.mode as TransitMode),
-            ],
+            {
+              lng: vehicle.displayLng + dLng,
+              lat: vehicle.displayLat + dLat,
+              height,
+              t: now,
+            },
+            {
+              lng: vehicle.displayLng,
+              lat: vehicle.displayLat,
+              height,
+              t: now,
+            },
           ];
         }
         if (points.length >= 2) {
@@ -732,6 +739,7 @@ export function CesiumSydney({
             color: lineColorForRoute(vehicle.route, vehicle.mode),
             points,
             selected: vehicle.id === selectedVehicleId,
+            kind: "ground",
           });
         }
       }
@@ -740,13 +748,14 @@ export function CesiumSydney({
           if (craft.onGround) continue;
           const id = `flt:${craft.id}`;
           live.add(id);
-          remember(id, craft.lng, craft.lat, Math.max(40, craft.altitudeM));
+          remember(id, craft.lng, craft.lat, Math.max(40, craft.altitudeM), "flight");
           const points = wakesRef.current.get(id) ?? [];
           if (points.length >= 2) {
             wakes.push({
               color: "#f0e6d4",
               points,
               selected: craft.id === selectedFlightId,
+              kind: "flight",
             });
           }
         }
