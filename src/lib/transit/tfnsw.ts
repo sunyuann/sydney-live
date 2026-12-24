@@ -1,3 +1,4 @@
+import { canonicalRouteId, cleanDestination } from "./labels";
 import type { TransitMode, Vehicle } from "./types";
 
 /**
@@ -106,24 +107,34 @@ export async function parseGtfsRtVehicles(
     if (!pos || pos.latitude == null || pos.longitude == null) continue;
 
     const delaySec = 0;
+    const rawRoute = routeLabel(entity);
     const dest =
       v?.vehicle?.label ||
       v?.trip?.tripId ||
       entity.id ||
       "Service";
+    const route = canonicalRouteId(rawRoute, mode);
+    const rawBearing = pos.bearing != null ? Number(pos.bearing) : null;
+    const rawSpeed =
+      pos.speed != null && Number.isFinite(Number(pos.speed))
+        ? Math.round(Number(pos.speed) * 3.6)
+        : null;
+    const headingMissing =
+      rawBearing == null ||
+      (rawBearing === 0 && (rawSpeed == null || rawSpeed === 0));
+    const speedMissing =
+      rawSpeed == null ||
+      (rawSpeed === 0 && (rawBearing == null || rawBearing === 0));
 
     vehicles.push({
       id: `${sourceId}:${entity.id || `${pos.latitude},${pos.longitude}`}`,
       mode,
-      route: routeLabel(entity),
-      destination: String(dest),
+      route,
+      destination: cleanDestination(String(dest), route, mode),
       lng: pos.longitude,
       lat: pos.latitude,
-      bearing: pos.bearing != null ? Number(pos.bearing) : null,
-      speedKmh:
-        pos.speed != null && Number.isFinite(Number(pos.speed))
-          ? Math.round(Number(pos.speed) * 3.6)
-          : null,
+      bearing: headingMissing ? null : rawBearing,
+      speedKmh: speedMissing ? null : rawSpeed,
       delaySec,
       updatedAt: v?.timestamp ? Number(v.timestamp) * 1000 : now,
     });

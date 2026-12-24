@@ -21,19 +21,19 @@ export const SYDNEY = {
    * North Shore, and a look toward the eastern beaches.
    */
   heroArrival: {
-    center: [151.22, -33.888] as [number, number],
-    zoom: 10.95,
-    pitch: 52,
-    bearing: -28,
+    center: [151.214, -33.856] as [number, number],
+    zoom: 13.55,
+    pitch: 76,
+    bearing: -32,
     duration: 4200,
   },
   /** Cesium camera looking NW across the harbour toward the CBD / North Shore. */
   cesiumHero: {
-    lng: 151.318,
-    lat: -33.972,
-    height: 8200,
-    headingDeg: 328,
-    pitchDeg: -27,
+    lng: 151.236,
+    lat: -33.868,
+    height: 1450,
+    headingDeg: 322,
+    pitchDeg: -11,
   },
   timezone: "Australia/Sydney",
 } as const;

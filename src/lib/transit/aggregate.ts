@@ -1,13 +1,16 @@
 import { TtlCache } from "@/lib/cache";
 import { inSydneyBbox } from "@/lib/sydney";
 import { buildDemoSnapshot } from "./demoSimulator";
+import { enrichVehicleKinematics } from "./kinematics";
 import {
   fetchTfNswAlerts,
   fetchTfNswFeed,
   getTfNswApiKey,
   parseGtfsRtAlerts,
   parseGtfsRtVehicles,
+  TfNswHttpError,
   TFNSW_FEEDS,
+  type TfNswFeed,
 } from "./tfnsw";
 import type {
   TransitAlert,
@@ -16,8 +19,30 @@ import type {
   Vehicle,
 } from "./types";
 
-const LIVE_TTL_MS = 15_000;
-const liveCache = new TtlCache<TransitSnapshot>(LIVE_TTL_MS);
+const SNAPSHOT_TTL_MS = 8_000;
+const SNAPSHOT_STALE_MS = 45_000;
+const FEED_STALE_HOLD_MS = 120_000;
+const liveCache = new TtlCache<TransitSnapshot>(SNAPSHOT_TTL_MS);
+
+interface FeedCacheEntry {
+  vehicles: Vehicle[];
+  updatedAt: number;
+}
+
+const feedCache = new Map<string, FeedCacheEntry>();
+let alertsCache: { alerts: TransitAlert[]; at: number } | null = null;
+let refreshInflight: Promise<TransitSnapshot> | null = null;
+
+const FEED_TTL_MS: Record<string, number> = {
+  sydneytrains: 12_000,
+  nswtrains: 15_000,
+  metro: 12_000,
+  "lightrail-innerwest": 12_000,
+  "lightrail-cbdandsoutheast": 12_000,
+  "lightrail-parramatta": 15_000,
+  ferries: 18_000,
+  buses: 15_000,
+};
 
 function overallHealth(
   sources: TransitSourceReport[],
@@ -26,10 +51,10 @@ function overallHealth(
   if (usingDemo) return "demo";
   const live = sources.filter((s) => s.status !== "demo");
   if (live.length === 0) return "offline";
-  const ok = live.filter((s) => s.status === "ok").length;
-  const err = live.filter((s) => s.status === "error").length;
+  const ok = live.filter((s) => s.status === "ok" || s.status === "degraded").length;
+  const hardErr = live.filter((s) => s.status === "error").length;
   if (ok === 0) return "offline";
-  if (err > 0 || ok < live.length) return "degraded";
+  if (hardErr > 0) return "degraded";
   return "healthy";
 }
 
@@ -37,63 +62,117 @@ function clipToSydney(vehicles: Vehicle[]): Vehicle[] {
   return vehicles.filter((v) => inSydneyBbox(v.lng, v.lat));
 }
 
-/**
- * Aggregate transit sources. Each feed is isolated — one failure
- * must not kill the others. Falls back to demo when no API key.
- */
-export async function getTransitSnapshot(): Promise<TransitSnapshot> {
-  const apiKey = getTfNswApiKey();
-  const at = Date.now();
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-  if (!apiKey) {
-    return buildDemoSnapshot(at);
+async function fetchFeedWithRetry(
+  feed: TfNswFeed,
+  apiKey: string,
+): Promise<{ buffer: ArrayBuffer; url: string }> {
+  try {
+    return await fetchTfNswFeed(feed, apiKey);
+  } catch (err) {
+    const status = err instanceof TfNswHttpError ? err.status : 0;
+    if (status !== 429 && status !== 503) throw err;
+    await sleep(350 + Math.round(Math.random() * 250));
+    return fetchTfNswFeed(feed, apiKey);
   }
+}
 
-  const cached = liveCache.get(at);
-  if (cached) return cached;
-
-  const vehicles: Vehicle[] = [];
-  const sources: TransitSourceReport[] = [];
-  let alerts: TransitAlert[] = [];
-
-  await Promise.all(
-    TFNSW_FEEDS.map(async (feed) => {
-      try {
-        const { buffer } = await fetchTfNswFeed(feed, apiKey);
-        const parsed = clipToSydney(
-          await parseGtfsRtVehicles(buffer, feed.mode, feed.id),
-        );
-        vehicles.push(...parsed);
-        sources.push({
-          id: feed.id,
-          mode: feed.mode,
-          status: parsed.length > 0 ? "ok" : "degraded",
-          vehicleCount: parsed.length,
-          updatedAt: at,
-          error: parsed.length === 0 ? "Empty feed" : undefined,
-        });
-      } catch (err) {
-        sources.push({
-          id: feed.id,
-          mode: feed.mode,
-          status: "error",
-          vehicleCount: 0,
-          updatedAt: at,
-          error: err instanceof Error ? err.message : "Fetch failed",
-        });
-      }
-    }),
-  );
+async function loadFeed(
+  feed: TfNswFeed,
+  apiKey: string,
+  at: number,
+): Promise<{ vehicles: Vehicle[]; report: TransitSourceReport }> {
+  const cached = feedCache.get(feed.id);
+  const ttl = FEED_TTL_MS[feed.id] ?? 15_000;
+  if (cached && at - cached.updatedAt < ttl) {
+    return {
+      vehicles: cached.vehicles,
+      report: {
+        id: feed.id,
+        mode: feed.mode,
+        status: cached.vehicles.length > 0 ? "ok" : "degraded",
+        vehicleCount: cached.vehicles.length,
+        updatedAt: cached.updatedAt,
+      },
+    };
+  }
 
   try {
-    const alertBuf = await fetchTfNswAlerts(apiKey);
-    alerts = await parseGtfsRtAlerts(alertBuf);
-  } catch {
-    alerts = [];
+    const { buffer } = await fetchFeedWithRetry(feed, apiKey);
+    const parsed = clipToSydney(
+      await parseGtfsRtVehicles(buffer, feed.mode, feed.id),
+    );
+    feedCache.set(feed.id, { vehicles: parsed, updatedAt: at });
+    return {
+      vehicles: parsed,
+      report: {
+        id: feed.id,
+        mode: feed.mode,
+        status: parsed.length > 0 ? "ok" : "degraded",
+        vehicleCount: parsed.length,
+        updatedAt: at,
+        error: parsed.length === 0 ? "Empty feed" : undefined,
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Fetch failed";
+    if (cached && at - cached.updatedAt < FEED_STALE_HOLD_MS) {
+      return {
+        vehicles: cached.vehicles,
+        report: {
+          id: feed.id,
+          mode: feed.mode,
+          status: "degraded",
+          vehicleCount: cached.vehicles.length,
+          updatedAt: cached.updatedAt,
+          error: `Holding last good snapshot · ${message}`,
+        },
+      };
+    }
+    return {
+      vehicles: [],
+      report: {
+        id: feed.id,
+        mode: feed.mode,
+        status: "error",
+        vehicleCount: 0,
+        updatedAt: at,
+        error: message,
+      },
+    };
+  }
+}
+
+async function refreshLiveSnapshot(apiKey: string): Promise<TransitSnapshot> {
+  const at = Date.now();
+  const vehicles: Vehicle[] = [];
+  const sources: TransitSourceReport[] = [];
+
+  const feedResults = await Promise.all(
+    TFNSW_FEEDS.map((feed) => loadFeed(feed, apiKey, at)),
+  );
+  for (const result of feedResults) {
+    vehicles.push(...result.vehicles);
+    sources.push(result.report);
   }
 
-  // If every live source failed, fall back to demo so the map still moves
-  const anyOk = sources.some((s) => s.status === "ok");
+  let alerts: TransitAlert[] = alertsCache?.alerts ?? [];
+  if (!alertsCache || at - alertsCache.at > 30_000) {
+    try {
+      const alertBuf = await fetchTfNswAlerts(apiKey);
+      alerts = await parseGtfsRtAlerts(alertBuf);
+      alertsCache = { alerts, at };
+    } catch {
+      alerts = alertsCache?.alerts ?? [];
+    }
+  }
+
+  const anyOk = sources.some(
+    (s) => s.status === "ok" || (s.status === "degraded" && s.vehicleCount > 0),
+  );
   if (!anyOk) {
     const demo = buildDemoSnapshot(at);
     const snap: TransitSnapshot = {
@@ -125,17 +204,52 @@ export async function getTransitSnapshot(): Promise<TransitSnapshot> {
     deduped.push(v);
   }
 
+  const enriched = enrichVehicleKinematics(deduped);
   const health = overallHealth(sources, false);
-  const anyError = sources.some((s) => s.status === "error");
+  const anySoft = sources.some((s) => s.status === "error" || s.status === "degraded");
 
   const snap: TransitSnapshot = {
     at,
-    mode: anyError ? "mixed" : "live",
-    vehicles: deduped,
+    mode: anySoft ? "mixed" : "live",
+    vehicles: enriched,
     sources,
     alerts,
     keyed: true,
     networkHealth: health,
   };
   return liveCache.set(snap, at);
+}
+
+/**
+ * Aggregate transit sources. Each feed is isolated — one failure
+ * must not kill the others. Falls back to demo when no API key.
+ * Stale snapshots return immediately while a refresh runs in the background.
+ */
+export async function getTransitSnapshot(): Promise<TransitSnapshot> {
+  const apiKey = getTfNswApiKey();
+  const at = Date.now();
+
+  if (!apiKey) {
+    return buildDemoSnapshot(at);
+  }
+
+  const fresh = liveCache.get(at);
+  if (fresh) return fresh;
+
+  const stale = liveCache.peek();
+  if (stale && at - stale.storedAt < SNAPSHOT_STALE_MS) {
+    if (!refreshInflight) {
+      refreshInflight = refreshLiveSnapshot(apiKey).finally(() => {
+        refreshInflight = null;
+      });
+    }
+    return stale.value;
+  }
+
+  if (!refreshInflight) {
+    refreshInflight = refreshLiveSnapshot(apiKey).finally(() => {
+      refreshInflight = null;
+    });
+  }
+  return refreshInflight;
 }

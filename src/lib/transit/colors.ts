@@ -1,3 +1,4 @@
+import { canonicalRouteId, ROUTE_PREFIX_LINE } from "./labels";
 import type { TransitMode } from "./types";
 
 /** Official TfNSW line colours. */
@@ -21,33 +22,17 @@ export const MODE_COLORS: Record<TransitMode, string> = {
   bus: "#00B5EF",
 };
 
-const ROUTE_PREFIX_LINE: Record<string, string> = {
-  NTH: "T1",
-  WST: "T1",
-  BMT: "T1",
-  IW: "T2",
-  AP: "T2",
-  BKS: "T3",
-  ILL: "T4",
-  CBL: "T5",
-  OL: "T7",
-  OLY: "T7",
-  APS: "T8",
-  AER: "T8",
-  NRT: "T9",
-};
-
 export function lineColorForRoute(route: string, mode: TransitMode): string {
+  const line = canonicalRouteId(route, mode);
+  if (TRAIN_LINE_COLORS[line]) return TRAIN_LINE_COLORS[line]!;
+  const prefix = route.toUpperCase().split(/[_:\s-]/)[0] ?? "";
+  const mapped = ROUTE_PREFIX_LINE[prefix];
+  if (mapped && TRAIN_LINE_COLORS[mapped]) return TRAIN_LINE_COLORS[mapped]!;
   const upper = route.toUpperCase();
   const tMatch = upper.match(/\bT([1-9])\b/) ?? upper.match(/T([1-9])/);
   if (tMatch) {
     const key = `T${tMatch[1]}`;
     if (TRAIN_LINE_COLORS[key]) return TRAIN_LINE_COLORS[key]!;
-  }
-  if (mode === "train") {
-    const prefix = upper.split(/[_:\s-]/)[0] ?? "";
-    const mapped = ROUTE_PREFIX_LINE[prefix];
-    if (mapped && TRAIN_LINE_COLORS[mapped]) return TRAIN_LINE_COLORS[mapped]!;
   }
   if (mode === "metro" || upper === "M" || /^M\d/.test(upper)) {
     return MODE_COLORS.metro;

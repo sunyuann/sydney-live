@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { SydneyMap } from "@/components/SydneyMap";
@@ -17,7 +17,9 @@ import { FlightsDeck } from "@/components/flights/FlightsDeck";
 import { FlightTooltip } from "@/components/flights/FlightTooltip";
 import { ViewToggle } from "@/components/hud/ViewToggle";
 import { LayerDock } from "@/components/hud/LayerDock";
+import { CameraBar } from "@/components/hud/CameraBar";
 import { TimePreview } from "@/components/hud/TimePreview";
+import { CAMERA_PRESETS, type CameraPreset } from "@/lib/cameraPresets";
 import {
   DEFAULT_LAYER_VISIBILITY,
   LayerPanel,
@@ -57,6 +59,33 @@ function subscribeNoop() {
 function readViewParam(): "2d" | "3d" | null {
   const requested = new URLSearchParams(window.location.search).get("view");
   return requested === "2d" || requested === "3d" ? requested : null;
+}
+
+function vehicleFeedLabel(
+  vehicle: GlideVehicle | null,
+  feed: {
+    keyed: boolean;
+    feedMode: "demo" | "live" | "mixed";
+    sources: { id: string; status: string; error?: string }[];
+  },
+): string {
+  if (!vehicle) return feed.keyed ? "Live TfNSW" : "Demo";
+  if (!feed.keyed || feed.feedMode === "demo") return "Demo";
+  const sourceId = vehicle.id.includes(":")
+    ? vehicle.id.slice(0, vehicle.id.indexOf(":"))
+    : "";
+  const source = feed.sources.find((item) => item.id === sourceId);
+  if (!source) return "Live TfNSW";
+  if (source.status === "ok") return "Live TfNSW";
+  if (
+    source.status === "degraded" &&
+    /holding|stale|cache|429/i.test(source.error ?? "")
+  ) {
+    return "Cached TfNSW";
+  }
+  if (source.status === "degraded") return "Live TfNSW";
+  if (source.status === "error") return "Feed delayed";
+  return "Live TfNSW";
 }
 
 function layersToModes(layers: LayerVisibility): ModeVisibility {
@@ -105,6 +134,10 @@ export function HomeClient() {
     null,
   );
   const [selectedFlight, setSelectedFlight] = useState<Aircraft | null>(null);
+  const flownVehicleId = useRef<string | null>(null);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>(
+    CAMERA_PRESETS[0] ?? null,
+  );
 
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
@@ -151,6 +184,34 @@ export function HomeClient() {
   const onToggleLayer = useCallback((key: keyof LayerVisibility) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  useEffect(() => {
+    if (!map || !cameraPreset) return;
+    map.easeTo({
+      center: cameraPreset.center,
+      zoom: cameraPreset.zoom,
+      pitch: cameraPreset.pitch,
+      bearing: cameraPreset.bearing,
+      duration: 1800,
+      essential: true,
+    });
+  }, [map, cameraPreset]);
+
+  useEffect(() => {
+    if (!map || !selectedVehicle) {
+      flownVehicleId.current = null;
+      return;
+    }
+    if (flownVehicleId.current === selectedVehicle.id) return;
+    flownVehicleId.current = selectedVehicle.id;
+    map.easeTo({
+      center: [selectedVehicle.displayLng, selectedVehicle.displayLat],
+      zoom: Math.max(map.getZoom(), 14.2),
+      pitch: Math.max(map.getPitch(), 64),
+      duration: 1400,
+      essential: true,
+    });
+  }, [map, selectedVehicle]);
 
   const onShowAllLayers = useCallback(() => {
     setLayers((prev) => ({
@@ -231,6 +292,7 @@ export function HomeClient() {
           selectedVehicleId={selectedVehicle?.id ?? null}
           selectedFlightId={selectedFlight?.id ?? null}
           highlightRoute={selectedVehicle?.route ?? null}
+          cameraPreset={cameraPreset}
           onSelectVehicle={(v) => {
             setSelectedVehicle(v);
             setSelectedFlight(null);
@@ -292,6 +354,23 @@ export function HomeClient() {
         networkHealth={feed.networkHealth}
         viewHint={viewHint ?? cesiumFailed}
         flightCount={flightsFeed.aircraft.filter((a) => !a.onGround).length}
+        telemetry={{
+          tempC: weatherFeed.weather?.tempC ?? null,
+          weatherLabel: weatherFeed.weather?.label ?? null,
+          sunsetScore: sunsetFeed.sunset?.score ?? null,
+          liveCount: feed.vehicles.length,
+          goldenLabel: sunsetFeed.msToGoldenHour != null
+            ? sunsetFeed.msToGoldenHour > 0
+              ? `Golden ${Math.max(1, Math.round(sunsetFeed.msToGoldenHour / 60000))}m`
+              : "Golden now"
+            : null,
+        }}
+        cameraSlot={
+          <CameraBar
+            activeId={cameraPreset?.id ?? null}
+            onSelect={setCameraPreset}
+          />
+        }
         viewSlot={
           <ViewToggle
             view={showCesium ? "3d" : "2d"}
@@ -352,12 +431,10 @@ export function HomeClient() {
               selectedFlight
                 ? flightsFeed.source === "live"
                   ? "Live ADS-B"
-                  : "Demo fallback"
-                : feed.keyed
-                  ? feed.feedMode === "live"
-                    ? "Live TfNSW"
-                    : "Demo fallback"
-                  : "Demo fallback"
+                  : flightsFeed.source === "stale"
+                    ? "Cached ADS-B"
+                    : "Demo"
+                : vehicleFeedLabel(selectedVehicle, feed)
             }
             onClose={() => {
               setSelectedVehicle(null);

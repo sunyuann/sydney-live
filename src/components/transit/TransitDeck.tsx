@@ -11,6 +11,8 @@ import {
 } from "@deck.gl/layers";
 import { hexToRgba, lineColorForRoute } from "@/lib/transit/colors";
 import { corridorLines, type CorridorLine } from "@/lib/transit/corridors";
+import { canonicalRouteId, corridorMatchesVehicle } from "@/lib/transit/labels";
+import { subscribeCityMood, type TimeOfDay } from "@/lib/cityMood";
 import { iconDef, vehicleIconUrl } from "@/lib/mapIcons";
 import {
   busRadius,
@@ -91,6 +93,7 @@ export function TransitDeck({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(11);
   const [pitch, setPitch] = useState(52);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("day");
 
   const visible = useMemo(
     () => vehicles.filter((v) => visibility[v.mode as TransitMode]),
@@ -111,7 +114,9 @@ export function TransitDeck({
     onView();
     map.on("zoom", onView);
     map.on("pitch", onView);
+    const unsub = subscribeCityMood((mood) => setTimeOfDay(mood.timeOfDay));
     return () => {
+      unsub();
       map.off("zoom", onView);
       map.off("pitch", onView);
       try {
@@ -128,6 +133,28 @@ export function TransitDeck({
     if (!map || !overlayRef.current) return;
 
     const positionTrigger = `${visible.length}:${zoom.toFixed(2)}:${visible[0]?.updatedAt ?? 0}:${visible[0]?.displayLng.toFixed(4) ?? 0}`;
+    const night = timeOfDay === "night" || timeOfDay === "dusk";
+    const corridorHit = highlightRoute
+      ? corridors.some((line) =>
+          corridorMatchesVehicle(
+            line.route,
+            line.mode,
+            highlightRoute,
+            visible.find((v) => v.route === highlightRoute)?.mode ?? line.mode,
+          ),
+        )
+      : false;
+    const corridorSelected = (line: CorridorLine) =>
+      Boolean(
+        highlightRoute &&
+          corridorHit &&
+          corridorMatchesVehicle(
+            line.route,
+            line.mode,
+            highlightRoute,
+            visible.find((v) => v.route === highlightRoute)?.mode ?? line.mode,
+          ),
+      );
 
     const rails = visible.filter(
       (v) =>
@@ -160,11 +187,11 @@ export function TransitDeck({
       data: corridors,
       getPath: (d) => d.path,
       getColor: (d) => {
-        const selected = Boolean(highlightRoute && d.route === highlightRoute);
-        const dimmed = Boolean(highlightRoute && d.route !== highlightRoute);
+        const selected = corridorSelected(d);
+        const dimmed = Boolean(highlightRoute && corridorHit && !selected);
         return hexToRgba(
           d.color,
-          selected ? 70 : dimmed ? 10 : d.mode === "bus" ? 16 : 26,
+          selected ? 110 : dimmed ? 10 : d.mode === "bus" ? 12 : night ? 70 : 48,
         );
       },
       getWidth: (d) => d.haloWidth,
@@ -180,15 +207,13 @@ export function TransitDeck({
       data: corridors,
       getPath: (d) => d.path,
       getColor: (d) => {
-        const selected = Boolean(highlightRoute && d.route === highlightRoute);
-        const dimmed = Boolean(highlightRoute && d.route !== highlightRoute);
-        const alpha = selected ? 242 : dimmed ? 40 : d.mode === "bus" ? 56 : 140;
+        const selected = corridorSelected(d);
+        const dimmed = Boolean(highlightRoute && corridorHit && !selected);
+        const alpha = selected ? 250 : dimmed ? 36 : d.mode === "bus" ? 34 : night ? 230 : 200;
         return hexToRgba(d.color, alpha);
       },
       getWidth: (d) =>
-        highlightRoute && d.route === highlightRoute
-          ? d.coreWidth + 0.45
-          : d.coreWidth,
+        corridorSelected(d) ? d.coreWidth + 0.7 : d.coreWidth,
       widthUnits: "pixels",
       capRounded: true,
       jointRounded: true,
@@ -204,40 +229,48 @@ export function TransitDeck({
       const bearing = v.displayBearing ?? v.bearing ?? 0;
       const color = lineColorForRoute(v.route, v.mode);
       const mpp = metersPerPixel(v.displayLat, zoom);
+      const selected = v.id === selectedId;
       if (v.mode === "ferry") {
-        ferryWake(v.displayLng, v.displayLat, bearing, 20 * mpp).forEach(
-          (path, i) => {
-            wakes.push({
-              id: `${v.id}:fw:${i}`,
-              path,
-              color: hexToRgba(
-                color,
-                dimAlpha(v.id, selectedId, hoveredId, anySelection, 70),
-              ),
-              width: 1.1,
-            });
-          },
-        );
+        ferryWake(
+          v.displayLng,
+          v.displayLat,
+          bearing,
+          (selected ? 34 : 20) * mpp,
+        ).forEach((path, i) => {
+          wakes.push({
+            id: `${v.id}:fw:${i}`,
+            path,
+            color: hexToRgba(
+              color,
+              dimAlpha(v.id, selectedId, hoveredId, anySelection, selected ? 140 : 70),
+            ),
+            width: selected ? 1.6 : 1.1,
+          });
+        });
       } else {
-        wakeSegments(v.displayLng, v.displayLat, bearing, 16 * mpp, 3).forEach(
-          (seg, i) => {
-            wakes.push({
-              id: `${v.id}:w:${i}`,
-              path: seg.path,
-              color: hexToRgba(
-                color,
-                dimAlpha(
-                  v.id,
-                  selectedId,
-                  hoveredId,
-                  anySelection,
-                  Math.round(110 * (1 - seg.t * 0.72)),
-                ),
+        wakeSegments(
+          v.displayLng,
+          v.displayLat,
+          bearing,
+          (selected ? 28 : 16) * mpp,
+          selected ? 5 : 3,
+        ).forEach((seg, i) => {
+          wakes.push({
+            id: `${v.id}:w:${i}`,
+            path: seg.path,
+            color: hexToRgba(
+              color,
+              dimAlpha(
+                v.id,
+                selectedId,
+                hoveredId,
+                anySelection,
+                Math.round((selected ? 170 : 110) * (1 - seg.t * 0.72)),
               ),
-              width: 1.2,
-            });
-          },
-        );
+            ),
+            width: selected ? 1.7 : 1.2,
+          });
+        });
       }
     }
 
@@ -377,8 +410,14 @@ export function TransitDeck({
         busRadius(zoom, d.id === selectedId || d.id === hoveredId),
       getFillColor: (d) =>
         hexToRgba(
-          lineColorForRoute(d.route, d.mode),
-          dimAlpha(d.id, selectedId, hoveredId, anySelection, 190),
+          zoom < 12.2 ? "#9eb4c4" : lineColorForRoute(d.route, d.mode),
+          dimAlpha(
+            d.id,
+            selectedId,
+            hoveredId,
+            anySelection,
+            zoom < 11.6 ? 70 : zoom < 12.6 ? 110 : 175,
+          ),
         ),
       stroked: false,
       onHover: (info: { object?: GlideVehicle; x: number; y: number }) => {
@@ -416,7 +455,7 @@ export function TransitDeck({
       updateTriggers: { getPosition: positionTrigger },
     });
 
-    const showPills = zoom >= 13.5;
+    const showPills = zoom >= 14.85;
     const labels = new TextLayer<GlideVehicle>({
       id: "sydney-route-pills",
       data: rails.filter(
@@ -424,7 +463,7 @@ export function TransitDeck({
       ),
       pickable: false,
       getPosition: (d) => [d.displayLng, d.displayLat],
-      getText: (d) => d.route,
+      getText: (d) => canonicalRouteId(d.route, d.mode),
       getSize: 9,
       getColor: [244, 239, 230, 210],
       getPixelOffset: [0, -9],
@@ -460,6 +499,7 @@ export function TransitDeck({
     zoom,
     pitch,
     anySelection,
+    timeOfDay,
   ]);
 
   return null;

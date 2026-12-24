@@ -170,13 +170,15 @@ body {
 }
 
 .inspector-card {
-  width: min(20rem, calc(100vw - 2rem));
-  background: rgba(16, 14, 12, 0.82);
-  border: 1px solid var(--bg-panel-border);
-  border-radius: 12px;
-  padding: 0.85rem 0.95rem;
-  backdrop-filter: blur(20px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  width: min(17.5rem, calc(100vw - 2rem));
+  background: rgba(12, 12, 14, 0.78);
+  border: 1px solid rgba(232, 211, 176, 0.18);
+  border-radius: 14px;
+  padding: 0.7rem 0.8rem;
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.38),
+    0 0 24px rgba(255, 176, 96, 0.08);
 }
 
 .inspector-kicker {
@@ -312,6 +314,126 @@ body {
     linear-gradient(165deg, rgba(255, 140, 60, 0.1) 0%, transparent 42%, rgba(60, 24, 8, 0.16) 100%);
   mix-blend-mode: soft-light;
   pointer-events: none;
+}
+
+.scene-grade,
+.scene-haze,
+.scene-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-grade {
+  mix-blend-mode: soft-light;
+  transition: background 1400ms ease, opacity 1400ms ease;
+}
+
+.scene-grade-day {
+  background:
+    linear-gradient(180deg, rgba(150, 186, 214, 0.18) 0%, transparent 34%, rgba(8, 16, 24, 0.22) 100%);
+}
+
+.scene-grade-dawn {
+  background:
+    linear-gradient(180deg, rgba(255, 186, 140, 0.3) 0%, rgba(80, 90, 140, 0.1) 42%, rgba(12, 16, 28, 0.32) 100%);
+}
+
+.scene-grade-golden {
+  background:
+    radial-gradient(ellipse 80% 46% at 76% 8%, rgba(255, 176, 72, 0.55) 0%, transparent 58%),
+    linear-gradient(180deg, rgba(255, 148, 64, 0.38) 0%, rgba(90, 36, 18, 0.14) 46%, rgba(28, 12, 10, 0.38) 100%);
+}
+
+.scene-grade-dusk {
+  background:
+    linear-gradient(180deg, rgba(255, 110, 80, 0.32) 0%, rgba(40, 28, 70, 0.24) 42%, rgba(6, 10, 24, 0.55) 100%);
+}
+
+.scene-grade-night {
+  background:
+    linear-gradient(180deg, rgba(8, 14, 32, 0.22) 0%, rgba(4, 8, 18, 0.38) 55%, rgba(2, 4, 10, 0.58) 100%);
+  mix-blend-mode: multiply;
+}
+
+.scene-haze {
+  background: linear-gradient(180deg, rgba(176, 196, 214, 0.28) 0%, rgba(176, 196, 214, 0.08) 18%, transparent 36%, transparent 74%, rgba(8, 12, 18, 0.28) 100%);
+}
+
+[data-weather="rain"] .scene-haze {
+  background: linear-gradient(180deg, rgba(150, 168, 186, 0.34) 0%, rgba(120, 140, 160, 0.1) 22%, transparent 40%, transparent 76%, rgba(8, 14, 22, 0.32) 100%);
+}
+
+[data-weather="cloud"] .scene-grade {
+  filter: saturate(0.78) contrast(0.94);
+}
+
+[data-time="golden"] .scene-haze,
+[data-time="dusk"] .scene-haze {
+  background: linear-gradient(180deg, rgba(255, 168, 92, 0.28) 0%, rgba(255, 140, 70, 0.08) 20%, transparent 40%, transparent 76%, rgba(20, 8, 8, 0.3) 100%);
+}
+
+[data-time="night"] .scene-haze {
+  background: linear-gradient(180deg, rgba(40, 70, 110, 0.22) 0%, transparent 24%, transparent 78%, rgba(2, 6, 14, 0.4) 100%);
+}
+
+.scene-rain {
+  background:
+    repeating-linear-gradient(
+      118deg,
+      rgba(190, 210, 230, 0.045) 0 1px,
+      transparent 1px 7px
+    );
+  animation: rain-drift 1.8s linear infinite;
+  opacity: 0.55;
+}
+
+@keyframes rain-drift {
+  from { transform: translate3d(0, -2%, 0); }
+  to { transform: translate3d(-1.5%, 2%, 0); }
+}
+
+.telemetry-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  max-width: min(42rem, calc(100vw - 7rem));
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  color: rgba(232, 220, 200, 0.78);
+}
+
+.camera-bar {
+  display: flex;
+  gap: 0.28rem;
+  max-width: calc(100vw - 1rem);
+  overflow-x: auto;
+  padding: 0.22rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 211, 176, 0.14);
+  background: rgba(12, 12, 14, 0.55);
+  backdrop-filter: blur(16px);
+  scrollbar-width: none;
+}
+
+.camera-pill {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.camera-pill-on {
+  color: var(--text-primary);
+  background: rgba(255, 176, 96, 0.16);
 }
 
 /* Stage 3 weather panel accent */
@@ -529,6 +651,9 @@ body {
 }
 
 .layer-dock-feed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   flex: 0 0 auto;
   padding: 0 0.4rem 0 0.15rem;
   font-family: var(--font-mono);
@@ -538,10 +663,46 @@ body {
   color: var(--text-muted);
 }
 
+.layer-dock-feed-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999px;
+  background: #7ddec8;
+  box-shadow: 0 0 8px rgba(125, 222, 200, 0.7);
+}
+
+.layer-dock-scroll {
+  mask-image: linear-gradient(90deg, #000 0%, #000 88%, transparent 100%);
+}
+
 @media (max-width: 639px) {
-  .layer-dock-feed {
-    display: none;
+  .camera-bar {
+    max-width: calc(100vw - 1.1rem);
   }
+  .layer-dock {
+    max-width: calc(100vw - 0.7rem);
+    padding: 0.24rem 0.28rem;
+  }
+  .layer-dock-pill,
+  .layer-dock-all {
+    padding: 0.22rem 0.4rem;
+    font-size: 0.6rem;
+  }
+  .layer-dock-feed {
+    padding-right: 0.28rem;
+    font-size: 0.54rem;
+  }
+}
+
+.maplibregl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-right,
+.cesium-viewer-bottom {
+  bottom: 3.5rem !important;
+}
+
+.cesium-viewer-bottom,
+.cesium-widget-credits {
+  opacity: 0.55;
 }
 
 .map-hover-tip {

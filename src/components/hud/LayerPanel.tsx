@@ -29,7 +29,7 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   weatherMood: true,
 };
 
-type FeedPill = "Live" | "Demo fallback" | "Needs key";
+type FeedPill = "Live" | "Demo" | "Needs key";
 
 interface LayerPanelProps {
   layers: LayerVisibility;
@@ -43,19 +43,19 @@ interface LayerPanelProps {
 }
 
 function transitPill(mode: TransitSnapshot["mode"], keyed: boolean): FeedPill {
-  if (!keyed) return "Demo fallback";
+  if (!keyed) return "Demo";
   if (mode === "live" || mode === "mixed") return "Live";
-  return "Demo fallback";
+  return "Demo";
 }
 
 function flightsPill(source: FlightSnapshot["source"]): FeedPill {
   if (source === "live") return "Live";
-  return "Demo fallback";
+  return "Demo";
 }
 
 function weatherPill(source: WeatherSnapshot["source"] | null): FeedPill {
   if (source === "live") return "Live";
-  return "Demo fallback";
+  return "Demo";
 }
 
 function pillClass(pill: FeedPill): string {
@@ -106,10 +106,10 @@ export function LayerPanel({
         </span>
         <span
           className={pillClass(
-            marine?.source === "live" ? "Live" : "Demo fallback",
+            marine?.source === "live" ? "Live" : "Demo",
           )}
         >
-          Marine · {marine?.source === "live" ? "Live" : "Demo fallback"}
+          Marine · {marine?.source === "live" ? "Live" : "Demo"}
         </span>
       </div>
 

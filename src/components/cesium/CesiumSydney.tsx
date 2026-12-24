@@ -6,7 +6,10 @@ import { subscribeCityMood } from "@/lib/cityMood";
 import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
 import { lineColorForRoute } from "@/lib/transit/colors";
 import { corridorLines } from "@/lib/transit/corridors";
+import { corridorMatchesVehicle } from "@/lib/transit/labels";
+import { offsetLngLat } from "@/lib/mapGlyphs";
 import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
+import type { CameraPreset } from "@/lib/cameraPresets";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
 import type { Aircraft } from "@/lib/flights";
@@ -28,6 +31,7 @@ interface CesiumSydneyProps {
   selectedVehicleId?: string | null;
   selectedFlightId?: string | null;
   highlightRoute?: string | null;
+  cameraPreset?: CameraPreset | null;
   onSelectSpot: (id: string) => void;
   onSelectVehicle?: (vehicle: GlideVehicle | null) => void;
   onSelectFlight?: (craft: Aircraft | null) => void;
@@ -65,6 +69,7 @@ export function CesiumSydney({
   selectedVehicleId = null,
   selectedFlightId = null,
   highlightRoute = null,
+  cameraPreset = null,
   onSelectSpot,
   onSelectVehicle,
   onSelectFlight,
@@ -169,6 +174,11 @@ export function CesiumSydney({
             roll: 0,
           },
         });
+        viewer.scene.fog.enabled = true;
+        viewer.scene.fog.density = 0.00028;
+        if (viewer.scene.skyAtmosphere) {
+          viewer.scene.skyAtmosphere.show = true;
+        }
 
         const applyMood = (mood: CityMood) => {
           if (viewer.isDestroyed()) return;
@@ -183,7 +193,11 @@ export function CesiumSydney({
             viewer.scene.skyAtmosphere.brightnessShift = look.brightnessShift;
           }
           viewer.scene.backgroundColor = Cesium.Color.fromCssColorString(
-            mood.timeOfDay === "night" ? "#050814" : "#0b1520",
+            mood.timeOfDay === "night"
+              ? "#040814"
+              : mood.timeOfDay === "golden" || mood.timeOfDay === "dusk"
+                ? "#1a0e12"
+                : "#0b1520",
           );
         };
         unsubscribe = subscribeCityMood(applyMood);
@@ -272,17 +286,28 @@ export function CesiumSydney({
       const positions = line.path.map(([lng, lat]) =>
         Cesium.Cartesian3.fromDegrees(lng, lat, line.mode === "ferry" ? 1 : 6),
       );
-      const selected = Boolean(highlightRoute && line.route === highlightRoute);
-      const dimmed = Boolean(highlightRoute && line.route !== highlightRoute);
+      const selectedVehicle = highlightRoute
+        ? vehicles.find((item) => item.route === highlightRoute)
+        : null;
+      const selected = Boolean(
+        highlightRoute &&
+          corridorMatchesVehicle(
+            line.route,
+            line.mode,
+            highlightRoute,
+            selectedVehicle?.mode ?? line.mode,
+          ),
+      );
+      const dimmed = Boolean(highlightRoute && !selected);
       const haloId = `halo:${line.id}`;
       const coreId = `line:${line.id}`;
       wanted.add(haloId);
       wanted.add(coreId);
       const haloColor = Cesium.Color.fromCssColorString(line.color).withAlpha(
-        selected ? 0.22 : dimmed ? 0.04 : 0.1,
+        selected ? 0.38 : dimmed ? 0.04 : line.mode === "bus" ? 0.06 : 0.22,
       );
       const coreColor = Cesium.Color.fromCssColorString(line.color).withAlpha(
-        selected ? 0.95 : dimmed ? 0.22 : line.mode === "bus" ? 0.42 : 0.55,
+        selected ? 0.98 : dimmed ? 0.18 : line.mode === "bus" ? 0.16 : 0.82,
       );
       const upsertLine = (
         id: string,
@@ -420,7 +445,7 @@ export function CesiumSydney({
           spot.lng,
           spot.lat,
           18,
-          selected ? 14 : 10,
+          selected ? 7 : 3.4,
           verdictColor(reachability.get(spot.id)?.verdict),
           "#fff8ee",
         );
@@ -446,19 +471,91 @@ export function CesiumSydney({
         continue;
       }
       const ferry = v.mode === "ferry";
-      upsertBillboard(
-        `veh:${v.id}`,
+      if (ferry) {
+        upsertBillboard(
+          `veh:${v.id}`,
+          v.displayLng,
+          v.displayLat,
+          2,
+          vehicleIconUrl(v.mode, lineColorForRoute(v.route, v.mode)),
+          "#ffffff",
+          v.displayBearing ?? v.bearing,
+          selected ? 12 : 8,
+          selected ? 7.5 : 5,
+          0,
+          dim,
+        );
+        continue;
+      }
+      // Ground-aligned capsules — never screen-upright pillars.
+      const heading = v.displayBearing ?? v.bearing ?? 0;
+      const halfM = selected ? 28 : 18;
+      const tail = offsetLngLat(
         v.displayLng,
         v.displayLat,
-        ferry ? 2 : 8,
-        vehicleIconUrl(v.mode, lineColorForRoute(v.route, v.mode)),
-        "#ffffff",
-        v.displayBearing ?? v.bearing,
-        ferry ? (selected ? 12 : 8) : selected ? 16 : 10,
-        ferry ? (selected ? 7.5 : 5) : selected ? 5.5 : 3.5,
-        ferry ? 0 : 90,
-        dim,
+        (heading + 180) % 360,
+        halfM,
       );
+      const nose = offsetLngLat(v.displayLng, v.displayLat, heading, halfM);
+      const capsuleId = `veh:${v.id}`;
+      wanted.add(capsuleId);
+      const positions = [
+        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 7),
+        Cesium.Cartesian3.fromDegrees(nose[0], nose[1], 7),
+      ];
+      const material = new Cesium.ColorMaterialProperty(
+        Cesium.Color.fromCssColorString(
+          lineColorForRoute(v.route, v.mode),
+        ).withAlpha(dim),
+      );
+      const existing = viewer.entities.getById(capsuleId);
+      if (existing?.polyline) {
+        existing.polyline.positions = new Cesium.ConstantProperty(positions);
+        existing.polyline.material = material;
+        existing.polyline.width = new Cesium.ConstantProperty(selected ? 5 : 3.2);
+      } else {
+        viewer.entities.add({
+          id: capsuleId,
+          polyline: {
+            positions,
+            width: selected ? 5 : 3.2,
+            material,
+            clampToGround: false,
+          },
+        });
+      }
+      const wakeTail = offsetLngLat(
+        v.displayLng,
+        v.displayLat,
+        (heading + 180) % 360,
+        selected ? 90 : 48,
+      );
+      const wakeId = `wake:${v.id}`;
+      wanted.add(wakeId);
+      const wakePositions = [
+        Cesium.Cartesian3.fromDegrees(wakeTail[0], wakeTail[1], 6),
+        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 6),
+      ];
+      const wakeMaterial = new Cesium.ColorMaterialProperty(
+        Cesium.Color.fromCssColorString(
+          lineColorForRoute(v.route, v.mode),
+        ).withAlpha(selected ? 0.55 : 0.28 * dim),
+      );
+      const existingWake = viewer.entities.getById(wakeId);
+      if (existingWake?.polyline) {
+        existingWake.polyline.positions = new Cesium.ConstantProperty(wakePositions);
+        existingWake.polyline.material = wakeMaterial;
+      } else {
+        viewer.entities.add({
+          id: wakeId,
+          polyline: {
+            positions: wakePositions,
+            width: selected ? 2.4 : 1.4,
+            material: wakeMaterial,
+            clampToGround: false,
+          },
+        });
+      }
     }
 
     if (flightsVisible) {
@@ -580,6 +677,53 @@ export function CesiumSydney({
       duration: 1.6,
     });
   }, [selectedSpotId, spots]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewer || viewer.isDestroyed() || !Cesium || !cameraPreset) return;
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(
+        cameraPreset.cesium.lng,
+        cameraPreset.cesium.lat,
+        cameraPreset.cesium.height,
+      ),
+      orientation: {
+        heading: Cesium.Math.toRadians(cameraPreset.cesium.headingDeg),
+        pitch: Cesium.Math.toRadians(cameraPreset.cesium.pitchDeg),
+        roll: 0,
+      },
+      duration: 1.8,
+    });
+  }, [cameraPreset]);
+
+  const flownVehicleId = useRef<string | null>(null);
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewer || viewer.isDestroyed() || !Cesium) return;
+    if (!selectedVehicleId) {
+      flownVehicleId.current = null;
+      return;
+    }
+    if (flownVehicleId.current === selectedVehicleId) return;
+    const vehicle = vehiclesRef.current.find((item) => item.id === selectedVehicleId);
+    if (!vehicle) return;
+    flownVehicleId.current = selectedVehicleId;
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(
+        vehicle.displayLng,
+        vehicle.displayLat,
+        720,
+      ),
+      orientation: {
+        heading: Cesium.Math.toRadians(vehicle.displayBearing ?? vehicle.bearing ?? 320),
+        pitch: Cesium.Math.toRadians(-18),
+        roll: 0,
+      },
+      duration: 1.5,
+    });
+  }, [selectedVehicleId]);
 
   return (
     <div

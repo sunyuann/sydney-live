@@ -1,6 +1,7 @@
 "use client";
 
 import { lineColorForRoute, MODE_LABELS } from "@/lib/transit/colors";
+import { cleanDestination, displayRouteName } from "@/lib/transit/labels";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { Aircraft } from "@/lib/flights";
 import { flightPhase, verticalTrend } from "@/lib/flights";
@@ -80,14 +81,18 @@ export function InspectorCard({
           />
           <div>
             <p className="inspector-kicker">{MODE_LABELS[vehicle!.mode]}</p>
-            <p className="inspector-title">{vehicle!.route}</p>
+            <p className="inspector-title">
+              {displayRouteName(vehicle!.route, vehicle!.mode)}
+            </p>
           </div>
         </div>
         <button type="button" className="inspector-close" onClick={onClose}>
           Close
         </button>
       </div>
-      <p className="inspector-meta">{vehicle!.destination}</p>
+      <p className="inspector-meta">
+        {cleanDestination(vehicle!.destination, vehicle!.route, vehicle!.mode)}
+      </p>
       <dl className="inspector-grid">
         <div>
           <dt>Heading</dt>

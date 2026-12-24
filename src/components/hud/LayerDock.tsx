@@ -96,7 +96,10 @@ export function LayerDock({
           );
         })}
       </div>
-      <span className="layer-dock-feed">{feedLabel}</span>
+      <span className="layer-dock-feed" aria-label={`Feed ${feedLabel}`}>
+        <span className="layer-dock-feed-dot" aria-hidden />
+        {feedLabel}
+      </span>
     </div>
   );
 }

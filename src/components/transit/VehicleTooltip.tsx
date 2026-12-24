@@ -1,6 +1,7 @@
 "use client";
 
 import { lineColorForRoute } from "@/lib/transit/colors";
+import { cleanDestination, displayRouteName } from "@/lib/transit/labels";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 
 interface VehicleTooltipProps {
@@ -16,7 +17,9 @@ function shortDestination(destination: string): string {
 export function VehicleTooltip({ vehicle, x, y }: VehicleTooltipProps) {
   if (!vehicle) return null;
   const color = lineColorForRoute(vehicle.route, vehicle.mode);
-  const dest = shortDestination(vehicle.destination);
+  const dest = shortDestination(
+    cleanDestination(vehicle.destination, vehicle.route, vehicle.mode),
+  );
 
   return (
     <div
@@ -29,7 +32,7 @@ export function VehicleTooltip({ vehicle, x, y }: VehicleTooltipProps) {
     >
       <span className="map-hover-dot" style={{ background: color }} aria-hidden />
       <span>
-        {vehicle.route} · {dest}
+        {displayRouteName(vehicle.route, vehicle.mode)} · {dest}
       </span>
     </div>
   );

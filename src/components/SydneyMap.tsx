@@ -47,7 +47,7 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
       pitch: SYDNEY.heroArrival.pitch,
       bearing: SYDNEY.heroArrival.bearing,
       attributionControl: false,
-      maxPitch: 65,
+      maxPitch: 80,
       dragRotate: true,
       pitchWithRotate: true,
       fadeDuration: 600,
@@ -59,7 +59,7 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
 
     map.addControl(
       new AttributionControl({ compact: true }),
-      "bottom-right",
+      "bottom-left",
     );
     map.addControl(
       new NavigationControl({ visualizePitch: false, showCompass: false }),
@@ -70,6 +70,28 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
 
     const stopClock = startCityMoodClock(30_000);
     let unsubscribe: (() => void) | undefined;
+
+    let idleTimer = 0;
+    let driftFrame = 0;
+    let userActive = false;
+    const stopDrift = () => {
+      userActive = true;
+      window.clearTimeout(idleTimer);
+      cancelAnimationFrame(driftFrame);
+      idleTimer = window.setTimeout(() => {
+        userActive = false;
+        const tick = () => {
+          if (!mapRef.current || userActive) return;
+          mapRef.current.setBearing(mapRef.current.getBearing() + 0.012);
+          driftFrame = requestAnimationFrame(tick);
+        };
+        driftFrame = requestAnimationFrame(tick);
+      }, 20000);
+    };
+    map.on("mousedown", stopDrift);
+    map.on("wheel", stopDrift);
+    map.on("touchstart", stopDrift);
+    stopDrift();
 
     map.on("load", () => {
       unsubscribe = subscribeCityMood((mood) => {
@@ -82,6 +104,8 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
     return () => {
       stopClock();
       unsubscribe?.();
+      window.clearTimeout(idleTimer);
+      cancelAnimationFrame(driftFrame);
       onReady?.(null);
       map.remove();
       mapRef.current = null;

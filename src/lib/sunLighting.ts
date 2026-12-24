@@ -48,40 +48,53 @@ export function applySunLighting(map: MapLibreMap, mood: CityMood): void {
     position: [1.35, azimuth, polar],
   });
 
-  if (golden && !wet) {
+  if (mood.timeOfDay === "night") {
     map.setSky({
-      "sky-color": "#1a1528",
-      "sky-horizon-blend": 0.82,
-      "horizon-color": "#ff9a4a",
-      "horizon-fog-blend": 0.9,
-      "fog-color": "#2a1810",
-      "fog-ground-blend": 0.55,
-      "atmosphere-blend": 0.85,
+      "sky-color": "#03060e",
+      "sky-horizon-blend": 0.62,
+      "horizon-color": wet ? "#1a2838" : "#24364c",
+      "horizon-fog-blend": 0.7,
+      "fog-color": "#071018",
+      "fog-ground-blend": 0.72,
+      "atmosphere-blend": 0.92,
     });
     return;
   }
 
-  if (golden && wet) {
+  if (mood.timeOfDay === "dusk") {
     map.setSky({
-      "sky-color": weather === "rain" ? "#1a1c24" : "#1e1a28",
-      "sky-horizon-blend": 0.78,
-      "horizon-color": weather === "rain" ? "#6a6870" : "#a08878",
-      "horizon-fog-blend": 0.88,
-      "fog-color": "#1c1c22",
-      "fog-ground-blend": 0.62,
-      "atmosphere-blend": 0.78,
+      "sky-color": "#120e22",
+      "sky-horizon-blend": 0.58,
+      "horizon-color": wet ? "#6a5060" : "#ff7a58",
+      "horizon-fog-blend": 0.62,
+      "fog-color": "#1a1220",
+      "fog-ground-blend": 0.68,
+      "atmosphere-blend": 0.94,
+    });
+    return;
+  }
+
+  if (golden || mood.timeOfDay === "dawn") {
+    map.setSky({
+      "sky-color": wet ? "#241820" : "#2a1830",
+      "sky-horizon-blend": 0.52,
+      "horizon-color": wet ? "#c48858" : "#ff9a42",
+      "horizon-fog-blend": 0.48,
+      "fog-color": wet ? "#3a281c" : "#4a2814",
+      "fog-ground-blend": 0.58,
+      "atmosphere-blend": 0.96,
     });
     return;
   }
 
   map.setSky({
-    "sky-color": wet ? "#121820" : "#0a1828",
-    "sky-horizon-blend": 0.78,
-    "horizon-color": wet ? "#2a3440" : "#1e3448",
-    "horizon-fog-blend": 0.88,
-    "fog-color": wet ? "#141a22" : "#0c1824",
-    "fog-ground-blend": 0.55,
-    "atmosphere-blend": wet ? 0.78 : 0.7,
+    "sky-color": wet ? "#1a2430" : "#163048",
+    "sky-horizon-blend": 0.6,
+    "horizon-color": wet ? "#7a8c9c" : "#8eb4cc",
+    "horizon-fog-blend": 0.55,
+    "fog-color": wet ? "#24303c" : "#1c3044",
+    "fog-ground-blend": 0.62,
+    "atmosphere-blend": wet ? 0.9 : 0.86,
   });
 }
 
