@@ -3,35 +3,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IControl, Map as MapLibreMap } from "maplibre-gl";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { IconLayer, PathLayer, TextLayer } from "@deck.gl/layers";
+import {
+  IconLayer,
+  PathLayer,
+  ScatterplotLayer,
+  TextLayer,
+} from "@deck.gl/layers";
 import type { Aircraft } from "@/lib/flights";
 import { SYD_RUNWAYS } from "@/lib/flights";
 import { iconDef, PLANE_ICON_URL } from "@/lib/mapIcons";
+import { metersPerPixel, planeSize, taperedTrail } from "@/lib/mapGlyphs";
 
 interface FlightsDeckProps {
   map: MapLibreMap | null;
   aircraft: Aircraft[];
   visible: boolean;
   selectedId?: string | null;
+  selectedVehicleId?: string | null;
   onHover: (craft: Aircraft | null, x: number, y: number) => void;
   onSelect?: (craft: Aircraft | null) => void;
 }
 
-interface Trail {
+interface TrailSeg {
   id: string;
   path: [number, number][];
-}
-
-/** Short heading-aligned contrail so trails read on first paint. */
-function headingTrail(ac: Aircraft, km = 3.8): [number, number][] {
-  const heading = ((ac.headingDeg ?? 0) * Math.PI) / 180;
-  const dLat = (Math.cos(heading) * km) / 110.54;
-  const cosLat = Math.cos((ac.lat * Math.PI) / 180);
-  const dLng = (Math.sin(heading) * km) / (111.32 * Math.max(0.2, cosLat));
-  return [
-    [ac.lng - dLng, ac.lat - dLat],
-    [ac.lng, ac.lat],
-  ];
+  color: [number, number, number, number];
 }
 
 export function FlightsDeck({
@@ -39,11 +35,11 @@ export function FlightsDeck({
   aircraft,
   visible,
   selectedId = null,
+  selectedVehicleId = null,
   onHover,
   onSelect,
 }: FlightsDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
-  const trailsRef = useRef(new Map<string, [number, number][]>());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(11);
 
@@ -51,6 +47,7 @@ export function FlightsDeck({
     () => (visible ? aircraft.filter((a) => !a.onGround) : []),
     [aircraft, visible],
   );
+  const anySelection = Boolean(selectedId || selectedVehicleId);
 
   useEffect(() => {
     if (!map) return;
@@ -75,26 +72,24 @@ export function FlightsDeck({
   useEffect(() => {
     if (!map || !overlayRef.current) return;
 
-    const trails = trailsRef.current;
-    const liveIds = new Set(data.map((a) => a.id));
+    const trailData: TrailSeg[] = [];
     for (const ac of data) {
-      const prev = trails.get(ac.id) ?? [];
-      const last = prev[prev.length - 1];
-      if (!last || last[0] !== ac.lng || last[1] !== ac.lat) {
-        trails.set(ac.id, [...prev, [ac.lng, ac.lat] as [number, number]].slice(-8));
-      }
+      const heading = ac.headingDeg ?? 0;
+      const lengthM = Math.max(7200, 86 * metersPerPixel(ac.lat, zoom));
+      const selected = ac.id === selectedId;
+      const dimmed = anySelection && !selected && ac.id !== hoveredId;
+      taperedTrail(ac.lng, ac.lat, heading, lengthM, 8).forEach((seg, i) => {
+        const fade = 0.55 * (1 - seg.t);
+        const alpha = Math.round(255 * fade * (dimmed ? 0.45 : selected ? 1.15 : 1));
+        trailData.push({
+          id: `${ac.id}:${i}`,
+          path: seg.path,
+          color: selected
+            ? [255, 236, 200, Math.min(230, alpha + 30)]
+            : [244, 238, 227, Math.min(200, alpha)],
+        });
+      });
     }
-    for (const id of [...trails.keys()]) {
-      if (!liveIds.has(id)) trails.delete(id);
-    }
-
-    const trailData: Trail[] = data.map((ac) => {
-      const history = trails.get(ac.id) ?? [];
-      return {
-        id: ac.id,
-        path: history.length >= 2 ? history : headingTrail(ac),
-      };
-    });
 
     const runways = SYD_RUNWAYS.map((path, i) => ({
       id: `rwy-${i}`,
@@ -105,18 +100,17 @@ export function FlightsDeck({
       id: "sydney-syd-runways",
       data: visible ? runways : [],
       getPath: (d) => d.path,
-      getColor: [232, 220, 196, 70],
-      getWidth: 2,
+      getColor: [232, 220, 196, 48],
+      getWidth: 1.4,
       widthUnits: "pixels",
     });
 
-    const trailLayer = new PathLayer<Trail>({
+    const trailLayer = new PathLayer<TrailSeg>({
       id: "sydney-flight-trails",
       data: trailData,
       getPath: (d) => d.path,
-      getColor: (d) =>
-        d.id === selectedId ? [255, 236, 200, 240] : [244, 232, 210, 210],
-      getWidth: (d) => (d.id === selectedId ? 3.1 : 2.3),
+      getColor: (d) => d.color,
+      getWidth: 1.2,
       widthUnits: "pixels",
       capRounded: true,
     });
@@ -128,11 +122,15 @@ export function FlightsDeck({
       billboard: true,
       sizeUnits: "pixels",
       getPosition: (d) => [d.lng, d.lat],
-      getIcon: () => iconDef(PLANE_ICON_URL),
+      getIcon: () => iconDef(PLANE_ICON_URL, 64, 64),
       getSize: (d) =>
-        d.id === selectedId || d.id === hoveredId ? 48 : 40,
+        planeSize(zoom, d.id === selectedId || d.id === hoveredId),
       getAngle: (d) => -(d.headingDeg ?? 0),
-      getColor: [255, 255, 255, 255],
+      getColor: (d) => {
+        const emphasis = d.id === selectedId || d.id === hoveredId;
+        const dimmed = anySelection && !emphasis;
+        return [255, 255, 255, dimmed ? 115 : 255];
+      },
       onHover: (info: { object?: Aircraft; x: number; y: number }) => {
         setHoveredId(info.object?.id ?? null);
         if (info.object) onHover(info.object, info.x, info.y);
@@ -141,7 +139,40 @@ export function FlightsDeck({
       onClick: (info: { object?: Aircraft }) => {
         onSelect?.(info.object ?? null);
       },
-      updateTriggers: { getSize: `${selectedId ?? ""}:${hoveredId ?? ""}` },
+      updateTriggers: {
+        getSize: `${zoom}:${selectedId ?? ""}:${hoveredId ?? ""}`,
+        getColor: `${selectedId ?? ""}:${hoveredId ?? ""}:${anySelection}`,
+      },
+    });
+
+    const nose = new ScatterplotLayer<Aircraft>({
+      id: "sydney-flight-nose",
+      data: data.filter((d) => d.id === selectedId || d.id === hoveredId),
+      getPosition: (d) => [d.lng, d.lat],
+      getRadius: 2.1,
+      radiusUnits: "pixels",
+      getFillColor: [232, 196, 122, 230],
+      stroked: false,
+      pickable: false,
+    });
+
+    const hitTargets = new ScatterplotLayer<Aircraft>({
+      id: "sydney-flight-hit",
+      data,
+      pickable: true,
+      getPosition: (d) => [d.lng, d.lat],
+      getRadius: 11,
+      radiusUnits: "pixels",
+      getFillColor: [0, 0, 0, 0],
+      stroked: false,
+      onHover: (info: { object?: Aircraft; x: number; y: number }) => {
+        setHoveredId(info.object?.id ?? null);
+        if (info.object) onHover(info.object, info.x, info.y);
+        else onHover(null, 0, 0);
+      },
+      onClick: (info: { object?: Aircraft }) => {
+        onSelect?.(info.object ?? null);
+      },
     });
 
     const showLabels = zoom >= 11.4;
@@ -154,15 +185,26 @@ export function FlightsDeck({
       getPosition: (d) => [d.lng, d.lat],
       getText: (d) => d.callsign,
       getSize: 10,
-      getColor: [244, 236, 220, 190],
-      getPixelOffset: [0, -16],
+      getColor: [244, 236, 220, 175],
+      getPixelOffset: [0, -14],
       fontFamily: "IBM Plex Mono, monospace",
     });
 
     overlayRef.current.setProps({
-      layers: [runwayLayer, trailLayer, icons, labels],
+      layers: [runwayLayer, trailLayer, icons, nose, hitTargets, labels],
     });
-  }, [data, map, onHover, onSelect, selectedId, hoveredId, visible, zoom]);
+  }, [
+    data,
+    map,
+    onHover,
+    onSelect,
+    selectedId,
+    selectedVehicleId,
+    hoveredId,
+    visible,
+    zoom,
+    anySelection,
+  ]);
 
   return null;
 }

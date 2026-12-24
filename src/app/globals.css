@@ -261,8 +261,8 @@ body {
 
 .atmosphere-vignette {
   background:
-    radial-gradient(ellipse 85% 70% at 50% 45%, transparent 40%, rgba(18, 8, 4, 0.5) 100%),
-    linear-gradient(90deg, rgba(20, 10, 6, 0.32) 0%, transparent 18%, transparent 82%, rgba(20, 10, 6, 0.32) 100%);
+    radial-gradient(ellipse 88% 74% at 50% 44%, transparent 46%, rgba(10, 8, 7, 0.42) 100%),
+    linear-gradient(90deg, rgba(12, 10, 8, 0.22) 0%, transparent 16%, transparent 84%, rgba(12, 10, 8, 0.22) 100%);
   pointer-events: none;
 }
 

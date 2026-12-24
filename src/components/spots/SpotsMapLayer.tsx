@@ -92,8 +92,8 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
-          22,
-          14,
+          16,
+          9,
         ],
         "circle-color": ["get", "color"],
         "circle-opacity": 0.28,
@@ -110,8 +110,8 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
-          8,
-          5.5,
+          6,
+          4,
         ],
         "circle-color": ["get", "color"],
         "circle-stroke-width": 1.5,

@@ -19,7 +19,7 @@ export const LANDMARK_CORE_LAYER_ID = "sydney-landmark-core";
 const BASE_PAINT: Record<string, Record<string, unknown>> = {
   background: { "background-color": "#1c1410" },
   water: {
-    "fill-color": "#2a3848",
+    "fill-color": "#1b2a38",
     "fill-opacity": 1,
   },
   waterway: {

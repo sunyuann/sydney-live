@@ -14,7 +14,7 @@ export const TRAIN_LINE_COLORS: Record<string, string> = {
 
 export const MODE_COLORS: Record<TransitMode, string> = {
   train: "#F99D1C",
-  nsw_train: "#D11F2F",
+  nsw_train: "#C45B6A",
   metro: "#168388",
   light_rail: "#E4022D",
   ferry: "#5AB031",

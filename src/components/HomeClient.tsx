@@ -225,6 +225,7 @@ export function HomeClient() {
             vehicles={feed.vehicles}
             visibility={visibility}
             selectedId={selectedVehicle?.id ?? null}
+            selectedFlightId={selectedFlight?.id ?? null}
             highlightRoute={selectedVehicle?.route ?? null}
             onHover={onHover}
             onSelect={(v) => {
@@ -237,6 +238,7 @@ export function HomeClient() {
             aircraft={flightsFeed.aircraft}
             visible={layers.flights}
             selectedId={selectedFlight?.id ?? null}
+            selectedVehicleId={selectedVehicle?.id ?? null}
             onHover={onFlightHover}
             onSelect={(a) => {
               setSelectedFlight(a);

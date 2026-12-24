@@ -8,7 +8,8 @@ export interface CorridorLine {
   route: string;
   color: string;
   path: [number, number][];
-  width: number;
+  haloWidth: number;
+  coreWidth: number;
 }
 
 export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
@@ -18,6 +19,7 @@ export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
     route: r.route,
     color: lineColorForRoute(r.route, r.mode),
     path: r.path,
-    width: r.mode === "bus" ? 1.4 : r.mode === "ferry" ? 2.2 : 2.8,
+    haloWidth: r.mode === "bus" ? 3 : 3.6,
+    coreWidth: r.mode === "bus" ? 1 : r.mode === "ferry" ? 1.2 : 1.35,
   }));
 }
