@@ -51,7 +51,7 @@ body {
   font-size: 7px !important;
   line-height: 1.2 !important;
   padding: 0 0.28rem !important;
-  opacity: 0.4;
+  opacity: 0.55;
   backdrop-filter: blur(4px);
   transition: opacity 160ms ease;
 }
@@ -897,6 +897,10 @@ body {
   bottom: 3.15rem !important;
 }
 
+.maplibregl-ctrl-bottom-left {
+  bottom: 3.4rem !important;
+}
+
 .cesium-viewer-bottom,
 .cesium-widget-credits,
 .sydney-cesium-credits {
@@ -909,7 +913,7 @@ body {
   align-items: center;
   justify-content: flex-end;
   gap: 0.2rem;
-  color: rgba(244, 239, 230, 0.5) !important;
+  color: rgba(244, 239, 230, 0.78) !important;
   font-size: 6px !important;
   line-height: 1 !important;
   font-weight: 400 !important;
@@ -917,8 +921,17 @@ body {
   text-align: right;
   white-space: nowrap;
   text-shadow: none !important;
-  opacity: 0.30;
   transition: opacity 160ms ease, color 160ms ease;
+}
+
+.cesium-viewer-bottom {
+  opacity: 0.42;
+}
+
+.cesium-viewer-bottom .cesium-widget-credits,
+.cesium-viewer-bottom .cesium-widget-credits:hover,
+.cesium-viewer-bottom .cesium-widget-credits:focus-within {
+  opacity: 1 !important;
 }
 
 .cesium-viewer-bottom .cesium-credit-textContainer,
@@ -946,7 +959,7 @@ body {
   line-height: 1 !important;
   font-weight: 400 !important;
   letter-spacing: 0 !important;
-  color: rgba(244, 239, 230, 0.5) !important;
+  color: rgba(244, 239, 230, 0.78) !important;
 }
 
 .cesium-credit-logoContainer img,
@@ -959,12 +972,15 @@ body {
 }
 
 .cesium-viewer-bottom:hover,
-.cesium-viewer-bottom:focus-within,
+.cesium-viewer-bottom:focus-within {
+  opacity: 0.92;
+  color: rgba(244, 239, 230, 0.95) !important;
+}
+
 .cesium-widget-credits:hover,
 .cesium-widget-credits:focus-within,
 .sydney-cesium-credits:hover,
 .sydney-cesium-credits:focus-within {
-  opacity: 0.92;
   color: rgba(244, 239, 230, 0.95) !important;
 }
 
