@@ -7,6 +7,7 @@ import type {
   TimeOfDay,
   WeatherCondition,
   WeatherNow,
+  SunsetNow,
   NetworkHealth,
 } from "./types";
 
@@ -150,11 +151,12 @@ export interface GetCityMoodOptions {
   weatherNow?: WeatherNow | null;
   networkHealth?: NetworkHealth;
   sunsetScore?: number | null;
+  sunsetNow?: SunsetNow | null;
 }
 
 /**
  * Snapshot of Sydney's atmospheric mood.
- * Stage 2: networkHealth from transit. Stage 3: weather / weatherNow from Open-Meteo.
+ * Stage 2: networkHealth. Stage 3: weather. Stage 4: sunsetScore / sunsetNow.
  */
 export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
   const at = options.at ?? new Date();
@@ -171,6 +173,7 @@ export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
   const weatherNow = options.weatherNow ?? null;
   const weather: WeatherCondition =
     options.weather ?? weatherNow?.condition ?? "clear";
+  const sunsetNow = options.sunsetNow ?? null;
 
   return {
     at,
@@ -181,7 +184,8 @@ export function getCityMood(options: GetCityMoodOptions = {}): CityMood {
     solarAzimuthDeg,
     weather,
     weatherNow,
-    sunsetScore: options.sunsetScore ?? null,
+    sunsetScore: options.sunsetScore ?? sunsetNow?.score ?? null,
+    sunsetNow,
     networkHealth: options.networkHealth ?? "demo",
     atmosphere: atmosphereFor(timeOfDay, solarElevationDeg, weather),
   };

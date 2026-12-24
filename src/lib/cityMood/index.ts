@@ -13,5 +13,7 @@ export type {
   WeatherCondition,
   WeatherPlaceholder,
   WeatherNow,
+  SunsetNow,
+  SunsetGrade,
   NetworkHealth,
 } from "./types";
