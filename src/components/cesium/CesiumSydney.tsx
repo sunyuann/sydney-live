@@ -8,14 +8,17 @@ import {
   TILESET_GRADE_FRAGMENT,
   tilesetGradeForMood,
 } from "@/lib/cesium/tilesetGrade";
-import { syncCorridorOverlay } from "@/lib/cesium/corridorOverlay";
 import {
-  spotEllipsoidM,
-  sydneyEllipsoidHeight,
-  vehicleEllipsoidM,
-} from "@/lib/cesium/heights";
+  corridorHudStrokes,
+  drawCorridorHud,
+  runwayHudStrokes,
+  type WakeHudStroke,
+} from "@/lib/cesium/corridorOverlay";
+import { spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
 import { lineColorForRoute } from "@/lib/transit/colors";
-import { corridorLines, densifyCorridorPath } from "@/lib/transit/corridors";
+import { CORRIDOR_ATTRIBUTION, corridorLines } from "@/lib/transit/corridors";
+import { distanceMeters } from "@/lib/transit/kinematics";
+import type { TimeOfDay } from "@/lib/cityMood";
 import { PLANE_ICON_URL, vehicleIconUrl } from "@/lib/mapIcons";
 import type { CameraPreset } from "@/lib/cameraPresets";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
@@ -49,10 +52,6 @@ interface CesiumSydneyProps {
 }
 
 type CesiumNS = typeof import("cesium");
-
-function densifyRunway(path: [number, number][]): [number, number][] {
-  return densifyCorridorPath(path, 80);
-}
 
 function verdictColor(verdict: SpotReachability["verdict"] | undefined): string {
   switch (verdict) {
@@ -90,11 +89,11 @@ export function CesiumSydney({
   onFailed,
 }: CesiumSydneyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewerRef = useRef<import("cesium").Viewer | null>(null);
   const cesiumRef = useRef<CesiumNS | null>(null);
-  const corridorsRef = useRef<import("cesium").PointPrimitiveCollection | null>(
-    null,
-  );
+  const moodRef = useRef<TimeOfDay>("day");
+  const wakesRef = useRef(new Map<string, [number, number, number][]>());
   const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(
     null,
   );
@@ -109,7 +108,6 @@ export function CesiumSydney({
   const spotsVisibleRef = useRef(spotsVisible);
   const selectedRef = useRef(selectedSpotId);
   const weatherRef = useRef(weatherMoodEnabled);
-  const trailsRef = useRef(new Map<string, [number, number, number][]>());
   const hoverVRef = useRef(onHoverVehicle);
   const hoverFRef = useRef(onHoverFlight);
   const selectRef = useRef(onSelectSpot);
@@ -138,6 +136,7 @@ export function CesiumSydney({
     if (!el) return;
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
+    const wakes = wakesRef.current;
 
     (async () => {
       try {
@@ -169,6 +168,9 @@ export function CesiumSydney({
           "style",
           "opacity:0.55;font-size:10px;",
         );
+        viewer.creditDisplay.addStaticCredit(
+          new Cesium.Credit(CORRIDOR_ATTRIBUTION, true),
+        );
         viewerRef.current = viewer;
 
         const tileset = await Cesium.createGooglePhotorealistic3DTileset({
@@ -176,9 +178,6 @@ export function CesiumSydney({
         });
         if (cancelled || viewer.isDestroyed()) return;
         viewer.scene.primitives.add(tileset);
-        const corridorOverlay = new Cesium.PointPrimitiveCollection();
-        viewer.scene.primitives.add(corridorOverlay);
-        corridorsRef.current = corridorOverlay;
         setViewerReady(true);
 
         const gradeShader = new Cesium.CustomShader({
@@ -215,6 +214,7 @@ export function CesiumSydney({
 
         const applyMood = (mood: CityMood) => {
           if (viewer.isDestroyed()) return;
+          moodRef.current = mood.timeOfDay;
           viewer.clock.currentTime = Cesium.JulianDate.fromDate(mood.at);
           const look = cesiumLookForMood(mood);
           viewer.scene.fog.enabled = look.fogEnabled;
@@ -322,7 +322,7 @@ export function CesiumSydney({
       const viewer = viewerRef.current;
       if (viewer && !viewer.isDestroyed()) viewer.destroy();
       viewerRef.current = null;
-      corridorsRef.current = null;
+      wakes.clear();
       setViewerReady(false);
     };
     // Token is the only init input; live layers sync in the next effect.
@@ -335,18 +335,6 @@ export function CesiumSydney({
     if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium) return;
 
     const wanted = new Set<string>();
-
-    const overlay = corridorsRef.current;
-    if (overlay) {
-      const selectedVehicle = highlightRoute
-        ? vehicles.find((item) => item.route === highlightRoute)
-        : null;
-      syncCorridorOverlay(Cesium, overlay, corridorLines(visibility), {
-        highlightRoute,
-        highlightMode: selectedVehicle?.mode ?? null,
-      });
-      viewer.scene.primitives.raiseToTop(overlay);
-    }
 
     const upsertBillboard = (
       id: string,
@@ -434,24 +422,6 @@ export function CesiumSydney({
       });
     };
 
-    if (flightsVisible) {
-      SYD_RUNWAYS.forEach((path, i) => {
-        const dense = path.length >= 2 ? densifyRunway(path) : path;
-        dense.forEach(([lng, lat], j) => {
-          upsertPoint(
-            `rwy:${i}:${j}`,
-            lng,
-            lat,
-            sydneyEllipsoidHeight(6),
-            3.2,
-            "#e8dcc4",
-            "none",
-            0.7,
-          );
-        });
-      });
-    }
-
     if (spotsVisible) {
       for (const spot of spots) {
         const selected = spot.id === selectedSpotId;
@@ -535,51 +505,13 @@ export function CesiumSydney({
     }
 
     if (flightsVisible) {
-      const liveIds = new Set<string>();
       for (const a of aircraft) {
         if (a.onGround) continue;
-        liveIds.add(a.id);
-        const height = Math.max(40, a.altitudeM);
-        const prev = trailsRef.current.get(a.id) ?? [];
-        const last = prev[prev.length - 1];
-        const moved = !last || last[0] !== a.lng || last[1] !== a.lat;
-        const point: [number, number, number] = [a.lng, a.lat, height];
-        const next: [number, number, number][] = moved
-          ? [...prev, point].slice(-8)
-          : prev;
-        trailsRef.current.set(a.id, next);
-        const heading = ((a.headingDeg ?? 0) * Math.PI) / 180;
-        const km = 8.4;
-        const dLat = (Math.cos(heading) * km) / 110.54;
-        const dLng =
-          (Math.sin(heading) * km) /
-          (111.32 * Math.max(0.2, Math.cos((a.lat * Math.PI) / 180)));
-        const trail: [number, number, number][] =
-          next.length >= 2
-            ? next
-            : [
-                [a.lng - dLng, a.lat - dLat, height],
-                [a.lng, a.lat, height],
-              ];
-        if (trail.length >= 2) {
-          trail.forEach(([lng, lat, h], index) => {
-            upsertPoint(
-              `trl:${a.id}:${index}`,
-              lng,
-              lat,
-              h,
-              a.id === selectedFlightId ? 3.4 : 2.4,
-              a.id === selectedFlightId ? "#ffe8c0" : "#e8e0d2",
-              "none",
-              a.id === selectedFlightId ? 0.8 : 0.5,
-            );
-          });
-        }
         upsertBillboard(
           `flt:${a.id}`,
           a.lng,
           a.lat,
-          height,
+          Math.max(40, a.altitudeM),
           PLANE_ICON_URL,
           "#F4EEE3",
           a.headingDeg,
@@ -589,11 +521,6 @@ export function CesiumSydney({
           anySelection && a.id !== selectedFlightId ? 0.45 : 1,
         );
       }
-      for (const id of [...trailsRef.current.keys()]) {
-        if (!liveIds.has(id)) trailsRef.current.delete(id);
-      }
-    } else {
-      trailsRef.current.clear();
     }
 
     const stale: string[] = [];
@@ -613,7 +540,6 @@ export function CesiumSydney({
     weatherMoodEnabled,
     selectedVehicleId,
     selectedFlightId,
-    highlightRoute,
     viewerReady,
   ]);
 
@@ -690,12 +616,131 @@ export function CesiumSydney({
     });
   }, [selectedVehicleId]);
 
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    const canvas = canvasRef.current;
+    if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium || !canvas) {
+      return;
+    }
+
+    const remember = (
+      id: string,
+      lng: number,
+      lat: number,
+      height: number,
+    ) => {
+      const prev = wakesRef.current.get(id) ?? [];
+      const last = prev[prev.length - 1];
+      if (
+        last &&
+        distanceMeters(last[0], last[1], lng, lat) < 12 &&
+        Math.abs(last[2] - height) < 8
+      ) {
+        return;
+      }
+      const point: [number, number, number] = [lng, lat, height];
+      wakesRef.current.set(id, [...prev, point].slice(-16));
+    };
+
+    const paint = () => {
+      if (viewer.isDestroyed()) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const live = new Set<string>();
+      const wakes: WakeHudStroke[] = [];
+      const visibilityNow = visibilityRef.current;
+      for (const vehicle of vehiclesRef.current) {
+        if (vehicle.mode === "bus" || !visibilityNow[vehicle.mode as TransitMode]) {
+          continue;
+        }
+        live.add(vehicle.id);
+        remember(
+          vehicle.id,
+          vehicle.displayLng,
+          vehicle.displayLat,
+          vehicleEllipsoidM(vehicle.mode as TransitMode),
+        );
+        const points = wakesRef.current.get(vehicle.id) ?? [];
+        if (points.length >= 2) {
+          wakes.push({
+            color: lineColorForRoute(vehicle.route, vehicle.mode),
+            points,
+            selected: vehicle.id === selectedVehicleId,
+          });
+        }
+      }
+      if (flightsVisibleRef.current) {
+        for (const craft of aircraftRef.current) {
+          if (craft.onGround) continue;
+          const id = `flt:${craft.id}`;
+          live.add(id);
+          remember(id, craft.lng, craft.lat, Math.max(40, craft.altitudeM));
+          const points = wakesRef.current.get(id) ?? [];
+          if (points.length >= 2) {
+            wakes.push({
+              color: "#f0e6d4",
+              points,
+              selected: craft.id === selectedFlightId,
+            });
+          }
+        }
+      }
+      for (const id of [...wakesRef.current.keys()]) {
+        if (!live.has(id)) wakesRef.current.delete(id);
+      }
+
+      const strokes = corridorHudStrokes(corridorLines(visibilityNow), {
+        highlightRoute,
+        highlightMode:
+          vehiclesRef.current.find((item) => item.route === highlightRoute)
+            ?.mode ?? null,
+        timeOfDay: moodRef.current,
+      });
+      drawCorridorHud(
+        Cesium,
+        viewer.scene,
+        ctx,
+        [
+          ...strokes,
+          ...(flightsVisibleRef.current ? runwayHudStrokes(SYD_RUNWAYS) : []),
+        ],
+        wakes,
+      );
+    };
+
+    viewer.scene.postRender.addEventListener(paint);
+    paint();
+    return () => {
+      if (!viewer.isDestroyed()) {
+        viewer.scene.postRender.removeEventListener(paint);
+      }
+    };
+  }, [viewerReady, highlightRoute, selectedVehicleId, selectedFlightId]);
+
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 h-full w-full"
-      role="img"
-      aria-label="Photorealistic 3D view of Sydney"
-    />
+    <div className="absolute inset-0 h-full w-full">
+      <div
+        ref={containerRef}
+        className="absolute inset-0 h-full w-full"
+        role="img"
+        aria-label="Photorealistic 3D view of Sydney"
+      />
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden
+      />
+    </div>
   );
 }

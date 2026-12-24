@@ -1,4 +1,4 @@
-import { DEMO_ROUTES } from "./paths";
+import shapes from "./corridorShapes.json";
 import { lineColorForRoute } from "./colors";
 import { distanceMeters } from "./kinematics";
 import type { ModeVisibility, TransitMode } from "./types";
@@ -13,19 +13,48 @@ export interface CorridorLine {
   coreWidth: number;
 }
 
-export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
-  return DEMO_ROUTES.filter((r) => visibility[r.mode]).map((r) => ({
-    id: r.id,
-    mode: r.mode,
-    route: r.route,
-    color: lineColorForRoute(r.route, r.mode),
-    path: r.path,
-    haloWidth: r.mode === "bus" ? 2.0 : r.mode === "ferry" ? 5.8 : 6.2,
-    coreWidth: r.mode === "bus" ? 0.65 : r.mode === "ferry" ? 1.7 : 2.05,
-  }));
+interface CorridorShapeFile {
+  source: string;
+  license: string;
+  shapes: {
+    id: string;
+    mode: TransitMode;
+    route: string;
+    paths: [number, number][][];
+  }[];
 }
 
-/** Insert vertices so 3D ribbons don't chord through hills or long harbour spans. */
+const CORRIDOR_SHAPES = shapes as CorridorShapeFile;
+
+/** ODbL attribution for the bundled OpenStreetMap corridor geometry. */
+export const CORRIDOR_ATTRIBUTION = "Corridors © OpenStreetMap contributors";
+
+/**
+ * Real simplified rail, metro, light-rail, and ferry corridors.
+ * Bus routes stay off this layer: live buses are markers only.
+ * Lines without bundled geometry are omitted rather than drawn as straight spokes.
+ */
+export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
+  const lines: CorridorLine[] = [];
+  for (const shape of CORRIDOR_SHAPES.shapes) {
+    if (shape.mode === "bus" || !visibility[shape.mode]) continue;
+    shape.paths.forEach((path, index) => {
+      if (path.length < 2) return;
+      lines.push({
+        id: `${shape.id}:${index}`,
+        mode: shape.mode,
+        route: shape.route,
+        color: lineColorForRoute(shape.route, shape.mode),
+        path,
+        haloWidth: shape.mode === "ferry" ? 3.2 : 3.5,
+        coreWidth: shape.mode === "ferry" ? 1.3 : 1.45,
+      });
+    });
+  }
+  return lines;
+}
+
+/** Insert vertices so long runway or demo segments stay evenly sampled. */
 export function densifyCorridorPath(
   path: [number, number][],
   maxSegM = 90,

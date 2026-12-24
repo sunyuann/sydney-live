@@ -5,9 +5,11 @@ import { parseGtfsRtVehicleFeed } from "./tfnsw";
 import { corridorRibbonEllipsoidM, sydneyEllipsoidHeight } from "../cesium/heights";
 import { corridorLines, densifyCorridorPath } from "./corridors";
 import {
-  corridorOverlaySamples,
-  corridorSampleStepM,
+  corridorHudStrokes,
+  corridorInk,
+  splitProjectedRuns,
 } from "../cesium/corridorOverlay";
+import { distanceMeters } from "./kinematics";
 import { DEFAULT_MODE_VISIBILITY } from "./types";
 
 const require = createRequire(import.meta.url);
@@ -143,29 +145,77 @@ describe("3D corridor heights", () => {
     assert.deepEqual(dense[dense.length - 1], path[1]);
   });
 
-  it("samples ferry ribbons as always-on-top harbour points", () => {
+  it("draws real ferry corridors and keeps bus spokes off the network", () => {
     const ferries = corridorLines({
       ...DEFAULT_MODE_VISIBILITY,
       train: false,
       nsw_train: false,
       metro: false,
       light_rail: false,
-      bus: false,
+      bus: true,
       ferry: true,
     });
-    const samples = corridorOverlaySamples(ferries);
     assert.ok(ferries.length > 0);
-    assert.ok(samples.length > ferries.length);
-    assert.ok(samples.every((sample) => sample.height > 27));
-    assert.ok(samples.every((sample) => sample.coreAlpha > 0.9));
-    assert.equal(corridorSampleStepM("ferry"), 18);
-    const harbour = samples.some(
-      (sample) =>
-        sample.lng > 151.2 &&
-        sample.lng < 151.29 &&
-        sample.lat > -33.87 &&
-        sample.lat < -33.79,
+    assert.ok(ferries.every((line) => line.mode === "ferry"));
+    assert.ok(ferries.every((line) => line.path.length >= 2));
+    const strokes = corridorHudStrokes(ferries, { timeOfDay: "day" });
+    assert.ok(strokes.every((stroke) => stroke.height > 27));
+    assert.ok(strokes.every((stroke) => stroke.coreAlpha <= 0.6));
+    assert.ok(strokes.every((stroke) => stroke.coreWidth <= 2.5));
+
+    const f1 = ferries.find((line) => line.route === "F1");
+    assert.ok(f1);
+    assert.ok(f1.path.length > 8);
+    const operaHouse: [number, number] = [151.2153, -33.8568];
+    const closest = Math.min(
+      ...f1.path.map((point) =>
+        distanceMeters(point[0], point[1], operaHouse[0], operaHouse[1]),
+      ),
     );
-    assert.equal(harbour, true);
+    assert.ok(closest > 180);
+
+    const trains = corridorLines({
+      ...DEFAULT_MODE_VISIBILITY,
+      ferry: false,
+      bus: false,
+      metro: false,
+      light_rail: false,
+      nsw_train: false,
+      train: true,
+    });
+    const bridge = trains.some((line) =>
+      line.path.some(
+        (point) =>
+          point[0] > 151.205 &&
+          point[0] < 151.216 &&
+          point[1] > -33.853 &&
+          point[1] < -33.847,
+      ),
+    );
+    assert.equal(bridge, true);
+    assert.equal(
+      corridorLines({ ...DEFAULT_MODE_VISIBILITY, bus: true }).some(
+        (line) => line.mode === "bus",
+      ),
+      false,
+    );
+  });
+
+  it("keeps projected corridor strokes continuous between camera clips", () => {
+    const runs = splitProjectedRuns([
+      { x: 10, y: 10 },
+      { x: 40, y: 18 },
+      { x: 80, y: 22 },
+      null,
+      { x: 120, y: 30 },
+      { x: 160, y: 36 },
+    ]);
+    assert.equal(runs.length, 2);
+    assert.equal(runs[0]?.length, 3);
+    assert.equal(runs[1]?.length, 2);
+    assert.ok(corridorInk("night").core > corridorInk("day").core);
+    assert.ok(corridorInk("day").core >= 0.35);
+    assert.ok(corridorInk("night").core <= 0.6);
+    assert.ok(corridorInk("golden").core < corridorInk("night").core);
   });
 });
