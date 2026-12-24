@@ -21,6 +21,13 @@ function ferrySvg(color: string): string {
   </svg>`;
 }
 
+function busSvg(color: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="7.2" fill="${color}" stroke="#10141a" stroke-opacity="0.7" stroke-width="1.6"/>
+    <circle cx="12" cy="12" r="2.4" fill="#f4efe6" fill-opacity="0.55"/>
+  </svg>`;
+}
+
 function planeSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
     <path d="M32 4.2
@@ -58,7 +65,9 @@ export function vehicleIconUrl(
   const svg =
     mode === "ferry"
       ? ferrySvg(color)
-      : capsuleSvg(color, mode === "metro");
+      : mode === "bus"
+        ? busSvg(color)
+        : capsuleSvg(color, mode === "metro");
   const url = svgUrl(svg);
   cache.set(key, url);
   return url;

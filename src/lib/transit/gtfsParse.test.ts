@@ -3,7 +3,12 @@ import { describe, it } from "node:test";
 import { createRequire } from "node:module";
 import { parseGtfsRtVehicleFeed } from "./tfnsw";
 import { corridorRibbonEllipsoidM, sydneyEllipsoidHeight } from "../cesium/heights";
-import { densifyCorridorPath } from "./corridors";
+import { corridorLines, densifyCorridorPath } from "./corridors";
+import {
+  corridorOverlaySamples,
+  corridorSampleStepM,
+} from "../cesium/corridorOverlay";
+import { DEFAULT_MODE_VISIBILITY } from "./types";
 
 const require = createRequire(import.meta.url);
 const loaded = require("gtfs-realtime-bindings") as {
@@ -136,5 +141,31 @@ describe("3D corridor heights", () => {
     assert.ok(dense.length > path.length);
     assert.deepEqual(dense[0], path[0]);
     assert.deepEqual(dense[dense.length - 1], path[1]);
+  });
+
+  it("samples ferry ribbons as always-on-top harbour points", () => {
+    const ferries = corridorLines({
+      ...DEFAULT_MODE_VISIBILITY,
+      train: false,
+      nsw_train: false,
+      metro: false,
+      light_rail: false,
+      bus: false,
+      ferry: true,
+    });
+    const samples = corridorOverlaySamples(ferries);
+    assert.ok(ferries.length > 0);
+    assert.ok(samples.length > ferries.length);
+    assert.ok(samples.every((sample) => sample.height > 27));
+    assert.ok(samples.every((sample) => sample.coreAlpha > 0.9));
+    assert.equal(corridorSampleStepM("ferry"), 18);
+    const harbour = samples.some(
+      (sample) =>
+        sample.lng > 151.2 &&
+        sample.lng < 151.29 &&
+        sample.lat > -33.87 &&
+        sample.lat < -33.79,
+    );
+    assert.equal(harbour, true);
   });
 });
