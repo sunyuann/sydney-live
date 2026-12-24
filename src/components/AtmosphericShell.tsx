@@ -109,9 +109,9 @@ export function AtmosphericShell({
           ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <BrandMark className="mt-0.5 h-8 w-8 shrink-0" />
-          <div>
+          <div className="min-w-0">
             <p className="brand-wordmark">
               Sydney <span>Live</span>
             </p>
@@ -131,17 +131,28 @@ export function AtmosphericShell({
             </div>
           </div>
         </div>
-        {viewSlot}
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {viewSlot}
+          {catchSlot && (
+            <button
+              type="button"
+              className="hud-drawer-toggle pointer-events-auto w-auto max-w-[10.5rem] sm:hidden"
+              onClick={() => setCatchOpen((v) => !v)}
+            >
+              {catchOpen ? "Hide sunset" : "Catch sunset"}
+            </button>
+          )}
+        </div>
       </header>
 
       {cameraSlot && (
-        <div className="absolute left-1/2 top-[7.3rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[5.2rem]">
+        <div className="absolute left-1/2 top-[8.6rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[5.2rem]">
           {cameraSlot}
         </div>
       )}
 
       <aside
-        className={`hud-dock absolute bottom-[5.4rem] left-3 flex max-h-[min(42vh,380px)] w-[min(18.5rem,calc(100vw-1.5rem))] flex-col gap-1.5 overflow-y-auto sm:left-7 ${
+        className={`hud-dock absolute bottom-[6.8rem] left-3 flex max-h-[min(42vh,380px)] w-[min(18.5rem,calc(100vw-1.5rem))] flex-col gap-1.5 overflow-y-auto sm:left-7 ${
           ready ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
         }`}
       >
@@ -173,13 +184,13 @@ export function AtmosphericShell({
         <>
           <button
             type="button"
-            className="hud-drawer-toggle pointer-events-auto absolute top-[4.5rem] right-3 z-20 w-auto max-w-[10.5rem] sm:top-[5.1rem] sm:right-7"
+            className="hud-drawer-toggle pointer-events-auto absolute top-[5.1rem] right-7 z-20 hidden w-auto max-w-[10.5rem] sm:block"
             onClick={() => setCatchOpen((v) => !v)}
           >
             {catchOpen ? "Hide sunset" : "Catch sunset"}
           </button>
           {catchOpen && (
-            <div className="pointer-events-auto absolute top-[6.6rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:left-auto sm:right-7 sm:w-[20rem]">
+            <div className="pointer-events-auto absolute top-[11.4rem] right-3 left-3 z-20 max-h-[38vh] overflow-y-auto sm:top-[6.6rem] sm:left-auto sm:right-7 sm:w-[20rem]">
               {catchSlot}
             </div>
           )}
@@ -187,7 +198,7 @@ export function AtmosphericShell({
       )}
 
       {inspectorSlot && (
-        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[5.2rem] sm:left-auto sm:right-7 sm:top-auto">
+        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[6.6rem] sm:left-auto sm:right-7 sm:top-auto">
           {inspectorSlot}
         </div>
       )}

@@ -19,7 +19,7 @@ export function corridorLines(visibility: ModeVisibility): CorridorLine[] {
     route: r.route,
     color: lineColorForRoute(r.route, r.mode),
     path: r.path,
-    haloWidth: r.mode === "bus" ? 2.2 : r.mode === "ferry" ? 5.2 : 5.6,
-    coreWidth: r.mode === "bus" ? 0.7 : r.mode === "ferry" ? 1.55 : 1.85,
+    haloWidth: r.mode === "bus" ? 2.0 : r.mode === "ferry" ? 5.8 : 6.2,
+    coreWidth: r.mode === "bus" ? 0.65 : r.mode === "ferry" ? 1.7 : 2.05,
   }));
 }

@@ -16,7 +16,7 @@ function capsuleSvg(color: string, specular: boolean): string {
 
 function ferrySvg(color: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="20" viewBox="0 0 32 20">
-    <path d="M16 1.4 C18.6 5.2 24.8 11.4 25.4 14.2 C25.8 16.4 22.4 18.4 16 18.4 C9.6 18.4 6.2 16.4 6.6 14.2 C7.2 11.4 13.4 5.2 16 1.4 Z" fill="${color}"/>
+    <path d="M16 1.4 C18.6 5.2 24.8 11.4 25.4 14.2 C25.8 16.4 22.4 18.4 16 18.4 C9.6 18.4 6.2 16.4 6.6 14.2 C7.2 11.4 13.4 5.2 16 1.4 Z" fill="${color}" stroke="#100e0c" stroke-opacity="0.72" stroke-width="1.35" stroke-linejoin="round"/>
     <path d="M16 4.2 L16 15.6" stroke="#f4efe6" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/>
   </svg>`;
 }

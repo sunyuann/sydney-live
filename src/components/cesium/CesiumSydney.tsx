@@ -4,6 +4,10 @@ import { useEffect, useRef } from "react";
 import type { CityMood } from "@/lib/cityMood";
 import { subscribeCityMood } from "@/lib/cityMood";
 import { cesiumLookForMood } from "@/lib/cesium/atmosphere";
+import {
+  TILESET_GRADE_FRAGMENT,
+  tilesetGradeForMood,
+} from "@/lib/cesium/tilesetGrade";
 import { lineColorForRoute } from "@/lib/transit/colors";
 import { corridorLines } from "@/lib/transit/corridors";
 import { corridorMatchesVehicle } from "@/lib/transit/labels";
@@ -161,6 +165,19 @@ export function CesiumSydney({
         if (cancelled || viewer.isDestroyed()) return;
         viewer.scene.primitives.add(tileset);
 
+        const gradeShader = new Cesium.CustomShader({
+          lightingModel: Cesium.LightingModel.UNLIT,
+          uniforms: {
+            u_exposure: { type: Cesium.UniformType.FLOAT, value: 1 },
+            u_warm: { type: Cesium.UniformType.FLOAT, value: 0 },
+            u_night: { type: Cesium.UniformType.FLOAT, value: 0 },
+            u_dusk: { type: Cesium.UniformType.FLOAT, value: 0 },
+            u_saturation: { type: Cesium.UniformType.FLOAT, value: 1 },
+          },
+          fragmentShaderText: TILESET_GRADE_FRAGMENT,
+        });
+        tileset.customShader = gradeShader;
+
         const hero = SYDNEY.cesiumHero;
         viewer.camera.setView({
           destination: Cesium.Cartesian3.fromDegrees(
@@ -199,6 +216,12 @@ export function CesiumSydney({
                 ? "#1a0e12"
                 : "#0b1520",
           );
+          const grade = tilesetGradeForMood(mood);
+          gradeShader.setUniform("u_exposure", grade.exposure);
+          gradeShader.setUniform("u_warm", grade.warm);
+          gradeShader.setUniform("u_night", grade.night);
+          gradeShader.setUniform("u_dusk", grade.dusk);
+          gradeShader.setUniform("u_saturation", grade.saturation);
         };
         unsubscribe = subscribeCityMood(applyMood);
 
@@ -218,8 +241,15 @@ export function CesiumSydney({
               return;
             }
             canvas.style.cursor = "pointer";
-            if (id.startsWith("veh:")) {
-              const v = vehiclesRef.current.find((item) => `veh:${item.id}` === id);
+            const vehicleKey = id.startsWith("veh:")
+              ? id.slice(4)
+              : id.startsWith("rim:")
+                ? id.slice(4)
+                : id.startsWith("ferryhalo:")
+                  ? id.slice(10)
+                  : null;
+            if (vehicleKey) {
+              const v = vehiclesRef.current.find((item) => item.id === vehicleKey);
               hoverFRef.current(null, 0, 0);
               hoverVRef.current(v ?? null, x, y);
               return;
@@ -243,8 +273,15 @@ export function CesiumSydney({
               selectRef.current(id.slice(5));
               return;
             }
-            if (id?.startsWith("veh:")) {
-              const v = vehiclesRef.current.find((item) => `veh:${item.id}` === id);
+            const vehicleKey = id?.startsWith("veh:")
+              ? id.slice(4)
+              : id?.startsWith("rim:")
+                ? id.slice(4)
+                : id?.startsWith("ferryhalo:")
+                  ? id.slice(10)
+                  : null;
+            if (vehicleKey) {
+              const v = vehiclesRef.current.find((item) => item.id === vehicleKey);
               selectVRef.current?.(v ?? null);
               return;
             }
@@ -283,8 +320,10 @@ export function CesiumSydney({
 
     const corridors = corridorLines(visibility);
     for (const line of corridors) {
+      const ribbonHeight =
+        line.mode === "ferry" ? 16 : line.mode === "bus" ? 12 : 22;
       const positions = line.path.map(([lng, lat]) =>
-        Cesium.Cartesian3.fromDegrees(lng, lat, line.mode === "ferry" ? 1 : 6),
+        Cesium.Cartesian3.fromDegrees(lng, lat, ribbonHeight),
       );
       const selectedVehicle = highlightRoute
         ? vehicles.find((item) => item.route === highlightRoute)
@@ -304,21 +343,24 @@ export function CesiumSydney({
       wanted.add(haloId);
       wanted.add(coreId);
       const haloColor = Cesium.Color.fromCssColorString(line.color).withAlpha(
-        selected ? 0.38 : dimmed ? 0.04 : line.mode === "bus" ? 0.06 : 0.22,
+        selected ? 0.46 : dimmed ? 0.05 : line.mode === "bus" ? 0.05 : 0.32,
       );
       const coreColor = Cesium.Color.fromCssColorString(line.color).withAlpha(
-        selected ? 0.98 : dimmed ? 0.18 : line.mode === "bus" ? 0.16 : 0.82,
+        selected ? 0.98 : dimmed ? 0.2 : line.mode === "bus" ? 0.14 : 0.92,
       );
       const upsertLine = (
         id: string,
         width: number,
-        color: import("cesium").Color,
+        material: import("cesium").MaterialProperty | import("cesium").Color,
       ) => {
         const existing = viewer.entities.getById(id);
-        const material = new Cesium.ColorMaterialProperty(color);
+        const resolved =
+          material instanceof Cesium.Color
+            ? new Cesium.ColorMaterialProperty(material)
+            : material;
         if (existing?.polyline) {
           existing.polyline.positions = new Cesium.ConstantProperty(positions);
-          existing.polyline.material = material;
+          existing.polyline.material = resolved;
           existing.polyline.width = new Cesium.ConstantProperty(width);
           return;
         }
@@ -327,13 +369,26 @@ export function CesiumSydney({
           polyline: {
             positions,
             width,
-            material,
+            material: resolved,
             clampToGround: false,
           },
         });
       };
-      upsertLine(haloId, line.haloWidth, haloColor);
-      upsertLine(coreId, line.coreWidth, coreColor);
+      upsertLine(
+        haloId,
+        line.mode === "bus" ? line.haloWidth : line.haloWidth + 1.4,
+        haloColor,
+      );
+      upsertLine(
+        coreId,
+        line.mode === "bus" ? line.coreWidth : line.coreWidth + 0.35,
+        line.mode === "bus"
+          ? coreColor
+          : new Cesium.PolylineGlowMaterialProperty({
+              color: coreColor,
+              glowPower: selected ? 0.22 : 0.14,
+            }),
+      );
     }
 
     if (flightsVisible) {
@@ -444,8 +499,8 @@ export function CesiumSydney({
           `spot:${spot.id}`,
           spot.lng,
           spot.lat,
-          18,
-          selected ? 7 : 3.4,
+          24,
+          selected ? 7 : 3.6,
           verdictColor(reachability.get(spot.id)?.verdict),
           "#fff8ee",
         );
@@ -458,30 +513,51 @@ export function CesiumSydney({
       const selected = v.id === selectedVehicleId;
       const dim = anySelection && !selected ? 0.45 : 1;
       if (v.mode === "bus") {
+        const busId = `veh:${v.id}`;
         upsertPoint(
-          `veh:${v.id}`,
+          busId,
           v.displayLng,
           v.displayLat,
-          6,
-          selected ? 5.2 : 4,
+          10,
+          selected ? 4.4 : 2.7,
           lineColorForRoute(v.route, v.mode),
-          "none",
-          dim,
+          "#10141a",
+          dim * 0.62,
         );
+        const bus = viewer.entities.getById(busId);
+        if (bus?.point) {
+          bus.point.scaleByDistance = new Cesium.ConstantProperty(
+            new Cesium.NearFarScalar(900, 1.12, 7200, 0.42),
+          );
+          bus.point.translucencyByDistance = new Cesium.ConstantProperty(
+            new Cesium.NearFarScalar(900, 0.82, 7800, 0.28),
+          );
+          bus.point.outlineWidth = new Cesium.ConstantProperty(1.1);
+        }
         continue;
       }
       const ferry = v.mode === "ferry";
       if (ferry) {
+        upsertPoint(
+          `ferryhalo:${v.id}`,
+          v.displayLng,
+          v.displayLat,
+          8,
+          selected ? 11 : 8.2,
+          "#0b1016",
+          "none",
+          0.55 * dim,
+        );
         upsertBillboard(
           `veh:${v.id}`,
           v.displayLng,
           v.displayLat,
-          2,
+          9,
           vehicleIconUrl(v.mode, lineColorForRoute(v.route, v.mode)),
           "#ffffff",
           v.displayBearing ?? v.bearing,
-          selected ? 12 : 8,
-          selected ? 7.5 : 5,
+          selected ? 16 : 12,
+          selected ? 10 : 7.4,
           0,
           dim,
         );
@@ -489,7 +565,7 @@ export function CesiumSydney({
       }
       // Ground-aligned capsules — never screen-upright pillars.
       const heading = v.displayBearing ?? v.bearing ?? 0;
-      const halfM = selected ? 28 : 18;
+      const halfM = selected ? 34 : 24;
       const tail = offsetLngLat(
         v.displayLng,
         v.displayLat,
@@ -498,27 +574,48 @@ export function CesiumSydney({
       );
       const nose = offsetLngLat(v.displayLng, v.displayLat, heading, halfM);
       const capsuleId = `veh:${v.id}`;
+      const rimId = `rim:${v.id}`;
       wanted.add(capsuleId);
+      wanted.add(rimId);
       const positions = [
-        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 7),
-        Cesium.Cartesian3.fromDegrees(nose[0], nose[1], 7),
+        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 22),
+        Cesium.Cartesian3.fromDegrees(nose[0], nose[1], 22),
       ];
       const material = new Cesium.ColorMaterialProperty(
         Cesium.Color.fromCssColorString(
           lineColorForRoute(v.route, v.mode),
         ).withAlpha(dim),
       );
+      const rimMaterial = new Cesium.ColorMaterialProperty(
+        Cesium.Color.fromCssColorString("#0b1016").withAlpha(0.72 * dim),
+      );
+      const existingRim = viewer.entities.getById(rimId);
+      if (existingRim?.polyline) {
+        existingRim.polyline.positions = new Cesium.ConstantProperty(positions);
+        existingRim.polyline.material = rimMaterial;
+        existingRim.polyline.width = new Cesium.ConstantProperty(selected ? 8.2 : 6.1);
+      } else {
+        viewer.entities.add({
+          id: rimId,
+          polyline: {
+            positions,
+            width: selected ? 8.2 : 6.1,
+            material: rimMaterial,
+            clampToGround: false,
+          },
+        });
+      }
       const existing = viewer.entities.getById(capsuleId);
       if (existing?.polyline) {
         existing.polyline.positions = new Cesium.ConstantProperty(positions);
         existing.polyline.material = material;
-        existing.polyline.width = new Cesium.ConstantProperty(selected ? 5 : 3.2);
+        existing.polyline.width = new Cesium.ConstantProperty(selected ? 6.2 : 4.4);
       } else {
         viewer.entities.add({
           id: capsuleId,
           polyline: {
             positions,
-            width: selected ? 5 : 3.2,
+            width: selected ? 6.2 : 4.4,
             material,
             clampToGround: false,
           },
@@ -533,8 +630,8 @@ export function CesiumSydney({
       const wakeId = `wake:${v.id}`;
       wanted.add(wakeId);
       const wakePositions = [
-        Cesium.Cartesian3.fromDegrees(wakeTail[0], wakeTail[1], 6),
-        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 6),
+        Cesium.Cartesian3.fromDegrees(wakeTail[0], wakeTail[1], 20),
+        Cesium.Cartesian3.fromDegrees(tail[0], tail[1], 20),
       ];
       const wakeMaterial = new Cesium.ColorMaterialProperty(
         Cesium.Color.fromCssColorString(

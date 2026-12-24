@@ -27,13 +27,18 @@ export const SYDNEY = {
     bearing: -32,
     duration: 4200,
   },
-  /** Cesium camera looking NW across the harbour toward the CBD / North Shore. */
+  /**
+   * Cesium hero over Cremorne / Neutral Bay looking SW at Opera House,
+   * Harbour Bridge, Circular Quay, and the CBD skyline.
+   * Heading/pitch are filled from CAMERA_PRESETS[0] at runtime via look-at math;
+   * these numbers match that pose for first paint.
+   */
   cesiumHero: {
-    lng: 151.236,
-    lat: -33.868,
-    height: 1450,
-    headingDeg: 322,
-    pitchDeg: -11,
+    lng: 151.2418,
+    lat: -33.8456,
+    height: 1620,
+    headingDeg: 240.59,
+    pitchDeg: -26.22,
   },
   timezone: "Australia/Sydney",
 } as const;

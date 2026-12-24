@@ -35,7 +35,7 @@ const PILLS: {
   { key: "ferries", label: "Ferries", countKey: "ferries", color: MODE_COLORS.ferry },
   { key: "buses", label: "Buses", countKey: "buses", color: MODE_COLORS.bus },
   { key: "flights", label: "Flights", countKey: "flights", color: "#F4EEE3" },
-  { key: "sunsetSpots", label: "Sunset", countKey: "sunset", color: "#E8D3B0" },
+  { key: "sunsetSpots", label: "Sunset", countKey: "sunset", color: "#FFC56A" },
 ];
 
 export function formatDockCount(n: number): string {
@@ -63,38 +63,41 @@ export function LayerDock({
       >
         All
       </button>
-      <div className="layer-dock-scroll">
-        {PILLS.map((pill) => {
-          const on = layers[pill.key];
-          return (
-            <button
-              key={pill.key}
-              type="button"
-              className={`layer-dock-pill ${on ? "layer-dock-pill-on" : "layer-dock-pill-off"}`}
-              aria-pressed={on}
-              onClick={() => onToggle(pill.key)}
-              style={
-                on
-                  ? {
-                      borderColor: `${pill.color}99`,
-                      boxShadow: `0 0 0 1px ${pill.color}33, 0 0 14px ${pill.color}22`,
-                    }
-                  : undefined
-              }
-            >
-              <span
-                className="layer-dock-dot"
-                style={{
-                  background: on ? pill.color : "#5c564e",
-                  boxShadow: on ? `0 0 8px ${pill.color}` : "none",
-                }}
-                aria-hidden
-              />
-              <span>{pill.label}</span>
-              <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
-            </button>
-          );
-        })}
+      <div className="layer-dock-scroll-wrap">
+        <div className="layer-dock-scroll">
+          {PILLS.map((pill) => {
+            const on = layers[pill.key];
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                className={`layer-dock-pill ${on ? "layer-dock-pill-on" : "layer-dock-pill-off"}`}
+                aria-pressed={on}
+                onClick={() => onToggle(pill.key)}
+                style={
+                  on
+                    ? {
+                        borderColor: `${pill.color}99`,
+                        boxShadow: `0 0 0 1px ${pill.color}33, 0 0 14px ${pill.color}22`,
+                      }
+                    : undefined
+                }
+              >
+                <span
+                  className="layer-dock-dot"
+                  style={{
+                    background: on ? pill.color : "#5c564e",
+                    boxShadow: on ? `0 0 8px ${pill.color}` : "none",
+                  }}
+                  aria-hidden
+                />
+                <span>{pill.label}</span>
+                <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="layer-dock-fade" aria-hidden />
       </div>
       <span className="layer-dock-feed" aria-label={`Feed ${feedLabel}`}>
         <span className="layer-dock-feed-dot" aria-hidden />
