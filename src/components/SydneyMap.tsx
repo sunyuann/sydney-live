@@ -21,6 +21,7 @@ import {
 } from "@/lib/cityMood";
 import { applySunLighting } from "@/lib/sunLighting";
 import { applyMapAtmosphere } from "@/lib/mapAtmosphere";
+import { rainviewerTileUrl, type RadarSnapshot } from "@/lib/radar/select";
 
 function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
   applySunLighting(map, mood);
@@ -30,9 +31,16 @@ function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
 interface SydneyMapProps {
   className?: string;
   onReady?: (map: MapLibreMapType | null) => void;
+  radarOn?: boolean;
+  radar?: RadarSnapshot | null;
 }
 
-export function SydneyMap({ className, onReady }: SydneyMapProps) {
+export function SydneyMap({
+  className,
+  onReady,
+  radarOn = false,
+  radar = null,
+}: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
 
@@ -52,6 +60,21 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
       pitchWithRotate: true,
       fadeDuration: 600,
     });
+
+    const fillMissingImage = (id: string) => {
+      try {
+        if (map.hasImage(id)) return;
+        map.addImage(id, {
+          width: 1,
+          height: 1,
+          data: new Uint8Array([0, 0, 0, 0]),
+        });
+      } catch {
+        /* style may not be ready yet */
+      }
+    };
+    map.on("styleimagemissing", (event) => fillMissingImage(event.id));
+    map.on("styledata", () => fillMissingImage("wood-pattern"));
 
     map.dragPan.enable();
     map.scrollZoom.setZoomRate(1 / 220);
@@ -111,6 +134,46 @@ export function SydneyMap({ className, onReady }: SydneyMapProps) {
       mapRef.current = null;
     };
   }, [onReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const sourceId = "rainviewer-radar";
+    const layerId = "rainviewer-radar-layer";
+    const clear = () => {
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      if (map.getSource(sourceId)) map.removeSource(sourceId);
+    };
+    if (!radarOn || !radar?.latest) {
+      if (map.isStyleLoaded()) clear();
+      return;
+    }
+    const apply = () => {
+      clear();
+      map.addSource(sourceId, {
+        type: "raster",
+        tiles: [rainviewerTileUrl(radar.host, radar.latest!.path)],
+        tileSize: 256,
+        maxzoom: radar.maxZoom,
+        attribution: radar.attribution,
+      });
+      map.addLayer({
+        id: layerId,
+        type: "raster",
+        source: sourceId,
+        paint: { "raster-opacity": 0.38 },
+      });
+    };
+    if (map.isStyleLoaded()) apply();
+    else map.once("load", apply);
+    return () => {
+      try {
+        clear();
+      } catch {
+        /* map may already be gone */
+      }
+    };
+  }, [radarOn, radar, onReady]);
 
   return (
     <div

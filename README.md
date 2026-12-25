@@ -9,7 +9,7 @@ Stage 4: sunset predictor (score + cloud-layer reason).
 Stage 5: **Catch the sunset** (curated spots + PT reachability).  
 Stage 6: **whole-of-Sydney live 3D** (CesiumJS photoreal + flights + marine + time-of-day preview).  
 Stage 7: **focused views** — Live, Sky, Roads, Coast, City.  
-Trails / sound come later.
+Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, Fort Denison tides, RainViewer radar, modelled harbour tide curve, smooth motion, and anti-lag caching.
 
 ## Run locally
 
@@ -41,6 +41,12 @@ No keys required.
 - `/api/parkride` — TfNSW Park&Ride occupancy
 - `/api/air` — Air Quality NSW hourly PM2.5
 - `/api/rfs` — NSW RFS incidents near Sydney
+- `/api/uv` — ARPANSA real-time Sydney UV (keyless)
+- `/api/tides` — BoM Fort Denison tide predictions (keyless)
+- `/api/radar` — RainViewer past-2h radar frames (keyless, max zoom 7)
+- `/api/sharks` — NSW SharkSmart detections; Coast renders only recent Sydney records
+- `/api/transit/delays` — TfNSW GTFS-RT trip updates (`TFNSW_API_KEY`)
+- `/api/transit/departures?hub=` — TfNSW Trip Planner departure board (`TFNSW_API_KEY`)
 
 Without `NEXT_PUBLIC_CESIUM_ION_TOKEN` the MapLibre city shell stays the default. The 3D toggle stays available and explains that photoreal mode lights up once the token is set — never a blank canvas.
 
@@ -103,6 +109,17 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Coast: marine card, Beachwatch markers, Open Waters harbour ships (off by default in Live)
 - City: service alerts, Park&Ride, air quality, RFS summary
 - Public feeds return `{ source: "live" | "unavailable" }` instead of throwing
+
+## Stage 8 features
+
+- Sky / Coast: live ARPANSA UV badge with graceful offline fallback
+- Vehicle inspector: delay badge and next-stop ETA when trip updates match
+- Opt-in hub pins and a compact departures board
+- Soft delay rings only for services ≥5 min late, plus a City on-time / delayed count
+- Coast: Fort Denison high/low tides, modelled water temp, Open-Meteo tide sparkline
+- Sky: off-by-default RainViewer radar overlay (past frames only, max zoom 7)
+- Smooth vehicle / flight / ship interpolation, restrained trails, rain streaks
+- Shared server cache with coalescing and stale-while-revalidate
 
 ## Scripts
 

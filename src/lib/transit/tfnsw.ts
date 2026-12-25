@@ -199,6 +199,7 @@ export async function parseGtfsRtVehicleFeed(
       speedKmh: speedMissing ? null : rawSpeed,
       delaySec,
       updatedAt: v?.timestamp ? Number(v.timestamp) * 1000 : now,
+      tripId: v?.trip?.tripId ?? entity.id ?? null,
     });
   }
 
@@ -230,7 +231,7 @@ async function fetchTfNswUrl(
       Accept: "application/x-google-protobuf",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) {
     throw new TfNswHttpError(url, res.status);
@@ -310,7 +311,7 @@ export async function fetchTfNswAlerts(apiKey: string): Promise<ArrayBuffer> {
       Accept: "application/x-google-protobuf",
     },
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) {
     throw new Error(`TfNSW alerts → HTTP ${res.status}`);

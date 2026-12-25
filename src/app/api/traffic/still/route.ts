@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     }
     const res = await fetch(href, {
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(8_000),
       headers: {
         Accept: "image/jpeg,image/*;q=0.8",
         Referer: "https://www.livetraffic.com/",

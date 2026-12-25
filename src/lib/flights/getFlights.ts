@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { serverCache } from "@/lib/serverCache";
 import { inSydneyBbox } from "@/lib/sydney";
 import { fetchAdsbLol } from "./adsb";
 import { buildDemoFlights } from "./demo";
@@ -28,6 +29,22 @@ function bumpBudget(now: number): void {
 }
 
 export async function getFlightSnapshot(): Promise<FlightSnapshot> {
+  return serverCache
+    .load("flights:sydney", {
+      ttlMs: BASE_TTL_MS,
+      staleTtlMs: 15 * 60_000,
+      timeoutMs: 8_000,
+      fetcher: () => loadFlightSnapshot(),
+    })
+    .then((loaded) =>
+      loaded.stale
+        ? { ...loaded.value, source: loaded.value.source === "live" ? "stale" : loaded.value.source }
+        : loaded.value,
+    )
+    .catch(async () => loadFlightSnapshot());
+}
+
+async function loadFlightSnapshot(): Promise<FlightSnapshot> {
   const now = Date.now();
   bumpBudget(now);
 

@@ -4,6 +4,10 @@ import type { SkyForecast } from "@/lib/sky";
 import { formatSkyClock } from "@/lib/sky";
 import type { TimePreviewState } from "@/lib/timePreview";
 import { skyPreviewMinutes } from "@/lib/sky";
+import type { UvSnapshot } from "@/lib/uv/getUv";
+import type { RadarSnapshot } from "@/lib/radar/select";
+import { UvReadout } from "./UvReadout";
+import { FeedDegraded } from "@/components/FeedDegraded";
 
 interface SkyPanelProps {
   sky: SkyForecast | null;
@@ -11,6 +15,12 @@ interface SkyPanelProps {
   error: string | null;
   timePreview: TimePreviewState;
   onPreview: (next: TimePreviewState) => void;
+  uv?: UvSnapshot | null;
+  radar?: RadarSnapshot | null;
+  radarOn?: boolean;
+  onToggleRadar?: () => void;
+  radarIn3d?: boolean;
+  onSwitchTo2d?: () => void;
 }
 
 function gradeTone(grade: string): string {
@@ -26,6 +36,12 @@ export function SkyPanel({
   error,
   timePreview,
   onPreview,
+  uv = null,
+  radar = null,
+  radarOn = false,
+  onToggleRadar,
+  radarIn3d = false,
+  onSwitchTo2d,
 }: SkyPanelProps) {
   const windows = sky?.featuredSunset ?? sky?.today;
   const chips = [
@@ -41,14 +57,48 @@ export function SkyPanel({
     <div className="glass-panel sunset-panel pointer-events-auto w-full px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-3">
         <span className="hud-kicker">Sky</span>
-        <span className="font-[family-name:var(--font-mono)] text-[0.62rem] uppercase tracking-wider text-[var(--text-muted)]">
-          {loading && !sky ? "…" : sky?.source === "live" ? "Open-Meteo" : "Windows only"}
+        <span className="flex items-center gap-2">
+          {onToggleRadar && (
+            <button
+              type="button"
+              className={`transit-chip ${radarOn ? "transit-chip-on" : "transit-chip-off"}`}
+              aria-pressed={radarOn}
+              onClick={onToggleRadar}
+            >
+              Radar
+            </button>
+          )}
+          <span className="font-[family-name:var(--font-mono)] text-[0.62rem] uppercase tracking-wider text-[var(--text-muted)]">
+            {loading && !sky ? "…" : sky?.source === "live" ? "Open-Meteo" : "Windows only"}
+          </span>
         </span>
       </div>
 
       {error && !sky && (
-        <p className="mt-2 text-[0.7rem] text-[#ff8a7a]">{error}</p>
+        <p className="mt-2 text-[0.7rem] text-[var(--text-muted)]">
+          <FeedDegraded unavailable />
+        </p>
       )}
+      <div className="mt-2">
+        <UvReadout uv={uv} />
+        {radarOn && (
+          <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.56rem] text-[var(--text-muted)]">
+            {radar?.source === "live"
+              ? `Past-2h radar · max zoom ${radar.maxZoom} · ${radar.attribution}`
+              : "Radar unavailable"}
+            {radarIn3d ? " · draped over 3D" : ""}
+          </p>
+        )}
+        {radarOn && radarIn3d && onSwitchTo2d && (
+          <button
+            type="button"
+            className="transit-chip transit-chip-off mt-1.5"
+            onClick={onSwitchTo2d}
+          >
+            Switch to 2D
+          </button>
+        )}
+      </div>
 
       {sky && (
         <>

@@ -37,7 +37,7 @@ function altitudeM(ac: AdsbAircraft): { altitudeM: number; onGround: boolean } {
 export async function fetchAdsbLol(): Promise<Aircraft[]> {
   const res = await fetch(ADSB_URL, {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
     headers: { Accept: "application/json" },
   });
   if (res.status === 429) {

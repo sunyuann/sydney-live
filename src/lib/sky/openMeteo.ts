@@ -112,7 +112,7 @@ export async function fetchOpenMeteoSky(
 
   const res = await fetch(url.toString(), {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Open-Meteo sky HTTP ${res.status}`);
   const data = (await res.json()) as { current?: CurrentBlock; hourly?: HourlyBlock };

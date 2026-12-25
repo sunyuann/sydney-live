@@ -1,4 +1,5 @@
 import { TtlCache } from "@/lib/cache";
+import { coalesce } from "@/lib/serverCache";
 import { normalizeAirQuality, type AirSnapshot } from "./normalize";
 
 const cache = new TtlCache<AirSnapshot>(15 * 60_000);
@@ -6,6 +7,10 @@ const OBS_URL = "https://data.airquality.nsw.gov.au/api/Data/get_Observations";
 const SITES_URL = "https://data.airquality.nsw.gov.au/api/Data/get_SiteDetails";
 
 export async function getAirSnapshot(): Promise<AirSnapshot> {
+  return coalesce("air:nsw", loadAirSnapshot);
+}
+
+async function loadAirSnapshot(): Promise<AirSnapshot> {
   const hit = cache.get();
   if (hit) return hit;
   try {
@@ -15,11 +20,11 @@ export async function getAirSnapshot(): Promise<AirSnapshot> {
         headers: { "Content-Type": "application/json" },
         body: "",
         cache: "no-store",
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(8_000),
       }),
       fetch(SITES_URL, {
         cache: "no-store",
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(8_000),
       }),
     ]);
     if (!obsRes.ok) throw new Error(`Air Quality NSW HTTP ${obsRes.status}`);

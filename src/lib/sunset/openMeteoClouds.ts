@@ -101,7 +101,7 @@ export async function fetchOpenMeteoSunset(
 
   const res = await fetch(url.toString(), {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Open-Meteo clouds HTTP ${res.status}`);
 

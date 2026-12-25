@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { FocusView } from "@/lib/focusView";
+import { RainCanvas } from "@/components/overlays/RainCanvas";
 import { BrandMark } from "@/components/brand/BrandMark";
 import {
   subscribeCityMood,
@@ -123,6 +124,7 @@ export function AtmosphericShell({
       <div className={`scene-grade scene-grade-${time}`} aria-hidden />
       <div className="scene-haze" aria-hidden />
       {weather === "rain" && <div className="scene-rain" aria-hidden />}
+      <RainCanvas active={weather === "rain"} />
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
 
       <header

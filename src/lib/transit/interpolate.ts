@@ -1,3 +1,7 @@
+import {
+  interpolateFix,
+  lerpHeading,
+} from "@/lib/motion/interpolate";
 import type { Vehicle } from "./types";
 
 export interface GlideVehicle extends Vehicle {
@@ -14,9 +18,11 @@ interface Track {
   durationMs: number;
 }
 
+const MAX_JUMP_M = 1800;
+
 /**
- * Smooth glide between polled positions. Avoids jumps/flicker by lerping
- * each vehicle from its previous snapshot toward the latest.
+ * Smooth glide between polled positions. Dead-reckons from heading/speed,
+ * then lerps toward the latest fix. Large stale jumps snap instead of overshooting.
  */
 export class VehicleGlider {
   private tracks = new Map<string, Track>();
@@ -40,13 +46,13 @@ export class VehicleGlider {
         });
         continue;
       }
-      // Start lerp from current display position
       const t = Math.min(1, (at - prev.startedAt) / prev.durationMs);
+      const sampled = this.sampleTrack(prev, at);
       const cur: Vehicle = {
         ...prev.to,
-        lng: prev.from.lng + (prev.to.lng - prev.from.lng) * t,
-        lat: prev.from.lat + (prev.to.lat - prev.from.lat) * t,
-        bearing: lerpBearing(prev.from.bearing, prev.to.bearing, t),
+        lng: sampled.lng,
+        lat: sampled.lat,
+        bearing: sampled.bearing,
       };
       this.tracks.set(v.id, {
         from: cur,
@@ -54,8 +60,8 @@ export class VehicleGlider {
         startedAt: at,
         durationMs: this.durationMs,
       });
+      void t;
     }
-    // Drop vehicles that disappeared
     for (const id of this.tracks.keys()) {
       if (!seen.has(id)) this.tracks.delete(id);
     }
@@ -64,20 +70,15 @@ export class VehicleGlider {
   sample(at = performance.now()): GlideVehicle[] {
     const out: GlideVehicle[] = [];
     for (const track of this.tracks.values()) {
-      const t = easeInOut(
-        Math.min(1, (at - track.startedAt) / track.durationMs),
-      );
-      const lng = track.from.lng + (track.to.lng - track.from.lng) * t;
-      const lat = track.from.lat + (track.to.lat - track.from.lat) * t;
-      const bearing = lerpBearing(track.from.bearing, track.to.bearing, t);
+      const sampled = this.sampleTrack(track, at);
       out.push({
         ...track.to,
-        lng,
-        lat,
-        bearing,
-        displayLng: lng,
-        displayLat: lat,
-        displayBearing: bearing,
+        lng: sampled.lng,
+        lat: sampled.lat,
+        bearing: sampled.bearing,
+        displayLng: sampled.lng,
+        displayLat: sampled.lat,
+        displayBearing: sampled.bearing,
       });
     }
     return out;
@@ -86,20 +87,37 @@ export class VehicleGlider {
   clear(): void {
     this.tracks.clear();
   }
-}
 
-function easeInOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
-
-function lerpBearing(
-  a: number | null,
-  b: number | null,
-  t: number,
-): number | null {
-  if (a == null && b == null) return null;
-  if (a == null) return b;
-  if (b == null) return a;
-  const diff = ((b - a + 540) % 360) - 180;
-  return (a + diff * t + 360) % 360;
+  private sampleTrack(
+    track: Track,
+    at: number,
+  ): { lng: number; lat: number; bearing: number | null } {
+    const elapsedMs = Math.max(0, at - track.startedAt);
+    const t = Math.min(1, elapsedMs / track.durationMs);
+    const fromSpeed =
+      track.from.speedKmh != null ? track.from.speedKmh / 3.6 : null;
+    const toSpeed = track.to.speedKmh != null ? track.to.speedKmh / 3.6 : null;
+    const fix = interpolateFix(
+      {
+        lng: track.from.lng,
+        lat: track.from.lat,
+        headingDeg: track.from.bearing,
+        speedMps: fromSpeed,
+      },
+      {
+        lng: track.to.lng,
+        lat: track.to.lat,
+        headingDeg: track.to.bearing,
+        speedMps: toSpeed,
+      },
+      t,
+      elapsedMs / 1000,
+      MAX_JUMP_M,
+    );
+    return {
+      lng: fix.lng,
+      lat: fix.lat,
+      bearing: lerpHeading(track.from.bearing, track.to.bearing, t),
+    };
+  }
 }

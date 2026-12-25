@@ -22,6 +22,14 @@ import { RoadsPanel } from "@/components/roads/RoadsPanel";
 import { CityServicesPanel } from "@/components/city/CityServicesPanel";
 import { VesselCard } from "@/components/vessels/VesselCard";
 import { FocusOverlayDeck } from "@/components/overlays/FocusOverlayDeck";
+import { HubBoard } from "@/components/transit/HubBoard";
+import type { UvSnapshot } from "@/lib/uv/getUv";
+import type { TideSnapshot } from "@/lib/tides/getTides";
+import type { SharkSnapshot } from "@/lib/sharks/getSharks";
+import type { RadarSnapshot } from "@/lib/radar/select";
+import type { DepartureBoard } from "@/lib/transit/departures";
+import type { TransitHub } from "@/lib/hubs";
+import { delaySummary } from "@/lib/transit/delays";
 import { CAMERA_PRESETS, type CameraPreset } from "@/lib/cameraPresets";
 import {
   DEFAULT_LAYER_VISIBILITY,
@@ -168,21 +176,54 @@ export function HomeClient() {
   const [selectedHazard, setSelectedHazard] = useState<TrafficHazard | null>(null);
   const [selectedBeach, setSelectedBeach] = useState<BeachSite | null>(null);
   const [coastShips, setCoastShips] = useState(true);
+  const [radarOn, setRadarOn] = useState(false);
+  const [cityHubs, setCityHubs] = useState(false);
+  const [selectedHub, setSelectedHub] = useState<TransitHub | null>(null);
+  const [prefetchReady, setPrefetchReady] = useState(false);
 
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
   const sunsetFeed = useSunsetFeed(true);
   const flightsFeed = useFlightsFeed(layers.flights);
   const marineFeed = useMarineFeed(true);
-  const skyFeed = useJsonFeed<SkyForecast>("/api/sky", true, 8 * 60_000);
+  const skyFeed = useJsonFeed<SkyForecast>(
+    "/api/sky",
+    focusView === "sky" || prefetchReady,
+    8 * 60_000,
+  );
+  const uvFeed = useJsonFeed<UvSnapshot>(
+    "/api/uv",
+    focusView === "sky" || focusView === "coast" || prefetchReady,
+    10 * 60_000,
+  );
+  const tideFeed = useJsonFeed<TideSnapshot>(
+    "/api/tides",
+    focusView === "coast" || prefetchReady,
+    30 * 60_000,
+  );
+  const sharkFeed = useJsonFeed<SharkSnapshot>(
+    "/api/sharks",
+    focusView === "coast" || prefetchReady,
+    15 * 60_000,
+  );
+  const radarFeed = useJsonFeed<RadarSnapshot>(
+    "/api/radar",
+    (focusView === "sky" && radarOn) || prefetchReady,
+    5 * 60_000,
+  );
+  const departureFeed = useJsonFeed<DepartureBoard>(
+    selectedHub ? `/api/transit/departures?hub=${selectedHub.id}` : "/api/transit/departures?hub=central",
+    Boolean(selectedHub),
+    20_000,
+  );
   const trafficFeed = useJsonFeed<TrafficSnapshot>(
     "/api/traffic",
-    focusView === "roads",
+    focusView === "roads" || prefetchReady,
     90_000,
   );
   const beachFeed = useJsonFeed<BeachSnapshot>(
     "/api/beaches",
-    focusView === "coast",
+    focusView === "coast" || prefetchReady,
     10 * 60_000,
   );
   const vesselFeed = useJsonFeed<VesselSnapshot>(
@@ -192,18 +233,22 @@ export function HomeClient() {
   );
   const alertsFeed = useJsonFeed<AlertsSnapshot>(
     "/api/alerts",
-    focusView === "city",
+    focusView === "city" || prefetchReady,
     45_000,
   );
   const parkFeed = useJsonFeed<ParkRideSnapshot>(
     "/api/parkride",
-    focusView === "city",
+    focusView === "city" || prefetchReady,
     90_000,
   );
-  const airFeed = useJsonFeed<AirSnapshot>("/api/air", focusView === "city", 15 * 60_000);
+  const airFeed = useJsonFeed<AirSnapshot>(
+    "/api/air",
+    focusView === "city" || prefetchReady,
+    15 * 60_000,
+  );
   const rfsFeed = useJsonFeed<RfsSnapshot>(
     "/api/rfs",
-    focusView === "city",
+    focusView === "city" || prefetchReady,
     2 * 60_000,
   );
   const skyEvent =
@@ -239,6 +284,11 @@ export function HomeClient() {
   useEffect(() => {
     const id = window.setInterval(() => setClockMs(Date.now()), 1000);
     return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setPrefetchReady(true), 2200);
+    return () => window.clearTimeout(id);
   }, []);
 
   const displayAt = useMemo(
@@ -281,6 +331,9 @@ export function HomeClient() {
     return dedupeAgainstFerries(vesselFeed.data?.vessels ?? [], ferries);
   }, [feed.vehicles, vesselFeed.data]);
   const skySpotsVisible = focusView === "sky" || sunsetSpotsVisible;
+  const hubsVisible =
+    (focusView === "live" && layers.hubs) || (focusView === "city" && cityHubs);
+  const delays = useMemo(() => delaySummary(feed.vehicles), [feed.vehicles]);
   const headerScore =
     focusView === "sky"
       ? skyEvent === "sunrise"
@@ -428,6 +481,21 @@ export function HomeClient() {
           highlightRoute={selectedVehicle?.route ?? hover.vehicle?.route ?? null}
           highlightMode={selectedVehicle?.mode ?? hover.vehicle?.mode ?? null}
           linesVisible={layers.lines}
+          radarOn={focusView === "sky" && radarOn}
+          radar={radarFeed.data}
+          hubsVisible={hubsVisible}
+          sharks={
+            focusView === "coast" && sharkFeed.data?.render
+              ? sharkFeed.data.detections
+              : []
+          }
+          onSelectHub={(hub) => {
+            setSelectedHub(hub);
+            if (hub) {
+              setSelectedVehicle(null);
+              setSelectedFlight(null);
+            }
+          }}
           cameraPreset={cameraPreset}
           onSelectVehicle={(v) => {
             setSelectedVehicle(v);
@@ -447,7 +515,12 @@ export function HomeClient() {
         />
       ) : (
         <>
-          <SydneyMap className="absolute inset-0 h-full w-full" onReady={setMap} />
+          <SydneyMap
+            className="absolute inset-0 h-full w-full"
+            onReady={setMap}
+            radarOn={focusView === "sky" && radarOn}
+            radar={radarFeed.data}
+          />
           <TransitDeck
             map={map}
             vehicles={feed.vehicles}
@@ -459,7 +532,18 @@ export function HomeClient() {
             onHover={onHover}
             onSelect={(v) => {
               setSelectedVehicle(v);
-              if (v) setSelectedFlight(null);
+              if (v) {
+                setSelectedFlight(null);
+                setSelectedHub(null);
+              }
+            }}
+            hubsVisible={hubsVisible}
+            onSelectHub={(hub) => {
+              setSelectedHub(hub);
+              if (hub) {
+                setSelectedVehicle(null);
+                setSelectedFlight(null);
+              }
             }}
           />
           <FlightsDeck
@@ -526,6 +610,12 @@ export function HomeClient() {
               error={skyFeed.error}
               timePreview={timePreview}
               onPreview={setTimePreview}
+              uv={uvFeed.data}
+              radar={radarFeed.data}
+              radarOn={radarOn}
+              onToggleRadar={() => setRadarOn((on) => !on)}
+              radarIn3d={showCesium}
+              onSwitchTo2d={() => onViewChange("2d")}
             />
           ) : focusView === "roads" ? (
             <RoadsPanel
@@ -550,6 +640,9 @@ export function HomeClient() {
               onToggleShips={() => setCoastShips((on) => !on)}
               selectedBeach={selectedBeach}
               onCloseBeach={() => setSelectedBeach(null)}
+              uv={uvFeed.data}
+              tides={tideFeed.data}
+              sharks={sharkFeed.data}
             />
           ) : focusView === "city" ? (
             <CityServicesPanel
@@ -557,6 +650,10 @@ export function HomeClient() {
               parkride={parkFeed.data}
               air={airFeed.data}
               rfs={rfsFeed.data}
+              onTime={delays.onTime}
+              delayed={delays.delayed}
+              hubsOn={cityHubs}
+              onToggleHubs={() => setCityHubs((on) => !on)}
             />
           ) : null
         }
@@ -574,7 +671,14 @@ export function HomeClient() {
           />
         }
         inspectorSlot={
-          selectedShip ? (
+          selectedHub ? (
+            <HubBoard
+              hub={selectedHub}
+              board={departureFeed.data}
+              loading={departureFeed.loading}
+              onClose={() => setSelectedHub(null)}
+            />
+          ) : selectedShip ? (
             <VesselCard vessel={selectedShip} onClose={() => setSelectedShip(null)} />
           ) : (
           <InspectorCard
@@ -592,6 +696,7 @@ export function HomeClient() {
             onClose={() => {
               setSelectedVehicle(null);
               setSelectedFlight(null);
+              setSelectedHub(null);
             }}
           />
           )

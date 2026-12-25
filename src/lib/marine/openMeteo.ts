@@ -1,4 +1,4 @@
-import type { MarineSite, MarineSnapshot } from "./types";
+import type { MarineHourPoint, MarineSite, MarineSnapshot } from "./types";
 
 const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 
@@ -33,6 +33,11 @@ export function harbourChopHeightM(current: MarineCurrent | undefined): number {
 
 interface MarineBlock {
   current?: MarineCurrent;
+  hourly?: {
+    time?: string[];
+    sea_surface_temperature?: (number | null)[];
+    sea_level_height_msl?: (number | null)[];
+  };
 }
 
 function n(v: number | undefined, fallback: number): number {
@@ -56,11 +61,16 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
       "sea_surface_temperature",
     ].join(","),
   );
+  url.searchParams.set(
+    "hourly",
+    ["sea_surface_temperature", "sea_level_height_msl"].join(","),
+  );
+  url.searchParams.set("forecast_days", "2");
   url.searchParams.set("timezone", "Australia/Sydney");
 
   const res = await fetch(url.toString(), {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Open-Meteo Marine HTTP ${res.status}`);
 
@@ -90,7 +100,22 @@ export async function fetchOpenMeteoMarine(): Promise<MarineSnapshot> {
     };
   });
 
-  return { sites, source: "live", updatedAt: Date.now() };
+  const hourlyBlock = blocks[1]?.hourly ?? blocks[0]?.hourly;
+  const hourly: MarineHourPoint[] = (hourlyBlock?.time ?? []).slice(0, 24).map(
+    (time, i) => ({
+      time,
+      seaSurfaceTempC:
+        hourlyBlock?.sea_surface_temperature?.[i] != null
+          ? n(hourlyBlock.sea_surface_temperature[i] ?? undefined, 21)
+          : null,
+      seaLevelMslM:
+        hourlyBlock?.sea_level_height_msl?.[i] != null
+          ? n(hourlyBlock.sea_level_height_msl[i] ?? undefined, 0)
+          : null,
+    }),
+  );
+
+  return { sites, source: "live", updatedAt: Date.now(), hourly, modelled: true };
 }
 
 async function fetchHarbourWind(): Promise<{
@@ -109,7 +134,7 @@ async function fetchHarbourWind(): Promise<{
   url.searchParams.set("timezone", "Australia/Sydney");
   const res = await fetch(url.toString(), {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Open-Meteo wind HTTP ${res.status}`);
   const data = (await res.json()) as {

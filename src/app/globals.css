@@ -1296,4 +1296,22 @@ body {
   height: 100%;
 }
 
+.feed-degraded {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 211, 176, 0.16);
+  padding: 0.08rem 0.42rem;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  color: rgba(214, 200, 180, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-rain {
+    animation: none;
+  }
+}
+
 

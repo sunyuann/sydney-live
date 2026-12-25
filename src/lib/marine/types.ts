@@ -14,10 +14,19 @@ export interface MarineSite {
   windDirDeg: number;
 }
 
+export interface MarineHourPoint {
+  time: string;
+  seaSurfaceTempC: number | null;
+  seaLevelMslM: number | null;
+}
+
 export interface MarineSnapshot {
   sites: MarineSite[];
   source: "live" | "demo";
   updatedAt: number;
+  /** Open-Meteo marine model, ~8 km. Estimated / modelled, not a gauge. */
+  hourly?: MarineHourPoint[];
+  modelled?: boolean;
 }
 
 export interface MarineApiResponse extends MarineSnapshot {
