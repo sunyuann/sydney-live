@@ -35,7 +35,7 @@ export function StationTooltip({
 
   if (!station) return null;
   const gust =
-    station.gustKmh != null ? `${Math.round(station.gustKmh)} km/h gust` : "gust —";
+    station.gustKmh != null ? `${Math.round(station.gustKmh)} km/h gust` : "no gust";
   const wind =
     station.windSpdKmh != null
       ? `${station.windDir ?? ""} ${Math.round(station.windSpdKmh)} km/h`.trim()
