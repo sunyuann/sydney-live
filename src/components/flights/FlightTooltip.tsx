@@ -3,13 +3,23 @@
 import type { Aircraft } from "@/lib/flights";
 import { verticalTrend } from "@/lib/flights";
 
+import { FollowButton } from "@/components/hud/FollowButton";
+
 interface FlightTooltipProps {
   aircraft: Aircraft | null;
   x: number;
   y: number;
+  following?: boolean;
+  onFollow?: () => void;
 }
 
-export function FlightTooltip({ aircraft, x, y }: FlightTooltipProps) {
+export function FlightTooltip({
+  aircraft,
+  x,
+  y,
+  following = false,
+  onFollow,
+}: FlightTooltipProps) {
   if (!aircraft) return null;
   const altFt = Math.round(aircraft.altitudeM / 0.3048);
   const trend = verticalTrend(aircraft);
@@ -17,7 +27,7 @@ export function FlightTooltip({ aircraft, x, y }: FlightTooltipProps) {
 
   return (
     <div
-      className="map-hover-tip pointer-events-none absolute z-40"
+      className={`map-hover-tip absolute z-40 ${onFollow ? "pointer-events-auto" : "pointer-events-none"}`}
       style={{
         left: Math.min(
           x + 12,
@@ -32,6 +42,9 @@ export function FlightTooltip({ aircraft, x, y }: FlightTooltipProps) {
         {aircraft.callsign} · {aircraft.onGround ? "ground" : `${altFt.toLocaleString()} ft`}
         {arrow ? ` ${arrow}` : ""}
       </span>
+      {onFollow && !aircraft.onGround && (
+        <FollowButton active={following} onToggle={onFollow} />
+      )}
     </div>
   );
 }

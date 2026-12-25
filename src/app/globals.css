@@ -851,9 +851,73 @@ body {
 }
 
 @media (max-width: 639px) {
+  .hud-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "mark word controls"
+      "telemetry telemetry telemetry";
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.42rem;
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+  }
+  .hud-brand-block,
+  .hud-brand-copy {
+    display: contents;
+  }
+  .hud-brand-mark {
+    grid-area: mark;
+  }
+  .brand-wordmark {
+    grid-area: word;
+  }
+  .hud-controls {
+    grid-area: controls;
+  }
+  .telemetry-strip {
+    grid-area: telemetry;
+    margin-top: 0;
+    max-width: 100%;
+    width: fit-content;
+    justify-self: start;
+  }
+  .hud-focus,
+  .hud-inspector {
+    top: 6.35rem;
+  }
+  .hud-camera {
+    top: 8.9rem;
+  }
+  .hud-panel {
+    top: 11.3rem;
+  }
+  .hud-follow {
+    top: 11.45rem;
+  }
+  .brand-wordmark {
+    font-size: 1.02rem;
+    letter-spacing: 0.08em;
+  }
+  .brand-wordmark span {
+    letter-spacing: 0.1em;
+  }
+  .view-toggle-btn {
+    min-width: 2.05rem;
+    padding: 0.28rem 0.4rem;
+    letter-spacing: 0.08em;
+    font-size: 0.66rem;
+  }
+  .ambient-toggle {
+    padding: 0.28rem 0.38rem;
+  }
+  .ambient-toggle-label {
+    display: none;
+  }
   .telemetry-strip {
     flex-wrap: nowrap;
-    max-width: calc(100vw - 7.4rem);
+    max-width: 100%;
     border-radius: 999px;
     white-space: nowrap;
   }
@@ -1047,6 +1111,17 @@ body {
 .sydney-cesium-credits:focus-within span,
 .sydney-cesium-credits:focus-within a {
   color: rgba(244, 239, 230, 0.95) !important;
+}
+
+@media (max-width: 379px) {
+  .hud-header {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+  .brand-wordmark {
+    font-size: 0.94rem;
+    letter-spacing: 0.06em;
+  }
 }
 
 @media (max-width: 639px) {
@@ -1308,9 +1383,148 @@ body {
   color: rgba(214, 200, 180, 0.78);
 }
 
+.follow-btn {
+  appearance: none;
+  border: 1px solid rgba(232, 211, 176, 0.22);
+  background: rgba(20, 16, 12, 0.55);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  padding: 0.18rem 0.48rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.follow-btn-on {
+  border-color: rgba(201, 163, 106, 0.55);
+  color: #f0d7a8;
+}
+
+.follow-pill {
+  appearance: none;
+  border: 1px solid rgba(232, 211, 176, 0.24);
+  background: rgba(14, 12, 10, 0.82);
+  color: #f4efe6;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+
+.inspector-actions {
+  margin-top: 0.55rem;
+}
+
+.ambient-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.55rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ambient-toggle-on {
+  color: var(--text-primary);
+  background: rgba(255, 176, 96, 0.16);
+}
+
+.ambient-toggle-mark {
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.radar-playback {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+
+.radar-playback-play {
+  appearance: none;
+  border: 1px solid rgba(232, 211, 176, 0.2);
+  background: rgba(20, 16, 12, 0.5);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.42rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.radar-playback-range {
+  flex: 1;
+  accent-color: var(--accent-warm);
+}
+
+.radar-playback-stamp {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.camera-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.runway-readout {
+  border: 1px solid rgba(232, 211, 176, 0.16);
+  background: rgba(14, 12, 10, 0.72);
+  border-radius: 12px;
+  padding: 0.28rem 0.6rem;
+  text-align: center;
+}
+
+.runway-readout-compact {
+  padding: 0.22rem 0.5rem;
+}
+
+.runway-readout-label {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-primary);
+}
+
+.runway-readout-note {
+  margin-top: 0.08rem;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  color: var(--text-muted);
+}
+
+.hud-chrome {
+  transition: opacity 520ms ease, transform 520ms ease;
+}
+
+.hud-ambient-idle .hud-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scene-rain {
     animation: none;
+  }
+  .hud-chrome {
+    transition: none;
   }
 }
 

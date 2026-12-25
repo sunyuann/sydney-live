@@ -1,15 +1,21 @@
 "use client";
 
+import { AmbientToggle } from "@/components/hud/AmbientToggle";
+
 interface ViewToggleProps {
   view: "2d" | "3d";
   cesiumReady: boolean;
   onChange: (view: "2d" | "3d") => void;
+  ambient?: boolean;
+  onToggleAmbient?: () => void;
 }
 
 export function ViewToggle({
   view,
   cesiumReady,
   onChange,
+  ambient = false,
+  onToggleAmbient,
 }: ViewToggleProps) {
   return (
     <div className="pointer-events-auto">
@@ -35,6 +41,9 @@ export function ViewToggle({
         >
           3D
         </button>
+        {onToggleAmbient && (
+          <AmbientToggle active={ambient} onToggle={onToggleAmbient} />
+        )}
       </div>
     </div>
   );

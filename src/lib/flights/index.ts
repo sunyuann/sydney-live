@@ -8,4 +8,9 @@ export {
   verticalTrend,
   haversineKm,
 } from "./phase";
+export {
+  inferYssyRunways,
+  RUNWAY_INFERENCE_NOTE,
+} from "./runways";
+export type { RunwayFlow, RunwayInference } from "./runways";
 export type { FlightPhase } from "./phase";

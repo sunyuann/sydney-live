@@ -1,13 +1,21 @@
 "use client";
 
 import type { HarbourVessel } from "@/lib/vessels";
+import { FollowButton } from "@/components/hud/FollowButton";
 
 interface VesselCardProps {
   vessel: HarbourVessel | null;
+  following?: boolean;
+  onFollow?: () => void;
   onClose: () => void;
 }
 
-export function VesselCard({ vessel, onClose }: VesselCardProps) {
+export function VesselCard({
+  vessel,
+  following = false,
+  onFollow,
+  onClose,
+}: VesselCardProps) {
   if (!vessel) return null;
   const ageMin = Math.max(0, Math.round(vessel.ageMs / 60_000));
   return (
@@ -41,6 +49,11 @@ export function VesselCard({ vessel, onClose }: VesselCardProps) {
       </dl>
       {vessel.destination && (
         <p className="inspector-status">Dest {vessel.destination}</p>
+      )}
+      {onFollow && (
+        <div className="inspector-actions">
+          <FollowButton active={following} onToggle={onFollow} />
+        </div>
       )}
     </div>
   );

@@ -9,7 +9,8 @@ Stage 4: sunset predictor (score + cloud-layer reason).
 Stage 5: **Catch the sunset** (curated spots + PT reachability).  
 Stage 6: **whole-of-Sydney live 3D** (CesiumJS photoreal + flights + marine + time-of-day preview).  
 Stage 7: **focused views** — Live, Sky, Roads, Coast, City.  
-Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, Fort Denison tides, RainViewer radar, modelled harbour tide curve, smooth motion, and anti-lag caching.
+Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, Fort Denison tides, RainViewer radar, modelled harbour tide curve, smooth motion, and anti-lag caching.  
+Stage 9A: **follow camera, radar playback, inferred YSSY runway flow, and ambient mode**.
 
 ## Run locally
 
@@ -120,6 +121,13 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Sky: off-by-default RainViewer radar overlay (past frames only, max zoom 7)
 - Smooth vehicle / flight / ship interpolation, restrained trails, rain streaks
 - Shared server cache with coalescing and stale-while-revalidate
+
+## Stage 9A features
+
+- Follow / chase camera for a selected train, ferry, bus, metro, light rail, flight, or AIS ship, with a compact `Following … · Stop` pill
+- Sky radar playback across the past ~2h RainViewer frames, off by default
+- Airport camera / Sky readout for inferred YSSY runway flow (`Inferred from live tracks & wind`)
+- Ambient mode: idle HUD fade, optional preset drift, attribution strip stays visible
 
 ## Scripts
 
