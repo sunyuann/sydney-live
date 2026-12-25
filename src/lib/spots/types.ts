@@ -37,6 +37,8 @@ export interface SpotReachability {
   walkMinutes: number;
   ptMinutes: number;
   bufferMinutes: number;
+  distanceKm?: number | null;
+  roughEstimate?: boolean;
   /** Arrival slack vs golden hour (positive = arrive early) */
   slackGoldenMinutes: number | null;
   slackSunsetMinutes: number | null;

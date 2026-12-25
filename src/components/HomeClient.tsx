@@ -22,6 +22,7 @@ import { RoadsPanel } from "@/components/roads/RoadsPanel";
 import { CityServicesPanel } from "@/components/city/CityServicesPanel";
 import { VesselCard } from "@/components/vessels/VesselCard";
 import { FollowPill } from "@/components/hud/FollowPill";
+import { MapLegend } from "@/components/hud/MapLegend";
 import { FocusOverlayDeck } from "@/components/overlays/FocusOverlayDeck";
 import { HubBoard } from "@/components/transit/HubBoard";
 import type { UvSnapshot } from "@/lib/uv/getUv";
@@ -53,7 +54,7 @@ import { dedupeAgainstFerries } from "@/lib/vessels";
 import type { AlertsSnapshot } from "@/lib/alerts/normalize";
 import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
 import type { AirSnapshot } from "@/lib/air/normalize";
-import type { RfsSnapshot } from "@/lib/rfs/normalize";
+import type { RfsIncident, RfsSnapshot } from "@/lib/rfs/normalize";
 import type { GridSnapshot } from "@/lib/grid/types";
 import type { StationsSnapshot } from "@/lib/stations/getStations";
 import type { StationObservation } from "@/lib/stations/parse";
@@ -104,6 +105,19 @@ import {
   nextAmbientPreset,
 } from "@/lib/ambient";
 import { displayRouteName } from "@/lib/transit/labels";
+import {
+  createDoubleActivate,
+  zoomPose2d,
+  type ZoomTarget,
+} from "@/lib/cameraZoom";
+import { resolveCatchTarget } from "@/lib/spots/catchEvent";
+import {
+  DEFAULT_CATCH_ORIGIN,
+  geolocationErrorKind,
+  originFromGeolocation,
+  type CatchOrigin,
+} from "@/lib/spots/origin";
+import { formatScoreBadge, gradeFromScore } from "@/lib/sky/grade";
 import { prefersReducedMotion } from "@/lib/motion/interpolate";
 import { motionStore } from "@/lib/motion/store";
 import { usePageVisibility } from "@/hooks/usePageVisibility";
@@ -197,14 +211,17 @@ export function HomeClient() {
     null,
   );
   const [selectedFlight, setSelectedFlight] = useState<Aircraft | null>(null);
-  const flownVehicleId = useRef<string | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>(
     CAMERA_PRESETS[0] ?? null,
   );
   const urlFocus = useSyncExternalStore(subscribeNoop, readFocusParam, () => null);
   const [manualFocus, setManualFocus] = useState<FocusView | null>(null);
   const focusView: FocusView = manualFocus ?? urlFocus ?? "live";
-  const setFocusView = setManualFocus;
+  const setFocusView = (next: FocusView) => {
+    setManualFocus(next);
+    setSelectedHub(null);
+    setCatchOpen(false);
+  };
   const [selectedShip, setSelectedShip] = useState<HarbourVessel | null>(null);
   const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
   const [selectedHazard, setSelectedHazard] = useState<TrafficHazard | null>(null);
@@ -220,6 +237,17 @@ export function HomeClient() {
   const [radarPlaying, setRadarPlaying] = useState(false);
   const [cityHubs, setCityHubs] = useState(false);
   const [selectedHub, setSelectedHub] = useState<TransitHub | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<RfsIncident | null>(null);
+  const [zoomRequest, setZoomRequest] = useState<{
+    nonce: number;
+    target: ZoomTarget;
+  } | null>(null);
+  const zoomNonce = useRef(0);
+  const doubleActivate = useRef(createDoubleActivate()).current;
+  const [catchOrigin, setCatchOrigin] = useState<CatchOrigin>(DEFAULT_CATCH_ORIGIN);
+  const [originNote, setOriginNote] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [catchOpen, setCatchOpen] = useState(false);
   const [prefetchReady, setPrefetchReady] = useState(false);
   const [followTarget, setFollowTarget] = useState<FollowTarget | null>(null);
   const followMisses = useRef(0);
@@ -241,7 +269,7 @@ export function HomeClient() {
   const marineFeed = useMarineFeed(true);
   const skyFeed = useJsonFeed<SkyForecast>(
     "/api/sky",
-    focusView === "sky" || prefetchReady,
+    true,
     8 * 60_000,
   );
   const uvFeed = useJsonFeed<UvSnapshot>(
@@ -314,24 +342,23 @@ export function HomeClient() {
     focusView === "sky" || prefetchReady,
     10 * 60_000,
   );
-  const skyEvent =
-    skyFeed.data?.nextEvent.kind === "sunrise" ||
-    skyFeed.data?.nextEvent.kind === "firstLight" ||
-    skyFeed.data?.nextEvent.kind === "goldenAm"
-      ? "sunrise"
-      : "sunset";
+  const catchTarget = resolveCatchTarget({
+    focusView,
+    at: new Date(clockMs),
+    sky: skyFeed.data,
+    sunsetGoldenAt: sunsetFeed.sunset?.goldenHourAt ?? null,
+    sunsetAt: sunsetFeed.sunset?.sunsetAt ?? null,
+  });
+  const skyEvent = catchTarget.kind;
   const spotsFeed = useSpotsFeed({
     enabled: true,
-    msToGoldenHour:
-      skyEvent === "sunrise" && skyFeed.data
-        ? new Date(skyFeed.data.featuredSunrise.goldenAmStartAt).getTime() -
-          clockMs
-        : sunsetFeed.msToGoldenHour,
-    msToSunset:
-      skyEvent === "sunrise" && skyFeed.data
-        ? new Date(skyFeed.data.featuredSunrise.sunriseAt).getTime() - clockMs
-        : sunsetFeed.msToSunset,
+    msToGoldenHour: catchTarget.msToGoldenHour,
+    msToSunset: catchTarget.msToEvent,
     networkHealth: feed.networkHealth,
+    origin: catchOrigin,
+    eventKind: catchTarget.kind,
+    eventAt: catchTarget.eventAt,
+    eventTomorrow: catchTarget.tomorrow,
   });
 
   const visibility = useMemo(() => layersToModes(layers), [layers]);
@@ -401,8 +428,23 @@ export function HomeClient() {
     focusView === "sky"
       ? skyEvent === "sunrise"
         ? (skyFeed.data?.sunrise.score ?? null)
-        : (skyFeed.data?.sunset.score ?? null)
-      : (sunsetFeed.sunset?.score ?? null);
+        : (skyFeed.data?.sunset.score ?? sunsetFeed.sunset?.score ?? null)
+      : (skyFeed.data?.sunset.score ?? sunsetFeed.sunset?.score ?? null);
+  const headerGrade =
+    headerScore == null
+      ? null
+      : focusView === "sky" && skyEvent === "sunrise"
+        ? (skyFeed.data?.sunrise.grade ?? gradeFromScore(headerScore))
+        : (skyFeed.data?.sunset.grade ??
+          sunsetFeed.sunset?.grade ??
+          gradeFromScore(headerScore));
+  const headerEventName =
+    focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset";
+  const headerScoreBadge = formatScoreBadge(
+    headerEventName,
+    headerScore,
+    headerGrade,
+  );
   const runwayInference = useMemo(
     () =>
       inferYssyRunways(
@@ -414,7 +456,7 @@ export function HomeClient() {
   );
   const headerSkyLabel =
     focusView === "sky" && skyFeed.data
-      ? `${skyFeed.data.nextEvent.tomorrow ? "Tomorrow " : ""}${skyFeed.data.nextEvent.label}`
+      ? `${skyFeed.data.nextEvent.tomorrow ? "Tomorrow's " : ""}${skyFeed.data.nextEvent.label.toLowerCase()}`
       : (goldenStatus?.text ?? null);
 
   const onToggleLayer = (key: keyof LayerVisibility) => {
@@ -441,22 +483,54 @@ export function HomeClient() {
     });
   }, [map, cameraPreset, followTarget, ambient]);
 
+  const requestZoom = useCallback((target: ZoomTarget) => {
+    zoomNonce.current += 1;
+    setZoomRequest({ nonce: zoomNonce.current, target });
+  }, [setZoomRequest]);
+
   useEffect(() => {
-    if (!map || !selectedVehicle) {
-      flownVehicleId.current = null;
-      return;
-    }
-    if (followTarget) return;
-    if (flownVehicleId.current === selectedVehicle.id) return;
-    flownVehicleId.current = selectedVehicle.id;
+    if (!map || !zoomRequest || followTarget) return;
+    const pose = zoomPose2d(zoomRequest.target);
     map.easeTo({
-      center: [selectedVehicle.displayLng, selectedVehicle.displayLat],
-      zoom: Math.max(map.getZoom(), 14.2),
-      pitch: Math.max(map.getPitch(), 64),
-      duration: 1400,
+      center: [zoomRequest.target.lng, zoomRequest.target.lat],
+      zoom: pose.zoom,
+      pitch: pose.pitch,
+      bearing: pose.bearing,
+      duration: pose.duration,
       essential: true,
     });
-  }, [map, selectedVehicle, followTarget]);
+  }, [map, zoomRequest, followTarget]);
+
+  const requestUserLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      const fallback = originFromGeolocation(null, "unavailable");
+      setCatchOrigin(fallback.origin);
+      setOriginNote(fallback.note);
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const next = originFromGeolocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        });
+        setCatchOrigin(next.origin);
+        setOriginNote(next.note);
+        setLocating(false);
+      },
+      (error) => {
+        const fallback = originFromGeolocation(
+          null,
+          geolocationErrorKind(error.code),
+        );
+        setCatchOrigin(fallback.origin);
+        setOriginNote(fallback.note);
+        setLocating(false);
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+    );
+  }, [setCatchOrigin, setLocating, setOriginNote]);
 
   const onShowAllLayers = useCallback(() => {
     setSunsetManual(true);
@@ -509,7 +583,7 @@ export function HomeClient() {
     (station: StationObservation | null, x: number, y: number) => {
       setStationHover({ station, x, y });
     },
-    [],
+    [setStationHover],
   );
 
   const skyStations =
@@ -703,11 +777,54 @@ export function HomeClient() {
           beaches={focusView === "coast" ? (beachFeed.data?.sites ?? []) : []}
           incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
           stations={skyStations}
+          zoomRequest={zoomRequest}
+          onSelectIncident={setSelectedIncident}
           selectedShipId={selectedShip?.mmsi ?? null}
-          onSelectShip={setSelectedShip}
-          onSelectCamera={setSelectedCamera}
-          onSelectHazard={setSelectedHazard}
-          onSelectBeach={setSelectedBeach}
+          onSelectShip={(ship) => {
+            setSelectedShip(ship);
+            if (ship && doubleActivate(`ship:${ship.mmsi}`)) {
+              requestZoom({
+                kind: "ship",
+                id: String(ship.mmsi),
+                lng: ship.lon,
+                lat: ship.lat,
+                headingDeg: ship.headingDeg,
+              });
+            }
+          }}
+          onSelectCamera={(camera) => {
+            setSelectedCamera(camera);
+            if (camera && doubleActivate(`cam:${camera.id}`)) {
+              requestZoom({
+                kind: "camera",
+                id: camera.id,
+                lng: camera.lng,
+                lat: camera.lat,
+              });
+            }
+          }}
+          onSelectHazard={(hazard) => {
+            setSelectedHazard(hazard);
+            if (hazard && doubleActivate(`haz:${hazard.id}`)) {
+              requestZoom({
+                kind: "hazard",
+                id: hazard.id,
+                lng: hazard.lng,
+                lat: hazard.lat,
+              });
+            }
+          }}
+          onSelectBeach={(beach) => {
+            setSelectedBeach(beach);
+            if (beach && doubleActivate(`beach:${beach.id}`)) {
+              requestZoom({
+                kind: "beach",
+                id: beach.id,
+                lng: beach.lng,
+                lat: beach.lat,
+              });
+            }
+          }}
           onHoverStation={onStationHover}
           onSelectStation={(station) =>
             setStationHover((current) => ({
@@ -718,7 +835,23 @@ export function HomeClient() {
           }
           selectedSpotId={spotsFeed.selectedId}
           weatherMoodEnabled={layers.weatherMood}
-          onSelectSpot={spotsFeed.select}
+          onSelectSpot={(id) => {
+            spotsFeed.select(id);
+            setCatchOpen(true);
+            if (doubleActivate(`spot:${id}`)) {
+              const spot = spotsFeed.spots.find((item) => item.id === id);
+              if (spot) {
+                requestZoom({
+                  kind: "spot",
+                  id: spot.id,
+                  lng: spot.lng,
+                  lat: spot.lat,
+                  aspect: spot.aspect,
+                  zoom2d: spot.zoom,
+                });
+              }
+            }
+          }}
           onHoverVehicle={onHover}
           onHoverFlight={onFlightHover}
           selectedVehicleId={selectedVehicle?.id ?? null}
@@ -741,18 +874,45 @@ export function HomeClient() {
           onSelectHub={(hub) => {
             setSelectedHub(hub);
             if (hub) {
+              setCatchOpen(false);
               setSelectedVehicle(null);
               setSelectedFlight(null);
+              if (doubleActivate(`hub:${hub.id}`)) {
+                requestZoom({
+                  kind: "hub",
+                  id: hub.id,
+                  lng: hub.lng,
+                  lat: hub.lat,
+                });
+              }
             }
           }}
           cameraPreset={cameraPreset}
           onSelectVehicle={(v) => {
             setSelectedVehicle(v);
             setSelectedFlight(null);
+            if (v && doubleActivate(`veh:${v.id}`)) {
+              requestZoom({
+                kind: "vehicle",
+                id: v.id,
+                lng: v.displayLng,
+                lat: v.displayLat,
+                headingDeg: v.displayBearing ?? v.bearing,
+              });
+            }
           }}
           onSelectFlight={(a) => {
             setSelectedFlight(a);
             setSelectedVehicle(null);
+            if (a && doubleActivate(`flt:${a.id}`)) {
+              requestZoom({
+                kind: "flight",
+                id: a.id,
+                lng: a.lng,
+                lat: a.lat,
+                headingDeg: a.headingDeg,
+              });
+            }
           }}
           onFailed={(message) => {
             setCesiumFailed(message);
@@ -789,14 +949,32 @@ export function HomeClient() {
               if (v) {
                 setSelectedFlight(null);
                 setSelectedHub(null);
+                if (doubleActivate(`veh:${v.id}`)) {
+                  requestZoom({
+                    kind: "vehicle",
+                    id: v.id,
+                    lng: v.displayLng,
+                    lat: v.displayLat,
+                    headingDeg: v.displayBearing ?? v.bearing,
+                  });
+                }
               }
             }}
             hubsVisible={hubsVisible}
             onSelectHub={(hub) => {
               setSelectedHub(hub);
               if (hub) {
+                setCatchOpen(false);
                 setSelectedVehicle(null);
                 setSelectedFlight(null);
+                if (doubleActivate(`hub:${hub.id}`)) {
+                  requestZoom({
+                    kind: "hub",
+                    id: hub.id,
+                    lng: hub.lng,
+                    lat: hub.lat,
+                  });
+                }
               }
             }}
           />
@@ -809,7 +987,18 @@ export function HomeClient() {
             onHover={onFlightHover}
             onSelect={(a) => {
               setSelectedFlight(a);
-              if (a) setSelectedVehicle(null);
+              if (a) {
+                setSelectedVehicle(null);
+                if (doubleActivate(`flt:${a.id}`)) {
+                  requestZoom({
+                    kind: "flight",
+                    id: a.id,
+                    lng: a.lng,
+                    lat: a.lat,
+                    headingDeg: a.headingDeg,
+                  });
+                }
+              }
             }}
             runwayFlow={runwayInference.flow}
             airportFocus={cameraPreset?.id === "airport"}
@@ -820,7 +1009,36 @@ export function HomeClient() {
               spots={spotsFeed.spots}
               reachability={spotsFeed.byId}
               selectedId={spotsFeed.selectedId}
-              onSelect={spotsFeed.select}
+              onSelect={(id) => {
+                spotsFeed.select(id);
+                setCatchOpen(true);
+                if (doubleActivate(`spot:${id}`)) {
+                  const spot = spotsFeed.spots.find((item) => item.id === id);
+                  if (spot) {
+                    requestZoom({
+                      kind: "spot",
+                      id: spot.id,
+                      lng: spot.lng,
+                      lat: spot.lat,
+                      aspect: spot.aspect,
+                      zoom2d: spot.zoom,
+                    });
+                  }
+                }
+              }}
+              onZoom={(id) => {
+                const spot = spotsFeed.spots.find((item) => item.id === id);
+                if (spot) {
+                  requestZoom({
+                    kind: "spot",
+                    id: spot.id,
+                    lng: spot.lng,
+                    lat: spot.lat,
+                    aspect: spot.aspect,
+                    zoom2d: spot.zoom,
+                  });
+                }
+              }}
             />
           )}
           <FocusOverlayDeck
@@ -833,10 +1051,62 @@ export function HomeClient() {
             incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
             stations={skyStations}
             selectedShipId={selectedShip?.mmsi ?? null}
-            onSelectShip={setSelectedShip}
-            onSelectCamera={setSelectedCamera}
-            onSelectHazard={setSelectedHazard}
-            onSelectBeach={setSelectedBeach}
+            onSelectShip={(ship) => {
+              setSelectedShip(ship);
+              if (ship && doubleActivate(`ship:${ship.mmsi}`)) {
+                requestZoom({
+                  kind: "ship",
+                  id: String(ship.mmsi),
+                  lng: ship.lon,
+                  lat: ship.lat,
+                  headingDeg: ship.headingDeg,
+                });
+              }
+            }}
+            onSelectIncident={(incident) => {
+              setSelectedIncident(incident);
+              if (incident && doubleActivate(`rfs:${incident.id}`)) {
+                requestZoom({
+                  kind: "incident",
+                  id: incident.id,
+                  lng: incident.lng,
+                  lat: incident.lat,
+                });
+              }
+            }}
+            onSelectCamera={(camera) => {
+              setSelectedCamera(camera);
+              if (camera && doubleActivate(`cam:${camera.id}`)) {
+                requestZoom({
+                  kind: "camera",
+                  id: camera.id,
+                  lng: camera.lng,
+                  lat: camera.lat,
+                });
+              }
+            }}
+            onSelectHazard={(hazard) => {
+              setSelectedHazard(hazard);
+              if (hazard && doubleActivate(`haz:${hazard.id}`)) {
+                requestZoom({
+                  kind: "hazard",
+                  id: hazard.id,
+                  lng: hazard.lng,
+                  lat: hazard.lat,
+                });
+              }
+            }}
+            onSelectBeach={(beach) => {
+              setSelectedBeach(beach);
+              if (beach && doubleActivate(`beach:${beach.id}`)) {
+                requestZoom({
+                  kind: "beach",
+                  id: beach.id,
+                  lng: beach.lng,
+                  lat: beach.lat,
+                });
+              }
+            }}
             onHoverStation={onStationHover}
             onSelectStation={(station) =>
               setStationHover((current) => ({
@@ -857,11 +1127,16 @@ export function HomeClient() {
           tempC: weatherFeed.weather?.tempC ?? null,
           weatherLabel: weatherFeed.weather?.label ?? null,
           sunsetScore: headerScore,
+          scoreBadge: headerScoreBadge,
+          scoreGrade: headerGrade,
           liveCount: feed.vehicles.length,
           goldenLabel: headerSkyLabel,
           goldenMuted: focusView === "sky" ? false : (goldenStatus?.muted ?? false),
         }}
-        catchEventLabel={focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset"}
+        catchEventLabel={headerEventName}
+        catchOpen={catchOpen}
+        onCatchOpenChange={setCatchOpen}
+        hideFocusPanel={Boolean(selectedHub)}
         catchOnLeft={focusView === "sky"}
         ambientIdle={ambientIdle}
         dataCredit={
@@ -923,6 +1198,24 @@ export function HomeClient() {
                 setSelectedCamera(null);
                 setSelectedHazard(null);
               }}
+              onZoomCamera={() => {
+                if (!selectedCamera) return;
+                requestZoom({
+                  kind: "camera",
+                  id: selectedCamera.id,
+                  lng: selectedCamera.lng,
+                  lat: selectedCamera.lat,
+                });
+              }}
+              onZoomHazard={() => {
+                if (!selectedHazard) return;
+                requestZoom({
+                  kind: "hazard",
+                  id: selectedHazard.id,
+                  lng: selectedHazard.lng,
+                  lat: selectedHazard.lat,
+                });
+              }}
             />
           ) : focusView === "coast" ? (
             <CoastPanel
@@ -936,6 +1229,15 @@ export function HomeClient() {
               onToggleShips={() => setCoastShips((on) => !on)}
               selectedBeach={selectedBeach}
               onCloseBeach={() => setSelectedBeach(null)}
+              onZoomBeach={() => {
+                if (!selectedBeach) return;
+                requestZoom({
+                  kind: "beach",
+                  id: selectedBeach.id,
+                  lng: selectedBeach.lng,
+                  lat: selectedBeach.lat,
+                });
+              }}
               uv={uvFeed.data}
               tides={tideFeed.data}
               sharks={sharkFeed.data}
@@ -951,6 +1253,17 @@ export function HomeClient() {
               delayed={delays.delayed}
               hubsOn={cityHubs}
               onToggleHubs={() => setCityHubs((on) => !on)}
+              selectedIncident={selectedIncident}
+              onSelectIncident={setSelectedIncident}
+              onZoomIncident={() => {
+                if (!selectedIncident) return;
+                requestZoom({
+                  kind: "incident",
+                  id: selectedIncident.id,
+                  lng: selectedIncident.lng,
+                  lat: selectedIncident.lat,
+                });
+              }}
             />
           ) : null
         }
@@ -982,12 +1295,29 @@ export function HomeClient() {
               board={departureFeed.data}
               loading={departureFeed.loading}
               onClose={() => setSelectedHub(null)}
+              onZoom={() =>
+                requestZoom({
+                  kind: "hub",
+                  id: selectedHub.id,
+                  lng: selectedHub.lng,
+                  lat: selectedHub.lat,
+                })
+              }
             />
           ) : selectedShip ? (
             <VesselCard
               vessel={selectedShip}
               following={followTarget?.kind === "ship" && followTarget.id === String(selectedShip.mmsi)}
               onFollow={() => toggleFollow(followTargetFromShip(selectedShip))}
+              onZoom={() =>
+                requestZoom({
+                  kind: "ship",
+                  id: String(selectedShip.mmsi),
+                  lng: selectedShip.lon,
+                  lat: selectedShip.lat,
+                  headingDeg: selectedShip.headingDeg,
+                })
+              }
               onClose={() => {
                 setSelectedShip(null);
                 if (followTarget?.kind === "ship") stopFollow();
@@ -1029,6 +1359,25 @@ export function HomeClient() {
                 });
               }
             }}
+            onZoom={() => {
+              if (selectedFlight) {
+                requestZoom({
+                  kind: "flight",
+                  id: selectedFlight.id,
+                  lng: selectedFlight.lng,
+                  lat: selectedFlight.lat,
+                  headingDeg: selectedFlight.headingDeg,
+                });
+              } else if (selectedVehicle) {
+                requestZoom({
+                  kind: "vehicle",
+                  id: selectedVehicle.id,
+                  lng: selectedVehicle.displayLng,
+                  lat: selectedVehicle.displayLat,
+                  headingDeg: selectedVehicle.displayBearing ?? selectedVehicle.bearing,
+                });
+              }
+            }}
             onClose={() => {
               setSelectedVehicle(null);
               setSelectedFlight(null);
@@ -1065,8 +1414,33 @@ export function HomeClient() {
             loading={spotsFeed.loading}
             error={spotsFeed.error}
             source={spotsFeed.source}
-            originName={spotsFeed.origin?.name}
-            eventLabel={focusView === "sky" ? skyEvent : "sunset"}
+            origin={catchOrigin}
+            originNote={originNote}
+            onUseLocation={requestUserLocation}
+            locating={locating}
+            eventLabel={catchTarget.kind}
+            eventLine={catchTarget.eventLine}
+            onZoom={() => {
+              const spot = spotsFeed.spots.find((item) => item.id === spotsFeed.selectedId);
+              if (!spot) return;
+              requestZoom({
+                kind: "spot",
+                id: spot.id,
+                lng: spot.lng,
+                lat: spot.lat,
+                aspect: spot.aspect,
+                zoom2d: spot.zoom,
+              });
+            }}
+          />
+        }
+        legendSlot={
+          <MapLegend
+            focusView={focusView}
+            layers={dockLayers}
+            shipsOn={shipsVisible}
+            hubsOn={hubsVisible}
+            radarOn={radarOn}
           />
         }
       />

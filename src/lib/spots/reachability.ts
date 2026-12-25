@@ -1,4 +1,12 @@
 import type { NetworkHealth } from "@/lib/cityMood";
+import { formatDurationMinutes } from "@/lib/format/duration";
+import { formatHm } from "@/lib/format/clock";
+import {
+  DEFAULT_CATCH_ORIGIN,
+  haversineKm,
+  roughTravelMinutes,
+  type CatchOrigin,
+} from "./origin";
 import type {
   ReachVerdict,
   SpotReachability,
@@ -16,6 +24,10 @@ export interface ReachContext {
   force?: "make" | "miss" | null;
   /** Mark reachability source */
   source?: "demo" | "live";
+  origin?: CatchOrigin | null;
+  eventKind?: "sunrise" | "sunset";
+  eventAt?: string | null;
+  eventTomorrow?: boolean;
 }
 
 function sumLegs(spot: SunsetSpot): {
@@ -65,18 +77,39 @@ function verdictFromSlack(
 function summaryFor(
   verdict: ReachVerdict,
   totalMinutes: number,
-  slackGolden: number | null,
-  slackSunset: number | null,
+  eventKind: "sunrise" | "sunset",
+  fromUser: boolean,
+  originName: string,
+  eventAt: string | null | undefined,
+  eventTomorrow: boolean,
+  msToEvent: number | null,
 ): string {
+  const travel = formatDurationMinutes(totalMinutes);
+  const colour = eventKind === "sunrise" ? "sunrise" : "sunset";
+  const day = eventTomorrow
+    ? `Tomorrow's ${colour}`
+    : eventKind === "sunrise"
+      ? "This morning's sunrise"
+      : "Tonight's sunset";
+  const clock = eventAt ? formatHm(eventAt) : null;
+  const until =
+    msToEvent != null && msToEvent > 0
+      ? `in ${formatDurationMinutes(msToEvent / 60_000)}`
+      : null;
+  const when =
+    clock && until ? `${day} at ${clock} (${until})` : clock ? `${day} at ${clock}` : day;
+  const trip = fromUser
+    ? `~${travel} rough trip from ${originName}`
+    : `~${travel} trip from ${originName}`;
   switch (verdict) {
     case "golden":
-      return `~${totalMinutes} min door-to-spot — arrive ~${Math.round(slackGolden ?? 0)} min before golden hour.`;
+      return `${when} · ${trip} · makes golden hour.`;
     case "sunset":
-      return `~${totalMinutes} min — miss golden hour, but still ~${Math.round(slackSunset ?? 0)} min before sunset.`;
+      return `${when} · ${trip} · makes ${colour}, misses golden hour.`;
     case "miss":
-      return `~${totalMinutes} min from CBD — you’ll likely miss tonight’s colour from here.`;
+      return `${when} · ${trip} · too late for this ${colour}.`;
     default:
-      return `~${totalMinutes} min from CBD — waiting on sunset timing.`;
+      return `${when} · ${trip} · waiting on ${colour} timing.`;
   }
 }
 
@@ -84,9 +117,16 @@ export function reachabilityForSpot(
   spot: SunsetSpot,
   ctx: ReachContext,
 ): SpotReachability {
+  const origin = ctx.origin ?? DEFAULT_CATCH_ORIGIN;
+  const fromUser = origin.source === "user";
   const { total, walk, pt } = sumLegs(spot);
   const pad = networkPaddingMinutes(ctx.networkHealth);
-  const totalMinutes = total + pad;
+  const distanceKm = fromUser
+    ? haversineKm(origin, { lat: spot.lat, lng: spot.lng })
+    : null;
+  const totalMinutes = fromUser
+    ? roughTravelMinutes(distanceKm ?? 0)
+    : total + pad;
 
   const goldenMins =
     ctx.msToGoldenHour != null ? ctx.msToGoldenHour / 60_000 : null;
@@ -115,13 +155,24 @@ export function reachabilityForSpot(
     totalMinutes,
     walkMinutes: walk,
     ptMinutes: pt,
-    bufferMinutes: spot.bufferMinutes + pad,
+    bufferMinutes: fromUser ? 0 : spot.bufferMinutes + pad,
+    distanceKm: distanceKm != null ? Math.round(distanceKm * 10) / 10 : null,
+    roughEstimate: fromUser,
     slackGoldenMinutes:
       slackGolden != null ? Math.round(slackGolden) : null,
     slackSunsetMinutes:
       slackSunset != null ? Math.round(slackSunset) : null,
     verdict,
-    summary: summaryFor(verdict, totalMinutes, slackGolden, slackSunset),
+    summary: summaryFor(
+      verdict,
+      totalMinutes,
+      ctx.eventKind ?? "sunset",
+      fromUser,
+      origin.name,
+      ctx.eventAt,
+      Boolean(ctx.eventTomorrow),
+      ctx.msToSunset,
+    ),
     source: ctx.source ?? "demo",
   };
 }

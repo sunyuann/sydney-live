@@ -6,6 +6,7 @@ import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { Aircraft } from "@/lib/flights";
 import { flightPhase, verticalTrend } from "@/lib/flights";
 import { FollowButton } from "@/components/hud/FollowButton";
+import { ZoomButton } from "@/components/hud/ZoomButton";
 
 interface InspectorCardProps {
   vehicle: GlideVehicle | null;
@@ -13,6 +14,7 @@ interface InspectorCardProps {
   feedLabel: string;
   following?: boolean;
   onFollow?: () => void;
+  onZoom?: () => void;
   onClose: () => void;
 }
 
@@ -22,6 +24,7 @@ export function InspectorCard({
   feedLabel,
   following = false,
   onFollow,
+  onZoom,
   onClose,
 }: InspectorCardProps) {
   if (!vehicle && !aircraft) return null;
@@ -52,7 +55,9 @@ export function InspectorCard({
           </div>
           <div>
             <dt>Speed</dt>
-            <dd>{aircraft.speedKt != null ? `${aircraft.speedKt} kt` : "—"}</dd>
+            <dd title="Knots">
+              {aircraft.speedKt != null ? `${aircraft.speedKt} knots` : "—"}
+            </dd>
           </div>
           <div>
             <dt>Heading</dt>
@@ -70,6 +75,7 @@ export function InspectorCard({
           </div>
         </dl>
         <div className="inspector-actions">
+          {onZoom && <ZoomButton onZoom={onZoom} />}
           {onFollow && <FollowButton active={following} onToggle={onFollow} />}
         </div>
         <p className="inspector-status">{feedLabel}</p>
@@ -136,9 +142,10 @@ export function InspectorCard({
           </div>
         )}
       </dl>
-      {onFollow && (
+      {(onFollow || onZoom) && (
         <div className="inspector-actions">
-          <FollowButton active={following} onToggle={onFollow} />
+          {onZoom && <ZoomButton onZoom={onZoom} />}
+          {onFollow && <FollowButton active={following} onToggle={onFollow} />}
         </div>
       )}
     </div>

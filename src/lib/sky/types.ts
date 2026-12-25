@@ -1,6 +1,6 @@
 import type { CloudLayers } from "@/lib/sunset/types";
 
-export type SkyGrade = "Poor" | "Fair" | "Good" | "Vivid";
+export type SkyGrade = "Poor" | "Fair" | "Good" | "Great" | "Epic";
 
 export type SkyEventKind =
   | "firstLight"

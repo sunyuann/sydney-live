@@ -79,7 +79,7 @@ export function goldenTelemetryLabel(
   if (sunsetMs + GOLDEN_HOLD_MS > 0) {
     return { text: "Golden now", muted: false };
   }
-  return { text: `Sunset ${formatSydneyHm(sunsetAt)}`, muted: true };
+  return { text: `at ${formatSydneyHm(sunsetAt)}`, muted: true };
 }
 
 /** Countdown that never prints "now" after the window has expired. */

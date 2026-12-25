@@ -1,6 +1,8 @@
 "use client";
 
 import type { TrafficCamera, TrafficHazard, TrafficSnapshot } from "@/lib/traffic/types";
+import { formatRefreshClock } from "@/lib/format/clock";
+import { ZoomButton } from "@/components/hud/ZoomButton";
 
 interface RoadsPanelProps {
   traffic: TrafficSnapshot | null;
@@ -8,6 +10,8 @@ interface RoadsPanelProps {
   camera: TrafficCamera | null;
   hazard: TrafficHazard | null;
   onClose: () => void;
+  onZoomCamera?: () => void;
+  onZoomHazard?: () => void;
 }
 
 export function RoadsPanel({
@@ -16,6 +20,8 @@ export function RoadsPanel({
   camera,
   hazard,
   onClose,
+  onZoomCamera,
+  onZoomHazard,
 }: RoadsPanelProps) {
   const stillsAvailable = traffic?.stillsAvailable === true;
   const still =
@@ -91,8 +97,13 @@ export function RoadsPanel({
             </p>
           )}
           <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
-            Refreshed {traffic ? new Date(traffic.updatedAt).toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" }) : "—"}
+            Refreshed {traffic ? formatRefreshClock(traffic.updatedAt) : "—"}
           </p>
+          {onZoomCamera && (
+            <div className="inspector-actions">
+              <ZoomButton onZoom={onZoomCamera} />
+            </div>
+          )}
         </div>
       )}
       {hazard && (
@@ -104,6 +115,11 @@ export function RoadsPanel({
             </button>
           </div>
           <p className="mt-1 text-[0.7rem] leading-snug text-[var(--text-muted)]">{hazard.advice}</p>
+          {onZoomHazard && (
+            <div className="inspector-actions">
+              <ZoomButton onZoom={onZoomHazard} />
+            </div>
+          )}
         </div>
       )}
     </div>

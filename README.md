@@ -12,6 +12,7 @@ Stage 7: **focused views** — Live, Sky, Roads, Coast, City.
 Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, Fort Denison tides, RainViewer radar, modelled harbour tide curve, smooth motion, and anti-lag caching.  
 Stage 9A: follow camera, radar playback, YSSY runway flow, ambient mode.  
 Stage 9B: **AEMO NSW1 grid pulse** and **BoM station wind/gusts**.  
+Stage 10A: **clearer Catch timing, unified sky scores, inspect-only clicks, map key, opt-in location**.  
 Stage 9A: **follow camera, radar playback, inferred YSSY runway flow, and ambient mode**.
 
 ## Run locally
@@ -132,6 +133,14 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Sky: BoM wind, gust peaks, rain, and pressure for Observatory Hill, Sydney Airport, and Olympic Park (`/api/stations`, ~10 min cache)
 - Sky-only station pins in 3D and 2D, with a tiny hover readout
 - Registration-list fuel mapping cached for ~7 days; DispatchIS summary mix if the workbook is unavailable
+
+## Stage 10A features
+
+- Catch panel names the event and day (`Tonight's sunset · golden from 19:25`) and uses hours + minutes
+- Sky and Sunset share one `/100` grade scale; the header badge reads `Sunset 66/100 · Good`
+- Single-click inspects; **Zoom to** or double-click moves the camera
+- Collapsed **Key** legend per view; Catch can use your location after an explicit click
+- Live readouts clamp noisy zeros, label PM2.5, and use a 24-hour Sydney clock
 
 ## Stage 9A features
 

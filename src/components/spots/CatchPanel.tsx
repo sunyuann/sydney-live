@@ -5,6 +5,9 @@ import type {
   SpotReachability,
   SunsetSpot,
 } from "@/lib/spots";
+import { formatDurationMinutes } from "@/lib/format/duration";
+import { googleMapsDirectionsUrl, type CatchOrigin } from "@/lib/spots/origin";
+import { ZoomButton } from "@/components/hud/ZoomButton";
 
 interface CatchPanelProps {
   spots: SunsetSpot[];
@@ -15,17 +18,22 @@ interface CatchPanelProps {
   loading: boolean;
   error: string | null;
   source: "demo" | "live" | null;
-  originName?: string | null;
+  origin?: CatchOrigin | null;
+  originNote?: string | null;
+  onUseLocation?: () => void;
+  locating?: boolean;
   onClose?: () => void;
   eventLabel?: "sunset" | "sunrise";
+  eventLine?: string | null;
+  onZoom?: () => void;
 }
 
-function verdictLabel(v: ReachVerdict): string {
+function verdictLabel(v: ReachVerdict, eventLabel: "sunset" | "sunrise"): string {
   switch (v) {
     case "golden":
       return "Make golden hour";
     case "sunset":
-      return "Make sunset";
+      return eventLabel === "sunrise" ? "Make sunrise" : "Make sunset";
     case "miss":
       return "Too late";
     default:
@@ -55,17 +63,31 @@ export function CatchPanel({
   loading,
   error,
   source,
-  originName,
+  origin,
+  originNote = null,
+  onUseLocation,
+  locating = false,
   onClose,
   eventLabel = "sunset",
+  eventLine = null,
+  onZoom,
 }: CatchPanelProps) {
   const selected = spots.find((s) => s.id === selectedId) ?? null;
   const selectedReach = selected ? byId.get(selected.id) : null;
+  const fromUser = origin?.source === "user";
 
-  // Keep list order from ranked reachability
   const ordered = reachability
     .map((r) => spots.find((s) => s.id === r.spotId))
     .filter((s): s is SunsetSpot => Boolean(s));
+
+  const mapsHref = selected
+    ? googleMapsDirectionsUrl({
+        destLat: selected.lat,
+        destLng: selected.lng,
+        originLat: fromUser ? origin?.lat : null,
+        originLng: fromUser ? origin?.lng : null,
+      })
+    : null;
 
   return (
     <div className="glass-panel catch-panel pointer-events-auto w-full max-w-sm px-4 py-3 sm:px-5 sm:py-3.5">
@@ -76,22 +98,29 @@ export function CatchPanel({
             aria-hidden
           />
           <span className="font-[family-name:var(--font-body)] text-[0.7rem] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-            {eventLabel === "sunrise" ? "Catch the sky" : "Catch the sunset"}
+            {eventLabel === "sunrise" ? "Catch the sunrise" : "Catch the sunset"}
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="font-[family-name:var(--font-mono)] text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]">
+          <span
+            className="font-[family-name:var(--font-mono)] text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]"
+            title={
+              source === "live"
+                ? "Live timing from the sun clocks"
+                : "Estimated travel times from the demo clocks"
+            }
+          >
             {loading && !spots.length
               ? "…"
               : source === "live"
-                ? "Live clocks"
-                : "Demo"}
+                ? "Live timing"
+                : "Estimated travel times"}
           </span>
           {onClose && (
             <button
               type="button"
               className="catch-panel-close"
-              aria-label={eventLabel === "sunrise" ? "Close Catch the Sky" : "Close Catch the Sunset"}
+              aria-label={eventLabel === "sunrise" ? "Close Catch the sunrise" : "Close Catch the sunset"}
               onClick={onClose}
             >
               ×
@@ -99,6 +128,33 @@ export function CatchPanel({
           )}
         </div>
       </div>
+
+      {eventLine && (
+        <p className="mt-1.5 font-[family-name:var(--font-body)] text-[0.72rem] leading-snug text-[var(--text-primary)]/85">
+          {eventLine}
+        </p>
+      )}
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="font-[family-name:var(--font-body)] text-[0.7rem] text-[var(--text-muted)]">
+          From {origin?.name ?? "Circular Quay / CBD"}
+        </span>
+        {onUseLocation && origin?.source !== "user" && (
+          <button
+            type="button"
+            className="transit-chip transit-chip-off"
+            onClick={onUseLocation}
+            disabled={locating}
+          >
+            {locating ? "Locating…" : "Use my location"}
+          </button>
+        )}
+      </div>
+      {originNote && (
+        <p className="mt-1 font-[family-name:var(--font-body)] text-[0.64rem] leading-snug text-[var(--text-muted)]">
+          {originNote}
+        </p>
+      )}
 
       {error && !spots.length && (
         <p className="mt-2 font-[family-name:var(--font-body)] text-[0.7rem] text-[#ff8a7a]">
@@ -118,35 +174,56 @@ export function CatchPanel({
             <span
               className={`catch-verdict ${verdictClass(selectedReach.verdict)}`}
             >
-              {verdictLabel(selectedReach.verdict)}
+              {verdictLabel(selectedReach.verdict, eventLabel)}
             </span>
             <span className="font-[family-name:var(--font-mono)] text-[0.68rem] tabular-nums text-[var(--text-muted)]">
-              ~{selectedReach.totalMinutes} min
-              {originName ? ` from ${originName}` : ""}
+              ~{formatDurationMinutes(selectedReach.totalMinutes)} trip
             </span>
           </div>
+          {selectedReach.roughEstimate && (
+            <p className="mt-1 font-[family-name:var(--font-body)] text-[0.66rem] leading-snug text-[var(--text-muted)]">
+              {selectedReach.distanceKm != null
+                ? `${selectedReach.distanceKm.toFixed(1)} km straight-line · rough estimate, not a live route.`
+                : "Rough straight-line estimate, not a live route."}
+            </p>
+          )}
           <p className="mt-1.5 font-[family-name:var(--font-body)] text-[0.7rem] leading-snug text-[var(--text-muted)]">
             {selectedReach.summary}
           </p>
-          <ul className="mt-2 space-y-1">
-            {selected.legs.map((leg, i) => (
-              <li
-                key={`${selected.id}-leg-${i}`}
-                className="flex items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-[0.65rem] text-[var(--text-muted)]"
-              >
-                <span className="truncate text-[var(--text-primary)]/80">
-                  {leg.label}
+          {!selectedReach.roughEstimate && (
+            <ul className="mt-2 space-y-1">
+              {selected.legs.map((leg, i) => (
+                <li
+                  key={`${selected.id}-leg-${i}`}
+                  className="flex items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-[0.65rem] text-[var(--text-muted)]"
+                >
+                  <span className="truncate text-[var(--text-primary)]/80">
+                    {leg.label}
+                  </span>
+                  <span className="tabular-nums">{formatDurationMinutes(leg.minutes)}</span>
+                </li>
+              ))}
+              <li className="flex items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-[0.65rem] text-[var(--text-muted)]">
+                <span>Waiting & transfer time</span>
+                <span className="tabular-nums">
+                  {formatDurationMinutes(selectedReach.bufferMinutes)}
                 </span>
-                <span className="tabular-nums">{leg.minutes}m</span>
               </li>
-            ))}
-            <li className="flex items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-[0.65rem] text-[var(--text-muted)]">
-              <span>Buffer / waits</span>
-              <span className="tabular-nums">
-                {selectedReach.bufferMinutes}m
-              </span>
-            </li>
-          </ul>
+            </ul>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {onZoom && <ZoomButton onZoom={onZoom} />}
+            {mapsHref && (
+              <a
+                href={mapsHref}
+                target="_blank"
+                rel="noreferrer"
+                className="follow-btn"
+              >
+                Google Maps directions
+              </a>
+            )}
+          </div>
         </div>
       )}
 
@@ -169,7 +246,7 @@ export function CatchPanel({
                     r ? verdictTone(r.verdict) : "text-[var(--text-muted)]"
                   }`}
                 >
-                  {r ? `${r.totalMinutes}m · ${shortVerdict(r.verdict)}` : "—"}
+                  {r ? `${formatDurationMinutes(r.totalMinutes)} · ${shortVerdict(r.verdict, eventLabel)}` : "—"}
                 </span>
               </button>
             </li>
@@ -180,14 +257,14 @@ export function CatchPanel({
   );
 }
 
-function shortVerdict(v: ReachVerdict): string {
+function shortVerdict(v: ReachVerdict, eventLabel: "sunset" | "sunrise"): string {
   switch (v) {
     case "golden":
-      return "golden";
+      return "makes golden";
     case "sunset":
-      return "sunset";
+      return eventLabel === "sunrise" ? "makes sunrise" : "makes sunset";
     case "miss":
-      return "miss";
+      return "too late";
     default:
       return "…";
   }

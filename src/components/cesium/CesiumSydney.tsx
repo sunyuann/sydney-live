@@ -74,6 +74,7 @@ import {
 import { SYDNEY_BBOX } from "@/lib/sydney";
 import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
 import type { SharkDetection } from "@/lib/sharks/getSharks";
+import { zoomPose3d, type ZoomTarget } from "@/lib/cameraZoom";
 
 interface CesiumSydneyProps {
   token: string;
@@ -123,9 +124,11 @@ interface CesiumSydneyProps {
   hubsVisible?: boolean;
   sharks?: SharkDetection[];
   onSelectHub?: (hub: TransitHub | null) => void;
+  onSelectIncident?: (incident: RfsIncident | null) => void;
   followTarget?: FollowTarget | null;
   onFollowCancel?: () => void;
   runwayFlow?: RunwayFlow;
+  zoomRequest?: { nonce: number; target: import("@/lib/cameraZoom").ZoomTarget } | null;
 }
 
 type CesiumNS = typeof import("cesium");
@@ -187,9 +190,11 @@ export function CesiumSydney({
   hubsVisible = false,
   sharks = [],
   onSelectHub,
+  onSelectIncident,
   followTarget = null,
   onFollowCancel,
   runwayFlow = "unknown",
+  zoomRequest = null,
 }: CesiumSydneyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -237,6 +242,7 @@ export function CesiumSydney({
   const hoverStationRef = useRef(onHoverStation);
   const selectStationRef = useRef(onSelectStation);
   const selectHubRef = useRef(onSelectHub);
+  const selectIncidentRef = useRef(onSelectIncident);
   const linesVisibleRef = useRef(linesVisible);
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
   const radarCreditRef = useRef<import("cesium").Credit | null>(null);
@@ -284,6 +290,7 @@ export function CesiumSydney({
     hoverStationRef.current = onHoverStation;
     selectStationRef.current = onSelectStation;
     selectHubRef.current = onSelectHub;
+    selectIncidentRef.current = onSelectIncident;
     linesVisibleRef.current = linesVisible;
     followTargetRef.current = followTarget;
     followCancelRef.current = onFollowCancel;
@@ -688,6 +695,11 @@ export function CesiumSydney({
               selectBeachRef.current?.(beach ?? null);
               return;
             }
+            if (id?.startsWith("rfs:")) {
+              const incident = incidentsRef.current.find((item) => `rfs:${item.id}` === id);
+              selectIncidentRef.current?.(incident ?? null);
+              return;
+            }
             if (id?.startsWith("bom:")) {
               const station = stationsRef.current.find(
                 (item) => `bom:${item.id}` === id,
@@ -712,6 +724,142 @@ export function CesiumSydney({
             }
           },
           Cesium.ScreenSpaceEventType.LEFT_CLICK,
+        );
+        handler.setInputAction(
+          (click: { position: import("cesium").Cartesian2 }) => {
+            const picked = viewer.scene.pick(click.position);
+            const id = picked?.id?.id as string | undefined;
+            const zoom = (target: ZoomTarget) => {
+              const pose = zoomPose3d(target);
+              viewer.camera.flyTo({
+                destination: Cesium.Cartesian3.fromDegrees(
+                  target.lng,
+                  target.lat,
+                  pose.heightM,
+                ),
+                orientation: {
+                  heading: Cesium.Math.toRadians(pose.headingDeg),
+                  pitch: Cesium.Math.toRadians(pose.pitchDeg),
+                  roll: 0,
+                },
+                duration: pose.duration,
+              });
+            };
+            if (id?.startsWith("spot:")) {
+              const spot = spotsRef.current.find((item) => item.id === id.slice(5));
+              if (spot) {
+                selectRef.current(spot.id);
+                zoom({
+                  kind: "spot",
+                  id: spot.id,
+                  lng: spot.lng,
+                  lat: spot.lat,
+                  aspect: spot.aspect,
+                  zoom2d: spot.zoom,
+                });
+              }
+              return;
+            }
+            const vehicleKey = id?.startsWith("veh:")
+              ? id.slice(4)
+              : id?.startsWith("rim:")
+                ? id.slice(4)
+                : id?.startsWith("ferryhalo:")
+                  ? id.slice(10)
+                  : null;
+            if (vehicleKey) {
+              const v = vehiclesRef.current.find((item) => item.id === vehicleKey);
+              if (v) {
+                selectVRef.current?.(v);
+                zoom({
+                  kind: "vehicle",
+                  id: v.id,
+                  lng: v.displayLng,
+                  lat: v.displayLat,
+                  headingDeg: v.displayBearing ?? v.bearing,
+                });
+              }
+              return;
+            }
+            if (id?.startsWith("flt:")) {
+              const a = aircraftRef.current.find((item) => `flt:${item.id}` === id);
+              if (a) {
+                selectFRef.current?.(a);
+                zoom({
+                  kind: "flight",
+                  id: a.id,
+                  lng: a.lng,
+                  lat: a.lat,
+                  headingDeg: a.headingDeg,
+                });
+              }
+              return;
+            }
+            if (id?.startsWith("ship:")) {
+              const ship = shipsRef.current.find((item) => `ship:${item.mmsi}` === id);
+              if (ship) {
+                selectShipRef.current?.(ship);
+                zoom({
+                  kind: "ship",
+                  id: String(ship.mmsi),
+                  lng: ship.lon,
+                  lat: ship.lat,
+                  headingDeg: ship.headingDeg,
+                });
+              }
+              return;
+            }
+            if (id?.startsWith("cam:")) {
+              const camera = camerasRef.current.find((item) => `cam:${item.id}` === id);
+              if (camera) {
+                selectCamRef.current?.(camera);
+                zoom({ kind: "camera", id: camera.id, lng: camera.lng, lat: camera.lat });
+              }
+              return;
+            }
+            if (id?.startsWith("haz:")) {
+              const hazard = hazardsRef.current.find((item) => `haz:${item.id}` === id);
+              if (hazard) {
+                selectHazRef.current?.(hazard);
+                zoom({ kind: "hazard", id: hazard.id, lng: hazard.lng, lat: hazard.lat });
+              }
+              return;
+            }
+            if (id?.startsWith("beach:")) {
+              const beach = beachesRef.current.find((item) => `beach:${item.id}` === id);
+              if (beach) {
+                selectBeachRef.current?.(beach);
+                zoom({ kind: "beach", id: beach.id, lng: beach.lng, lat: beach.lat });
+              }
+              return;
+            }
+            if (id?.startsWith("rfs:")) {
+              const incident = incidentsRef.current.find((item) => `rfs:${item.id}` === id);
+              if (incident) {
+                selectIncidentRef.current?.(incident);
+                zoom({
+                  kind: "incident",
+                  id: incident.id,
+                  lng: incident.lng,
+                  lat: incident.lat,
+                });
+              }
+              return;
+            }
+            if (
+              id?.startsWith("hub:") ||
+              id?.startsWith("hublabel:") ||
+              id?.startsWith("hubstem:")
+            ) {
+              const hubId = id.slice(id.indexOf(":") + 1);
+              const hub = SYDNEY_HUBS.find((item) => item.id === hubId);
+              if (hub) {
+                selectHubRef.current?.(hub);
+                zoom({ kind: "hub", id: hub.id, lng: hub.lng, lat: hub.lat });
+              }
+            }
+          },
+          Cesium.ScreenSpaceEventType.LEFT_DOUBLE_CLICK,
         );
         const clearHover = () => {
           hoveredVehicleIdRef.current = null;
@@ -914,7 +1062,7 @@ export function CesiumSydney({
           spot.lng,
           spot.lat,
           spotEllipsoidM(),
-          selected ? 7 : 3.6,
+          selected ? 8 : 6,
           verdictColor(reachability.get(spot.id)?.verdict),
           "#fff8ee",
           1,
@@ -1190,28 +1338,23 @@ export function CesiumSydney({
   useEffect(() => {
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
-    if (!viewer || viewer.isDestroyed() || !Cesium || !selectedSpotId) return;
-    const deep =
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("spot");
-    // First selected id from a deep link still flies; user picks always fly.
-    const spot = spots.find((s) => s.id === selectedSpotId);
-    if (!spot) return;
-    if (!deep && selectedSpotId) {
-      /* user selection — fly */
-    }
+    if (!viewer || viewer.isDestroyed() || !Cesium || !zoomRequest) return;
+    if (followTargetRef.current) return;
+    const pose = zoomPose3d(zoomRequest.target);
     viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(spot.lng, spot.lat, 980),
+      destination: Cesium.Cartesian3.fromDegrees(
+        zoomRequest.target.lng,
+        zoomRequest.target.lat,
+        pose.heightM,
+      ),
       orientation: {
-        heading: Cesium.Math.toRadians(
-          spot.aspect.includes("ocean") ? 220 : 200,
-        ),
-        pitch: Cesium.Math.toRadians(-32),
+        heading: Cesium.Math.toRadians(pose.headingDeg),
+        pitch: Cesium.Math.toRadians(pose.pitchDeg),
         roll: 0,
       },
-      duration: 1.6,
+      duration: pose.duration,
     });
-  }, [selectedSpotId, spots]);
+  }, [zoomRequest]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -1234,34 +1377,6 @@ export function CesiumSydney({
     });
   }, [cameraPreset]);
 
-  const flownVehicleId = useRef<string | null>(null);
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    const Cesium = cesiumRef.current;
-    if (!viewer || viewer.isDestroyed() || !Cesium) return;
-    if (!selectedVehicleId) {
-      flownVehicleId.current = null;
-      return;
-    }
-    if (followTargetRef.current) return;
-    if (flownVehicleId.current === selectedVehicleId) return;
-    const vehicle = vehiclesRef.current.find((item) => item.id === selectedVehicleId);
-    if (!vehicle) return;
-    flownVehicleId.current = selectedVehicleId;
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(
-        vehicle.displayLng,
-        vehicle.displayLat,
-        720,
-      ),
-      orientation: {
-        heading: Cesium.Math.toRadians(vehicle.displayBearing ?? vehicle.bearing ?? 320),
-        pitch: Cesium.Math.toRadians(-18),
-        roll: 0,
-      },
-      duration: 1.5,
-    });
-  }, [selectedVehicleId]);
 
   useEffect(() => {
     const viewer = viewerRef.current;

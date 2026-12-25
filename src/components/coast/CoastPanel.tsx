@@ -9,6 +9,7 @@ import type { TideSnapshot } from "@/lib/tides/getTides";
 import type { SharkSnapshot } from "@/lib/sharks/getSharks";
 import { UvReadout } from "@/components/sky/UvReadout";
 import { TideSparkline } from "./TideSparkline";
+import { ZoomButton } from "@/components/hud/ZoomButton";
 
 interface CoastPanelProps {
   marine: MarineSnapshot | null;
@@ -24,6 +25,7 @@ interface CoastPanelProps {
   uv?: UvSnapshot | null;
   tides?: TideSnapshot | null;
   sharks?: SharkSnapshot | null;
+  onZoomBeach?: () => void;
 }
 
 export function CoastPanel({
@@ -40,6 +42,7 @@ export function CoastPanel({
   uv = null,
   tides = null,
   sharks = null,
+  onZoomBeach,
 }: CoastPanelProps) {
   const bondi = marine?.sites.find((s) => s.id === "bondi");
   const harbour = marine?.sites.find((s) => s.id === "harbour");
@@ -79,7 +82,7 @@ export function CoastPanel({
           <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
             Beachwatch {beaches?.source === "live" ? `${beaches.sites.length} sites` : "unavailable"}
             {" · "}
-            AIS {vessels?.source === "live" ? `${vessels.vessels.length} ships` : vessels?.reason ?? "offline"}
+            Harbour ships {vessels?.source === "live" ? `${vessels.vessels.length} live` : vessels?.reason ?? "offline"}
           </p>
           <div className="mt-1.5">
             <UvReadout uv={uv} />
@@ -93,6 +96,7 @@ export function CoastPanel({
         </>
       )}
       <div className="mt-2 flex flex-wrap gap-2 text-[0.6rem] text-[var(--text-muted)]">
+        <span className="w-full text-[0.62rem] text-[var(--text-muted)]">Beachwatch water quality</span>
         <span className="inline-flex items-center gap-1"><i className="beach-dot beach-dot-emerald" /> Good</span>
         <span className="inline-flex items-center gap-1"><i className="beach-dot beach-dot-amber" /> Fair</span>
         <span className="inline-flex items-center gap-1"><i className="beach-dot beach-dot-crimson" /> Poor</span>
@@ -117,11 +121,20 @@ export function CoastPanel({
           <p className="mt-1 text-[0.7rem] leading-snug text-[var(--text-muted)]">
             {selectedBeach.guidance}
           </p>
+          {onZoomBeach && (
+            <div className="inspector-actions">
+              <ZoomButton onZoom={onZoomBeach} />
+            </div>
+          )}
         </div>
       )}
       {vessels?.attribution && (
-        <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.55rem] text-[var(--text-muted)]">
-          {vessels.attribution}
+        <p
+          className="mt-2 font-[family-name:var(--font-mono)] text-[0.55rem] text-[var(--text-muted)]"
+          title={vessels.attribution}
+        >
+          Harbour ships · live AIS feed
+          <span className="mt-0.5 block opacity-70">{vessels.attribution}</span>
         </p>
       )}
     </div>

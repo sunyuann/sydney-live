@@ -35,6 +35,8 @@ interface FocusOverlayDeckProps {
     y: number,
   ) => void;
   onSelectStation?: (station: StationObservation | null) => void;
+  onSelectIncident?: (incident: RfsIncident | null) => void;
+  onZoomFeature?: () => void;
 }
 
 function beachColor(site: BeachSite): [number, number, number, number] {
@@ -67,6 +69,8 @@ export function FocusOverlayDeck({
   onSelectBeach,
   onHoverStation,
   onSelectStation,
+  onSelectIncident,
+  onZoomFeature,
 }: FocusOverlayDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const zoom = map?.getZoom() ?? 13;
@@ -108,7 +112,9 @@ export function FocusOverlayDeck({
       getSize: (d) => vesselSizePx(d.lengthM) + (d.mmsi === selectedShipId ? 3 : 0),
       getAngle: (d) => -(d.headingDeg ?? 0),
       sizeUnits: "pixels",
-      onClick: (info) => onSelectShip(info.object ?? null),
+      onClick: (info) => {
+        onSelectShip(info.object ?? null);
+      },
     });
     const cameraLayer = new ScatterplotLayer<TrafficCamera>({
       id: "traffic-cameras",
@@ -162,7 +168,8 @@ export function FocusOverlayDeck({
     const rfsLayer = new ScatterplotLayer<RfsIncident>({
       id: "rfs-incidents",
       data: incidents,
-      pickable: false,
+      pickable: true,
+      onClick: (info) => onSelectIncident?.(info.object ?? null),
       radiusUnits: "pixels",
       getRadius: 5.5,
       getFillColor: (d) => {
@@ -192,6 +199,8 @@ export function FocusOverlayDeck({
     onSelectBeach,
     onHoverStation,
     onSelectStation,
+    onSelectIncident,
+    onZoomFeature,
   ]);
 
   return null;

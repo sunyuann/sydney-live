@@ -8,6 +8,7 @@ import type {
 } from "@/lib/spots";
 import { rankSpots } from "@/lib/spots";
 import type { NetworkHealth } from "@/lib/cityMood";
+import type { CatchOrigin } from "@/lib/spots/origin";
 
 export interface SpotsFeedState {
   spots: SunsetSpot[];
@@ -27,6 +28,10 @@ interface UseSpotsFeedOptions {
   msToGoldenHour?: number | null;
   msToSunset?: number | null;
   networkHealth?: NetworkHealth;
+  origin?: CatchOrigin | null;
+  eventKind?: "sunrise" | "sunset";
+  eventAt?: string | null;
+  eventTomorrow?: boolean;
 }
 
 /**
@@ -38,6 +43,10 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
     msToGoldenHour = null,
     msToSunset = null,
     networkHealth = "demo",
+    origin = null,
+    eventKind = "sunset",
+    eventAt = null,
+    eventTomorrow = false,
   } = options;
 
   const [payload, setPayload] = useState<SpotsPayload | null>(null);
@@ -91,18 +100,19 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
 
   const reachability = useMemo(() => {
     if (!payload) return [];
-    // When forceCatch is set, trust server ranking (already forced).
-    if (forceCatch === "make" || forceCatch === "miss") {
-      return payload.reachability;
-    }
     // Re-rank as countdowns tick so verdicts stay honest.
     return rankSpots(payload.spots, {
       msToGoldenHour,
       msToSunset,
       networkHealth,
       source: payload.source,
+      origin,
+      eventKind,
+      eventAt,
+      eventTomorrow,
+      force: forceCatch,
     });
-  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch]);
+  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch, origin, eventKind, eventAt, eventTomorrow]);
 
   const byId = useMemo(() => {
     const m = new Map<string, SpotReachability>();

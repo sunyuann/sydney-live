@@ -45,14 +45,15 @@ describe("sky scoring", () => {
       { humidity: 60, visibilityM: 20000, precipitationMm: 0 },
       "sunrise",
     );
-    assert.equal(vivid.grade, "Vivid");
+    assert.equal(vivid.grade, "Epic");
     const wet = scoreSkyEvent(
       { total: 88, low: 80, mid: 40, high: 20 },
       { humidity: 95, visibilityM: 3000, precipitationMm: 1.2 },
       "sunset",
     );
     assert.equal(wet.grade, "Poor");
-    assert.equal(skyGradeFromScore(80), "Vivid");
+    assert.equal(skyGradeFromScore(80), "Great");
     assert.equal(skyGradeFromScore(60), "Good");
+    assert.equal(skyGradeFromScore(86), "Epic");
   });
 });
