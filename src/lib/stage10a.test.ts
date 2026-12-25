@@ -157,3 +157,22 @@ describe("night-time Catch event", () => {
     assert.match(skyCatch.eventLine, /sunrise · golden from/);
   });
 });
+
+describe("catch reachability copy", () => {
+  it("uses natural tomorrow wording and makes/too-late verdicts", async () => {
+    const { reachabilityForSpot } = await import("./spots/reachability");
+    const { SUNSET_SPOTS } = await import("./spots/catalog");
+    const spot = SUNSET_SPOTS[0]!;
+    const reach = reachabilityForSpot(spot, {
+      msToGoldenHour: 20 * 60 * 60_000 + 14 * 60_000,
+      msToSunset: 20 * 60 * 60_000 + 40 * 60_000,
+      eventKind: "sunset",
+      eventAt: "2026-12-26T08:30:00.000Z",
+      eventTomorrow: true,
+    });
+    assert.match(reach.summary, /Tomorrow's sunset at /);
+    assert.match(reach.summary, /in 20 h/);
+    assert.match(reach.summary, /trip from Circular Quay/);
+    assert.equal(reach.summary.includes("before golden hour"), false);
+  });
+});

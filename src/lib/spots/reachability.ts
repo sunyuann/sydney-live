@@ -1,5 +1,6 @@
 import type { NetworkHealth } from "@/lib/cityMood";
-import { formatDurationMinutes, formatSlackBefore } from "@/lib/format/duration";
+import { formatDurationMinutes } from "@/lib/format/duration";
+import { formatHm } from "@/lib/format/clock";
 import {
   DEFAULT_CATCH_ORIGIN,
   haversineKm,
@@ -25,6 +26,8 @@ export interface ReachContext {
   source?: "demo" | "live";
   origin?: CatchOrigin | null;
   eventKind?: "sunrise" | "sunset";
+  eventAt?: string | null;
+  eventTomorrow?: boolean;
 }
 
 function sumLegs(spot: SunsetSpot): {
@@ -74,23 +77,39 @@ function verdictFromSlack(
 function summaryFor(
   verdict: ReachVerdict,
   totalMinutes: number,
-  slackGolden: number | null,
-  slackSunset: number | null,
   eventKind: "sunrise" | "sunset",
   fromUser: boolean,
+  originName: string,
+  eventAt: string | null | undefined,
+  eventTomorrow: boolean,
+  msToEvent: number | null,
 ): string {
   const travel = formatDurationMinutes(totalMinutes);
   const colour = eventKind === "sunrise" ? "sunrise" : "sunset";
-  const originBit = fromUser ? "rough straight-line estimate" : "door-to-spot";
+  const day = eventTomorrow
+    ? `Tomorrow's ${colour}`
+    : eventKind === "sunrise"
+      ? "This morning's sunrise"
+      : "Tonight's sunset";
+  const clock = eventAt ? formatHm(eventAt) : null;
+  const until =
+    msToEvent != null && msToEvent > 0
+      ? `in ${formatDurationMinutes(msToEvent / 60_000)}`
+      : null;
+  const when =
+    clock && until ? `${day} at ${clock} (${until})` : clock ? `${day} at ${clock}` : day;
+  const trip = fromUser
+    ? `~${travel} rough trip from ${originName}`
+    : `~${travel} trip from ${originName}`;
   switch (verdict) {
     case "golden":
-      return `~${travel} ${originBit} — ${formatSlackBefore(slackGolden ?? 0, "golden hour")}.`;
+      return `${when} · ${trip} · makes golden hour.`;
     case "sunset":
-      return `~${travel} — miss golden hour, but still ${formatSlackBefore(slackSunset ?? 0, colour)}.`;
+      return `${when} · ${trip} · makes ${colour}, misses golden hour.`;
     case "miss":
-      return `~${travel} — you’ll likely miss this ${colour}’s colour from here.`;
+      return `${when} · ${trip} · too late for this ${colour}.`;
     default:
-      return `~${travel} — waiting on ${colour} timing.`;
+      return `${when} · ${trip} · waiting on ${colour} timing.`;
   }
 }
 
@@ -147,10 +166,12 @@ export function reachabilityForSpot(
     summary: summaryFor(
       verdict,
       totalMinutes,
-      slackGolden,
-      slackSunset,
       ctx.eventKind ?? "sunset",
       fromUser,
+      origin.name,
+      ctx.eventAt,
+      Boolean(ctx.eventTomorrow),
+      ctx.msToSunset,
     ),
     source: ctx.source ?? "demo",
   };

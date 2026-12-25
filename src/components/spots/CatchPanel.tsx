@@ -177,8 +177,7 @@ export function CatchPanel({
               {verdictLabel(selectedReach.verdict, eventLabel)}
             </span>
             <span className="font-[family-name:var(--font-mono)] text-[0.68rem] tabular-nums text-[var(--text-muted)]">
-              ~{formatDurationMinutes(selectedReach.totalMinutes)}
-              {origin?.name ? ` from ${origin.name}` : ""}
+              ~{formatDurationMinutes(selectedReach.totalMinutes)} trip
             </span>
           </div>
           {selectedReach.roughEstimate && (
@@ -261,11 +260,11 @@ export function CatchPanel({
 function shortVerdict(v: ReachVerdict, eventLabel: "sunset" | "sunrise"): string {
   switch (v) {
     case "golden":
-      return "golden";
+      return "makes golden";
     case "sunset":
-      return eventLabel === "sunrise" ? "sunrise" : "sunset";
+      return eventLabel === "sunrise" ? "makes sunrise" : "makes sunset";
     case "miss":
-      return "miss";
+      return "too late";
     default:
       return "…";
   }

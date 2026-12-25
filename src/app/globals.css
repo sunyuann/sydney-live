@@ -702,7 +702,13 @@ body {
 .layer-dock-scroll-wrap {
   position: relative;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+}
+
+.layer-dock-end-spacer {
+  flex: 0 0 1.15rem;
+  width: 1.15rem;
+  height: 1px;
 }
 
 .layer-dock-scroll {
@@ -720,9 +726,9 @@ body {
 }
 
 .layer-dock-scroll-wrap.is-overflow-right .layer-dock-scroll {
-  padding-right: 1.35rem;
-  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.6rem), transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 1.6rem), transparent 100%);
+  padding-right: 0.55rem;
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 0.9rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 0.9rem), transparent 100%);
 }
 
 .layer-dock-scroll-wrap.is-overflow-left .layer-dock-scroll {
@@ -738,17 +744,16 @@ body {
 
 .layer-dock-scroll-hint {
   pointer-events: none;
-  position: absolute;
-  top: 50%;
-  right: 0.15rem;
-  transform: translateY(-54%);
+  flex: 0 0 0.85rem;
+  width: 0.85rem;
   color: rgba(244, 239, 230, 0.72);
   font-size: 0.95rem;
   line-height: 1;
+  text-align: center;
   opacity: 0;
 }
 
-.layer-dock-scroll-wrap.is-overflow-right .layer-dock-scroll-hint {
+.layer-dock-scroll-hint.is-visible {
   opacity: 1;
 }
 
@@ -959,13 +964,15 @@ body {
   }
   .layer-dock-scroll {
     gap: 0.16rem;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: none;
+    padding-right: 0.7rem;
   }
   .layer-dock-fade {
     width: 1.35rem;
   }
   .layer-dock-scroll-hint {
-    right: 0.02rem;
+    flex-basis: 0.72rem;
+    width: 0.72rem;
     font-size: 0.82rem;
   }
   .layer-dock-feed {
@@ -1136,7 +1143,10 @@ body {
   .maplibregl-ctrl-bottom-left,
   .maplibregl-ctrl-bottom-right,
   .cesium-viewer-bottom {
-    bottom: 3.15rem !important;
+    bottom: 4.35rem !important;
+  }
+  .maplibregl-ctrl-bottom-left {
+    left: 0.35rem !important;
   }
   .maplibregl-ctrl-bottom-right {
     right: 0.45rem !important;
@@ -1149,7 +1159,7 @@ body {
   .sydney-cesium-credits {
     right: 0.45rem !important;
     left: auto !important;
-    bottom: 3.15rem !important;
+    bottom: 4.35rem !important;
     max-width: calc(100vw - 0.9rem);
     flex-wrap: nowrap;
     white-space: nowrap;
@@ -1431,6 +1441,11 @@ body {
   margin-top: 0.55rem;
 }
 
+.hub-board-status {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
 .telemetry-sunset {
   max-width: min(100%, 16.5rem);
   overflow: hidden;
@@ -1492,10 +1507,28 @@ body {
   color: var(--text-primary);
 }
 
+.map-legend-swatch {
+  display: inline-flex;
+  width: 1.15rem;
+  height: 0.85rem;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.map-legend-glyph {
+  display: block;
+  width: 0.85rem;
+  height: 0.85rem;
+  object-fit: contain;
+}
+
+.map-legend-glyph-wide {
+  width: 1.15rem;
+  height: 0.48rem;
+}
+
 .map-legend-swatch i,
-.legend-ferry,
-.legend-plane,
-.legend-ship,
 .legend-pin,
 .legend-delay,
 .legend-radar {
@@ -1506,37 +1539,16 @@ body {
   background: #e8d3b0;
 }
 
-.legend-ferry {
-  border-radius: 40% 40% 50% 50%;
-  background: #5ab031;
-}
-
-.legend-ship {
-  width: 0;
-  height: 0;
-  border-radius: 0;
-  background: transparent;
-  border-left: 0.28rem solid transparent;
-  border-right: 0.28rem solid transparent;
-  border-bottom: 0.62rem solid #f3e6cc;
-}
-
-.legend-plane {
-  background: #f4eee3;
-  clip-path: polygon(50% 0, 100% 70%, 50% 55%, 0 70%);
-  border-radius: 0;
-}
-
-.legend-pin-sunset { background: #ffc56a; }
-.legend-pin-bom { background: #9ec4d4; }
-.legend-pin-good { background: #5ac496; }
-.legend-pin-fair { background: #d6a45a; }
-.legend-pin-poor,
-.legend-pin-hazard { background: #c45c56; }
-.legend-pin-park { background: #7eaea0; }
-.legend-delay-amber { background: #d6a45a; }
-.legend-delay-red { background: #c45c56; }
-.legend-radar { background: #7ea0c4; }
+.map-legend-swatch .legend-pin-sunset { background: #ffc56a; }
+.map-legend-swatch .legend-pin-bom { background: #9ec4d4; }
+.map-legend-swatch .legend-pin-good { background: #5ac496; }
+.map-legend-swatch .legend-pin-fair { background: #d6a45a; }
+.map-legend-swatch .legend-pin-poor,
+.map-legend-swatch .legend-pin-hazard { background: #c45c56; }
+.map-legend-swatch .legend-pin-park { background: #7eaea0; }
+.map-legend-swatch .legend-delay-amber { background: #d6a45a; }
+.map-legend-swatch .legend-delay-red { background: #c45c56; }
+.map-legend-swatch .legend-radar { background: #7ea0c4; }
 
 .bom-gust-peak {
   font-weight: 600;

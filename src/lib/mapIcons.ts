@@ -82,6 +82,12 @@ function shipSvg(): string {
 
 export const PLANE_ICON_URL = svgUrl(planeSvg());
 export const SHIP_ICON_URL = svgUrl(shipSvg());
+export const FERRY_ICON_URL = svgUrl(ferrySvg("#5AB031"));
+export const TRAIN_ICON_URL = svgUrl(capsuleSvg("#F99D1C", false));
+export const METRO_ICON_URL = svgUrl(capsuleSvg("#168388", true));
+export const LIGHT_RAIL_ICON_URL = svgUrl(capsuleSvg("#E4022D", false));
+export const NSW_TRAIN_ICON_URL = svgUrl(capsuleSvg("#C45B6A", false));
+export const BUS_ICON_URL = svgUrl(busSvg("#00B5EF"));
 
 export function iconDef(
   url: string,

@@ -217,7 +217,11 @@ export function HomeClient() {
   const urlFocus = useSyncExternalStore(subscribeNoop, readFocusParam, () => null);
   const [manualFocus, setManualFocus] = useState<FocusView | null>(null);
   const focusView: FocusView = manualFocus ?? urlFocus ?? "live";
-  const setFocusView = setManualFocus;
+  const setFocusView = (next: FocusView) => {
+    setManualFocus(next);
+    setSelectedHub(null);
+    setCatchOpen(false);
+  };
   const [selectedShip, setSelectedShip] = useState<HarbourVessel | null>(null);
   const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
   const [selectedHazard, setSelectedHazard] = useState<TrafficHazard | null>(null);
@@ -243,6 +247,7 @@ export function HomeClient() {
   const [catchOrigin, setCatchOrigin] = useState<CatchOrigin>(DEFAULT_CATCH_ORIGIN);
   const [originNote, setOriginNote] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
+  const [catchOpen, setCatchOpen] = useState(false);
   const [prefetchReady, setPrefetchReady] = useState(false);
   const [followTarget, setFollowTarget] = useState<FollowTarget | null>(null);
   const followMisses = useRef(0);
@@ -352,6 +357,8 @@ export function HomeClient() {
     networkHealth: feed.networkHealth,
     origin: catchOrigin,
     eventKind: catchTarget.kind,
+    eventAt: catchTarget.eventAt,
+    eventTomorrow: catchTarget.tomorrow,
   });
 
   const visibility = useMemo(() => layersToModes(layers), [layers]);
@@ -479,7 +486,7 @@ export function HomeClient() {
   const requestZoom = useCallback((target: ZoomTarget) => {
     zoomNonce.current += 1;
     setZoomRequest({ nonce: zoomNonce.current, target });
-  }, []);
+  }, [setZoomRequest]);
 
   useEffect(() => {
     if (!map || !zoomRequest || followTarget) return;
@@ -523,7 +530,7 @@ export function HomeClient() {
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
     );
-  }, []);
+  }, [setCatchOrigin, setLocating, setOriginNote]);
 
   const onShowAllLayers = useCallback(() => {
     setSunsetManual(true);
@@ -576,7 +583,7 @@ export function HomeClient() {
     (station: StationObservation | null, x: number, y: number) => {
       setStationHover({ station, x, y });
     },
-    [],
+    [setStationHover],
   );
 
   const skyStations =
@@ -830,6 +837,7 @@ export function HomeClient() {
           weatherMoodEnabled={layers.weatherMood}
           onSelectSpot={(id) => {
             spotsFeed.select(id);
+            setCatchOpen(true);
             if (doubleActivate(`spot:${id}`)) {
               const spot = spotsFeed.spots.find((item) => item.id === id);
               if (spot) {
@@ -866,6 +874,7 @@ export function HomeClient() {
           onSelectHub={(hub) => {
             setSelectedHub(hub);
             if (hub) {
+              setCatchOpen(false);
               setSelectedVehicle(null);
               setSelectedFlight(null);
               if (doubleActivate(`hub:${hub.id}`)) {
@@ -955,6 +964,7 @@ export function HomeClient() {
             onSelectHub={(hub) => {
               setSelectedHub(hub);
               if (hub) {
+                setCatchOpen(false);
                 setSelectedVehicle(null);
                 setSelectedFlight(null);
                 if (doubleActivate(`hub:${hub.id}`)) {
@@ -1001,6 +1011,7 @@ export function HomeClient() {
               selectedId={spotsFeed.selectedId}
               onSelect={(id) => {
                 spotsFeed.select(id);
+                setCatchOpen(true);
                 if (doubleActivate(`spot:${id}`)) {
                   const spot = spotsFeed.spots.find((item) => item.id === id);
                   if (spot) {
@@ -1123,6 +1134,9 @@ export function HomeClient() {
           goldenMuted: focusView === "sky" ? false : (goldenStatus?.muted ?? false),
         }}
         catchEventLabel={headerEventName}
+        catchOpen={catchOpen}
+        onCatchOpenChange={setCatchOpen}
+        hideFocusPanel={Boolean(selectedHub)}
         catchOnLeft={focusView === "sky"}
         ambientIdle={ambientIdle}
         dataCredit={

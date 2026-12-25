@@ -31,7 +31,7 @@ describe("goldenTelemetryLabel", () => {
     const expiredLabel = goldenTelemetryLabel(expired, GOLDEN, SUNSET);
     assert.notEqual(expiredLabel?.text, "Golden now");
     assert.equal(expiredLabel?.muted, true);
-    assert.match(expiredLabel?.text ?? "", /^Sunset /);
+    assert.match(expiredLabel?.text ?? "", /^at /);
 
     const night = sydneyDateAtMinutes(21 * 60 + 30, new Date("2026-12-24T07:00:00.000Z"));
     const nightLabel = goldenTelemetryLabel(night, GOLDEN, SUNSET);

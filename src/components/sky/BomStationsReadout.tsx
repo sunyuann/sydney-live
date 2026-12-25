@@ -68,8 +68,8 @@ export function BomStationsReadout({
             {station.source === "live" ? (
               <>
                 <p className="bom-gust-peak">
-                  {station.gustKmh != null ? `${Math.round(station.gustKmh)}` : "No gust"}
-                  {station.gustKmh != null ? <span> gust</span> : null}
+                  {station.gustKmh != null ? Math.round(station.gustKmh) : "No gust"}
+                  {station.gustKmh != null ? <span>km/h gust</span> : null}
                 </p>
                 <p className="font-[family-name:var(--font-mono)] text-[0.5rem] text-[var(--text-muted)]">
                   Rain {dash(station.rainTraceMm, 1, " mm")} ·{" "}

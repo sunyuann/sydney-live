@@ -30,6 +30,8 @@ interface UseSpotsFeedOptions {
   networkHealth?: NetworkHealth;
   origin?: CatchOrigin | null;
   eventKind?: "sunrise" | "sunset";
+  eventAt?: string | null;
+  eventTomorrow?: boolean;
 }
 
 /**
@@ -43,6 +45,8 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
     networkHealth = "demo",
     origin = null,
     eventKind = "sunset",
+    eventAt = null,
+    eventTomorrow = false,
   } = options;
 
   const [payload, setPayload] = useState<SpotsPayload | null>(null);
@@ -104,9 +108,11 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
       source: payload.source,
       origin,
       eventKind,
+      eventAt,
+      eventTomorrow,
       force: forceCatch,
     });
-  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch, origin, eventKind]);
+  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch, origin, eventKind, eventAt, eventTomorrow]);
 
   const byId = useMemo(() => {
     const m = new Map<string, SpotReachability>();

@@ -93,11 +93,11 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
+          12,
           8,
-          3.2,
         ],
         "circle-color": ["get", "color"],
-        "circle-opacity": 0.22,
+        "circle-opacity": 0.16,
         "circle-blur": 0.8,
       },
     });
@@ -111,8 +111,8 @@ function ensureLayers(map: MapLibreMap): void {
         "circle-radius": [
           "case",
           ["boolean", ["get", "selected"], false],
-          3.4,
-          1.7,
+          4.2,
+          2.6,
         ],
         "circle-color": ["get", "color"],
         "circle-stroke-width": 1,
@@ -168,22 +168,58 @@ export function SpotsMapLayer({
     if (map.isStyleLoaded()) install();
     else map.once("load", install);
 
+    const spotIdFromEvent = (e: {
+      features?: { properties?: { id?: string | number } }[];
+      point?: { x: number; y: number };
+    }) => {
+      const direct = e.features?.[0]?.properties?.id;
+      if (typeof direct === "string") return direct;
+      if (!e.point || !map.getLayer(LAYER_CORE)) return null;
+      const pad = 20;
+      const hits = map.queryRenderedFeatures(
+        [
+          [e.point.x - pad, e.point.y - pad],
+          [e.point.x + pad, e.point.y + pad],
+        ],
+        { layers: [LAYER_CORE, LAYER_GLOW] },
+      );
+      let bestId: string | null = null;
+      let bestDist = Infinity;
+      for (const hit of hits) {
+        const id = hit.properties?.id;
+        const coords = hit.geometry?.type === "Point" ? hit.geometry.coordinates : null;
+        if (typeof id !== "string" || !coords) continue;
+        const projected = map.project([coords[0]!, coords[1]!]);
+        const dist = Math.hypot(projected.x - e.point.x, projected.y - e.point.y);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestId = id;
+        }
+      }
+      return bestId;
+    };
     const onClick = (e: {
       features?: { properties?: { id?: string | number } }[];
+      point?: { x: number; y: number };
     }) => {
-      const id = e.features?.[0]?.properties?.id;
-      if (typeof id === "string") onSelectRef.current(id);
+      const id = spotIdFromEvent(e);
+      if (id) onSelectRef.current(id);
     };
     const onDblClick = (e: {
       features?: { properties?: { id?: string | number } }[];
+      point?: { x: number; y: number };
       preventDefault?: () => void;
     }) => {
-      const id = e.features?.[0]?.properties?.id;
-      if (typeof id === "string") {
+      const id = spotIdFromEvent(e);
+      if (id) {
         e.preventDefault?.();
         onSelectRef.current(id);
         onZoomRef.current?.(id);
       }
+    };
+    const onMapClick = (e: { point: { x: number; y: number } }) => {
+      const id = spotIdFromEvent(e);
+      if (id) onSelectRef.current(id);
     };
     const onEnter = () => {
       map.getCanvas().style.cursor = "pointer";
@@ -193,15 +229,25 @@ export function SpotsMapLayer({
     };
 
     map.on("click", LAYER_CORE, onClick);
+    map.on("click", LAYER_GLOW, onClick);
+    map.on("click", onMapClick);
     map.on("dblclick", LAYER_CORE, onDblClick);
+    map.on("dblclick", LAYER_GLOW, onDblClick);
     map.on("mouseenter", LAYER_CORE, onEnter);
+    map.on("mouseenter", LAYER_GLOW, onEnter);
     map.on("mouseleave", LAYER_CORE, onLeave);
+    map.on("mouseleave", LAYER_GLOW, onLeave);
 
     return () => {
       map.off("click", LAYER_CORE, onClick);
+      map.off("click", LAYER_GLOW, onClick);
+      map.off("click", onMapClick);
       map.off("dblclick", LAYER_CORE, onDblClick);
+      map.off("dblclick", LAYER_GLOW, onDblClick);
       map.off("mouseenter", LAYER_CORE, onEnter);
+      map.off("mouseenter", LAYER_GLOW, onEnter);
       map.off("mouseleave", LAYER_CORE, onLeave);
+      map.off("mouseleave", LAYER_GLOW, onLeave);
       try {
         if (map.getLayer(LAYER_SELECTED)) map.removeLayer(LAYER_SELECTED);
         if (map.getLayer(LAYER_CORE)) map.removeLayer(LAYER_CORE);

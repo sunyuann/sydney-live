@@ -73,7 +73,7 @@ export function LayerDock({
       const max = el.scrollWidth - el.clientWidth;
       setOverflow({
         left: el.scrollLeft > 2,
-        right: max > 2 && el.scrollLeft < max - 2,
+        right: max > 2 && el.scrollLeft < max - 6,
       });
     };
     update();
@@ -151,13 +151,17 @@ export function LayerDock({
               </button>
             );
           })}
+          <span className="layer-dock-end-spacer" aria-hidden />
         </div>
         <span className="layer-dock-fade layer-dock-fade-left" aria-hidden />
         <span className="layer-dock-fade layer-dock-fade-right" aria-hidden />
-        <span className="layer-dock-scroll-hint" aria-hidden>
-          ›
-        </span>
       </div>
+      <span
+        className={`layer-dock-scroll-hint ${overflow.right ? "is-visible" : ""}`}
+        aria-hidden
+      >
+        ›
+      </span>
       <span className="layer-dock-feed" aria-label={`Feed ${feedLabel}`}>
         <span className="layer-dock-feed-dot" aria-hidden />
         {feedLabel}

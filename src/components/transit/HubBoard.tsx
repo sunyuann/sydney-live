@@ -60,7 +60,7 @@ export function HubBoard({
                   {row.line} · {row.destination}
                   {row.platform ? ` · ${row.platform}` : ""}
                 </span>
-                <span className="text-[var(--text-muted)]">
+                <span className="hub-board-status text-[var(--text-muted)]">
                   {stamp
                     ? new Date(stamp).toLocaleTimeString("en-AU", {
                         hour: "2-digit",

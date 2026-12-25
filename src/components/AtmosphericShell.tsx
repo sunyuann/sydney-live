@@ -4,7 +4,6 @@ import {
   cloneElement,
   isValidElement,
   useEffect,
-  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -67,6 +66,9 @@ interface AtmosphericShellProps {
   followSlot?: ReactNode;
   legendSlot?: ReactNode;
   dataCredit?: string | null;
+  catchOpen?: boolean;
+  onCatchOpenChange?: (open: boolean) => void;
+  hideFocusPanel?: boolean;
 }
 
 export function AtmosphericShell({
@@ -83,17 +85,23 @@ export function AtmosphericShell({
   viewHint = null,
   catchEventLabel = "Sunset",
   catchOnLeft = false,
-  focusView = "live",
   ambientIdle = false,
   followSlot,
   legendSlot,
   dataCredit = null,
+  catchOpen: catchOpenProp,
+  onCatchOpenChange,
+  hideFocusPanel = false,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
-  const [catchOpen, setCatchOpen] = useState(false);
-  const prevFocusView = useRef(focusView);
-
+  const [catchOpenUncontrolled, setCatchOpenUncontrolled] = useState(false);
+  const catchOpen = catchOpenProp ?? catchOpenUncontrolled;
+  const setCatchOpen = (next: boolean | ((value: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(catchOpen) : next;
+    if (catchOpenProp == null) setCatchOpenUncontrolled(value);
+    onCatchOpenChange?.(value);
+  };
   useEffect(() => {
     if (!visible) return;
     const stop = startCityMoodClock(15_000);
@@ -105,12 +113,6 @@ export function AtmosphericShell({
       cancelAnimationFrame(t);
     };
   }, [visible]);
-
-  useEffect(() => {
-    if (prevFocusView.current === focusView) return;
-    prevFocusView.current = focusView;
-    setCatchOpen(false);
-  }, [focusView]);
 
   if (!visible) return null;
 
@@ -221,7 +223,7 @@ export function AtmosphericShell({
         </div>
       )}
 
-      {focusPanelSlot && !catchOpen && (
+      {focusPanelSlot && !catchOpen && !hideFocusPanel && (
         <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(74vh,680px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>

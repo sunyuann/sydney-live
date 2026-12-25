@@ -2,7 +2,16 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { FocusView } from "@/lib/focusView";
-import { MODE_COLORS } from "@/lib/transit/colors";
+import {
+  BUS_ICON_URL,
+  FERRY_ICON_URL,
+  LIGHT_RAIL_ICON_URL,
+  METRO_ICON_URL,
+  NSW_TRAIN_ICON_URL,
+  PLANE_ICON_URL,
+  SHIP_ICON_URL,
+  TRAIN_ICON_URL,
+} from "@/lib/mapIcons";
 import type { LayerVisibility } from "@/components/hud/LayerPanel";
 
 interface MapLegendProps {
@@ -11,6 +20,18 @@ interface MapLegendProps {
   shipsOn?: boolean;
   hubsOn?: boolean;
   radarOn?: boolean;
+}
+
+function Glyph({ src, wide = false }: { src: string; wide?: boolean }) {
+  return (
+    // Legend glyphs reuse the same SVG data URLs as the map markers.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      className={wide ? "map-legend-glyph map-legend-glyph-wide" : "map-legend-glyph"}
+    />
+  );
 }
 
 function Row({
@@ -68,44 +89,35 @@ export function MapLegend({
             {focusView === "live" && layers && (
               <>
                 {layers.trains && (
-                  <Row
-                    swatch={<i style={{ background: MODE_COLORS.train }} />}
-                    label="Trains"
-                  />
+                  <Row swatch={<Glyph src={TRAIN_ICON_URL} wide />} label="Trains" />
                 )}
                 {layers.nswTrains && (
                   <Row
-                    swatch={<i style={{ background: MODE_COLORS.nsw_train }} />}
+                    swatch={<Glyph src={NSW_TRAIN_ICON_URL} wide />}
                     label="NSW TrainLink"
                     hint="Regional NSW TrainLink services"
                   />
                 )}
                 {layers.metro && (
-                  <Row
-                    swatch={<i style={{ background: MODE_COLORS.metro }} />}
-                    label="Metro"
-                  />
+                  <Row swatch={<Glyph src={METRO_ICON_URL} wide />} label="Metro" />
                 )}
                 {layers.lightRail && (
                   <Row
-                    swatch={<i style={{ background: MODE_COLORS.light_rail }} />}
+                    swatch={<Glyph src={LIGHT_RAIL_ICON_URL} wide />}
                     label="Light Rail"
                   />
                 )}
                 {layers.ferries && (
                   <Row
-                    swatch={<i className="legend-ferry" />}
+                    swatch={<Glyph src={FERRY_ICON_URL} />}
                     label="Ferries — boat silhouette"
                   />
                 )}
                 {layers.buses && (
-                  <Row
-                    swatch={<i style={{ background: MODE_COLORS.bus }} />}
-                    label="Buses"
-                  />
+                  <Row swatch={<Glyph src={BUS_ICON_URL} />} label="Buses" />
                 )}
                 {layers.flights && (
-                  <Row swatch={<i className="legend-plane" />} label="Planes" />
+                  <Row swatch={<Glyph src={PLANE_ICON_URL} />} label="Planes" />
                 )}
                 {layers.sunsetSpots && (
                   <Row
@@ -115,7 +127,7 @@ export function MapLegend({
                 )}
                 {shipsOn && (
                   <Row
-                    swatch={<i className="legend-ship" />}
+                    swatch={<Glyph src={SHIP_ICON_URL} />}
                     label="Harbour ships — white arrow"
                     hint="AIS ships, distinct from ferry silhouettes"
                   />
@@ -183,7 +195,7 @@ export function MapLegend({
                 />
                 {shipsOn && (
                   <Row
-                    swatch={<i className="legend-ship" />}
+                    swatch={<Glyph src={SHIP_ICON_URL} />}
                     label="Harbour ships — white arrow"
                   />
                 )}

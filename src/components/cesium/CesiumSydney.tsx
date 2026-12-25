@@ -1062,7 +1062,7 @@ export function CesiumSydney({
           spot.lng,
           spot.lat,
           spotEllipsoidM(),
-          selected ? 7 : 3.6,
+          selected ? 8 : 6,
           verdictColor(reachability.get(spot.id)?.verdict),
           "#fff8ee",
           1,

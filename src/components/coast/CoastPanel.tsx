@@ -129,8 +129,12 @@ export function CoastPanel({
         </div>
       )}
       {vessels?.attribution && (
-        <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.55rem] text-[var(--text-muted)]">
-          Harbour ships · {vessels.attribution}
+        <p
+          className="mt-2 font-[family-name:var(--font-mono)] text-[0.55rem] text-[var(--text-muted)]"
+          title={vessels.attribution}
+        >
+          Harbour ships · live AIS feed
+          <span className="mt-0.5 block opacity-70">{vessels.attribution}</span>
         </p>
       )}
     </div>
