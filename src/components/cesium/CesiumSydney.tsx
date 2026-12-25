@@ -20,7 +20,12 @@ import {
   getCorridorLinesVisible,
   setCorridorLinesVisible,
 } from "@/lib/cesium/corridorVisibility";
-import { hubEllipsoidM, spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
+import {
+  hubEllipsoidM,
+  spotEllipsoidM,
+  sydneyEllipsoidHeight,
+  vehicleEllipsoidM,
+} from "@/lib/cesium/heights";
 import { cesiumResolutionBudget } from "@/lib/cesium/resolution";
 import { lineColorForRoute } from "@/lib/transit/colors";
 import { CORRIDOR_ATTRIBUTION } from "@/lib/transit/corridors";
@@ -197,6 +202,7 @@ export function CesiumSydney({
   const selectHubRef = useRef(onSelectHub);
   const linesVisibleRef = useRef(linesVisible);
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
+  const radarCreditRef = useRef<import("cesium").Credit | null>(null);
   const radarEntityIdsRef = useRef<string[]>([]);
 
   setCorridorLinesVisible(linesVisible);
@@ -244,6 +250,11 @@ export function CesiumSydney({
       }
       radarEntityIdsRef.current = [];
     };
+    const clearRadarCredit = () => {
+      if (!radarCreditRef.current) return;
+      viewer.creditDisplay.removeStaticCredit(radarCreditRef.current);
+      radarCreditRef.current = null;
+    };
 
     if (radarLayerRef.current && viewer.imageryLayers) {
       viewer.imageryLayers.remove(radarLayerRef.current, true);
@@ -252,6 +263,7 @@ export function CesiumSydney({
       radarLayerRef.current = null;
     }
     clearRadarEntities();
+    clearRadarCredit();
 
     if (!radarOn || !radar?.latest) {
       if (viewer.scene.globe) viewer.scene.globe.show = false;
@@ -294,16 +306,19 @@ export function CesiumSydney({
                 tile.y,
               ),
               transparent: true,
-              color: Cesium.Color.WHITE.withAlpha(0.36),
+              color: Cesium.Color.WHITE.withAlpha(0.42),
             }),
-            height: 220,
+            height: sydneyEllipsoidHeight(380),
+            granularity: Cesium.Math.toRadians(0.05),
             outline: false,
           },
         });
         radarEntityIdsRef.current.push(id);
       }
     }
-    viewer.creditDisplay.addStaticCredit(new Cesium.Credit(radar.attribution, true));
+    const credit = new Cesium.Credit(radar.attribution, true);
+    viewer.creditDisplay.addStaticCredit(credit);
+    radarCreditRef.current = credit;
     return () => {
       if (viewer.isDestroyed()) return;
       if (radarLayerRef.current && viewer.imageryLayers) {
@@ -311,6 +326,7 @@ export function CesiumSydney({
         radarLayerRef.current = null;
       }
       clearRadarEntities();
+      clearRadarCredit();
     };
   }, [radarOn, radar, viewerReady]);
 
