@@ -967,7 +967,9 @@ export function CesiumSydney({
 
     const stale: string[] = [];
     for (const entity of viewer.entities.values) {
-      if (entity.id && !wanted.has(entity.id)) stale.push(entity.id);
+      if (entity.id && !entity.id.startsWith("radar:") && !wanted.has(entity.id)) {
+        stale.push(entity.id);
+      }
     }
     for (const id of stale) viewer.entities.removeById(id);
   }, [
