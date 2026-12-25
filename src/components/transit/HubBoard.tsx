@@ -39,6 +39,7 @@ export function HubBoard({
             >
               <span>
                 {row.line} · {row.destination}
+                {row.platform ? ` · ${row.platform}` : ""}
               </span>
               <span className="text-[var(--text-muted)]">
                 {row.estimatedAt

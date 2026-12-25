@@ -61,14 +61,20 @@ export function SydneyMap({
       fadeDuration: 600,
     });
 
-    map.on("styleimagemissing", (event) => {
-      if (map.hasImage(event.id)) return;
-      map.addImage(event.id, {
-        width: 1,
-        height: 1,
-        data: new Uint8Array(4),
-      });
-    });
+    const fillMissingImage = (id: string) => {
+      try {
+        if (map.hasImage(id)) return;
+        map.addImage(id, {
+          width: 1,
+          height: 1,
+          data: new Uint8Array([0, 0, 0, 0]),
+        });
+      } catch {
+        /* style may not be ready yet */
+      }
+    };
+    map.on("styleimagemissing", (event) => fillMissingImage(event.id));
+    map.on("styledata", () => fillMissingImage("wood-pattern"));
 
     map.dragPan.enable();
     map.scrollZoom.setZoomRate(1 / 220);

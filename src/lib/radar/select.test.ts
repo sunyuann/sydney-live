@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   RAINVIEWER_MAX_ZOOM,
+  rainviewerTileImageUrl,
   rainviewerTileUrl,
   selectPastRadarFrames,
+  tilesCoveringBbox,
 } from "./select";
 
 describe("RainViewer past-frame selector", () => {
@@ -27,5 +29,21 @@ describe("RainViewer past-frame selector", () => {
       rainviewerTileUrl("https://tilecache.rainviewer.com", "/v2/radar/a"),
       /\{z\}/,
     );
+    assert.match(
+      rainviewerTileImageUrl(
+        "https://tilecache.rainviewer.com",
+        "/v2/radar/a",
+        7,
+        117,
+        76,
+      ),
+      /\/7\/117\/76\//,
+    );
+    const tiles = tilesCoveringBbox(
+      { west: 150.52, south: -34.28, east: 151.48, north: -33.32 },
+      7,
+    );
+    assert.ok(tiles.length >= 1);
+    assert.ok(tiles.every((tile) => tile.z === 7));
   });
 });

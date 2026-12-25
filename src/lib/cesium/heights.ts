@@ -67,3 +67,8 @@ export function vehicleEllipsoidM(mode: TransitMode): number {
 export function spotEllipsoidM(): number {
   return sydneyEllipsoidHeight(28);
 }
+
+/** Lift hub pins above CBD rooftops so harbour overview still sees them. */
+export function hubEllipsoidM(): number {
+  return sydneyEllipsoidHeight(240);
+}

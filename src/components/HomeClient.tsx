@@ -614,6 +614,8 @@ export function HomeClient() {
               radar={radarFeed.data}
               radarOn={radarOn}
               onToggleRadar={() => setRadarOn((on) => !on)}
+              radarIn3d={showCesium}
+              onSwitchTo2d={() => onViewChange("2d")}
             />
           ) : focusView === "roads" ? (
             <RoadsPanel

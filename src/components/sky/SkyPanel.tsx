@@ -19,6 +19,8 @@ interface SkyPanelProps {
   radar?: RadarSnapshot | null;
   radarOn?: boolean;
   onToggleRadar?: () => void;
+  radarIn3d?: boolean;
+  onSwitchTo2d?: () => void;
 }
 
 function gradeTone(grade: string): string {
@@ -38,6 +40,8 @@ export function SkyPanel({
   radar = null,
   radarOn = false,
   onToggleRadar,
+  radarIn3d = false,
+  onSwitchTo2d,
 }: SkyPanelProps) {
   const windows = sky?.featuredSunset ?? sky?.today;
   const chips = [
@@ -82,7 +86,17 @@ export function SkyPanel({
             {radar?.source === "live"
               ? `Past-2h radar · max zoom ${radar.maxZoom} · ${radar.attribution}`
               : "Radar unavailable"}
+            {radarIn3d ? " · draped over 3D" : ""}
           </p>
+        )}
+        {radarOn && radarIn3d && onSwitchTo2d && (
+          <button
+            type="button"
+            className="transit-chip transit-chip-off mt-1.5"
+            onClick={onSwitchTo2d}
+          >
+            Switch to 2D
+          </button>
         )}
       </div>
 

@@ -20,7 +20,8 @@ import {
   getCorridorLinesVisible,
   setCorridorLinesVisible,
 } from "@/lib/cesium/corridorVisibility";
-import { spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
+import { hubEllipsoidM, spotEllipsoidM, vehicleEllipsoidM } from "@/lib/cesium/heights";
+import { cesiumResolutionBudget } from "@/lib/cesium/resolution";
 import { lineColorForRoute } from "@/lib/transit/colors";
 import { CORRIDOR_ATTRIBUTION } from "@/lib/transit/corridors";
 import { distanceMeters } from "@/lib/transit/kinematics";
@@ -42,7 +43,14 @@ import { SYD_RUNWAYS } from "@/lib/flights";
 import type { SpotReachability, SunsetSpot } from "@/lib/spots";
 import { SYDNEY } from "@/lib/sydney";
 import { motionStore } from "@/lib/motion/store";
-import { rainviewerTileUrl, type RadarSnapshot } from "@/lib/radar/select";
+import {
+  rainviewerTileImageUrl,
+  rainviewerTileUrl,
+  tileBounds,
+  tilesCoveringBbox,
+  type RadarSnapshot,
+} from "@/lib/radar/select";
+import { SYDNEY_BBOX } from "@/lib/sydney";
 import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
 import type { SharkDetection } from "@/lib/sharks/getSharks";
 
@@ -189,6 +197,7 @@ export function CesiumSydney({
   const selectHubRef = useRef(onSelectHub);
   const linesVisibleRef = useRef(linesVisible);
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
+  const radarEntityIdsRef = useRef<string[]>([]);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -229,29 +238,79 @@ export function CesiumSydney({
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
     if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium) return;
-    if (radarLayerRef.current) {
+    const clearRadarEntities = () => {
+      for (const id of radarEntityIdsRef.current) {
+        viewer.entities.removeById(id);
+      }
+      radarEntityIdsRef.current = [];
+    };
+
+    if (radarLayerRef.current && viewer.imageryLayers) {
       viewer.imageryLayers.remove(radarLayerRef.current, true);
       radarLayerRef.current = null;
+    } else {
+      radarLayerRef.current = null;
     }
+    clearRadarEntities();
+
     if (!radarOn || !radar?.latest) {
       if (viewer.scene.globe) viewer.scene.globe.show = false;
       return;
     }
-    if (viewer.scene.globe) {
+
+    if (viewer.imageryLayers && viewer.scene.globe) {
       viewer.scene.globe.show = true;
       viewer.scene.globe.baseColor = Cesium.Color.TRANSPARENT;
       viewer.scene.globe.translucency.enabled = true;
       viewer.scene.globe.translucency.frontFaceAlpha = 0.15;
+      const provider = new Cesium.UrlTemplateImageryProvider({
+        url: rainviewerTileUrl(radar.host, radar.latest.path),
+        maximumLevel: radar.maxZoom,
+        credit: radar.attribution,
+      });
+      const layer = viewer.imageryLayers.addImageryProvider(provider);
+      layer.alpha = 0.38;
+      radarLayerRef.current = layer;
+    } else {
+      const tiles = tilesCoveringBbox(SYDNEY_BBOX, radar.maxZoom);
+      for (const tile of tiles) {
+        const bounds = tileBounds(tile.z, tile.x, tile.y);
+        const id = `radar:${tile.z}:${tile.x}:${tile.y}`;
+        viewer.entities.add({
+          id,
+          rectangle: {
+            coordinates: Cesium.Rectangle.fromDegrees(
+              bounds.west,
+              bounds.south,
+              bounds.east,
+              bounds.north,
+            ),
+            material: new Cesium.ImageMaterialProperty({
+              image: rainviewerTileImageUrl(
+                radar.host,
+                radar.latest.path,
+                tile.z,
+                tile.x,
+                tile.y,
+              ),
+              transparent: true,
+              color: Cesium.Color.WHITE.withAlpha(0.42),
+            }),
+            classificationType: Cesium.ClassificationType.CESIUM_3D_TILE,
+          },
+        });
+        radarEntityIdsRef.current.push(id);
+      }
     }
-    const provider = new Cesium.UrlTemplateImageryProvider({
-      url: rainviewerTileUrl(radar.host, radar.latest.path),
-      maximumLevel: radar.maxZoom,
-      credit: radar.attribution,
-    });
-    const layer = viewer.imageryLayers.addImageryProvider(provider);
-    layer.alpha = 0.38;
-    radarLayerRef.current = layer;
     viewer.creditDisplay.addStaticCredit(new Cesium.Credit(radar.attribution, true));
+    return () => {
+      if (viewer.isDestroyed()) return;
+      if (radarLayerRef.current && viewer.imageryLayers) {
+        viewer.imageryLayers.remove(radarLayerRef.current, true);
+        radarLayerRef.current = null;
+      }
+      clearRadarEntities();
+    };
   }, [radarOn, radar, viewerReady]);
 
   useEffect(() => {
@@ -285,13 +344,14 @@ export function CesiumSydney({
           selectionIndicator: false,
           shouldAnimate: true,
           globe: false,
+          useBrowserRecommendedResolution: false,
         });
         if (viewer.scene.globe) viewer.scene.globe.show = false;
         const mobile =
           window.matchMedia("(max-width: 639px), (pointer: coarse)").matches;
-        const dpr = window.devicePixelRatio || 1;
-        const cap = mobile ? 1.5 : 2;
-        viewer.resolutionScale = Math.min(1, cap / dpr);
+        const budget = cesiumResolutionBudget(window.devicePixelRatio || 1, mobile);
+        viewer.useBrowserRecommendedResolution = budget.useBrowserRecommendedResolution;
+        viewer.resolutionScale = budget.resolutionScale;
         if (viewer.scene.globe) {
           viewer.scene.globe.maximumScreenSpaceError = mobile ? 2.4 : 2;
         }
@@ -465,8 +525,13 @@ export function CesiumSydney({
               selectBeachRef.current?.(beach ?? null);
               return;
             }
-            if (id?.startsWith("hub:")) {
-              const hub = SYDNEY_HUBS.find((item) => `hub:${item.id}` === id);
+            if (
+              id?.startsWith("hub:") ||
+              id?.startsWith("hublabel:") ||
+              id?.startsWith("hubstem:")
+            ) {
+              const hubId = id.slice(id.indexOf(":") + 1);
+              const hub = SYDNEY_HUBS.find((item) => item.id === hubId);
               selectHubRef.current?.(hub ?? null);
             }
           },
@@ -823,7 +888,56 @@ export function CesiumSydney({
 
     if (hubsVisible) {
       for (const hub of hubs) {
-        upsertPoint(`hub:${hub.id}`, hub.lng, hub.lat, spotEllipsoidM(), 5.6, "#e8d3b0", "#2a2118", 0.92, true);
+        const hubHeight = hubEllipsoidM();
+        upsertPoint(`hub:${hub.id}`, hub.lng, hub.lat, hubHeight, 7.2, "#e8d3b0", "#2a2118", 0.96, true);
+        const labelId = `hublabel:${hub.id}`;
+        wanted.add(labelId);
+        const labelPos = Cesium.Cartesian3.fromDegrees(hub.lng, hub.lat, hubHeight + 18);
+        const existingLabel = viewer.entities.getById(labelId);
+        if (existingLabel?.label) {
+          existingLabel.position = new Cesium.ConstantPositionProperty(labelPos);
+          existingLabel.label.text = new Cesium.ConstantProperty(hub.name);
+          existingLabel.label.disableDepthTestDistance = new Cesium.ConstantProperty(
+            Number.POSITIVE_INFINITY,
+          );
+        } else {
+          if (existingLabel) viewer.entities.remove(existingLabel);
+          viewer.entities.add({
+            id: labelId,
+            position: labelPos,
+            label: {
+              text: hub.name,
+              font: "11px IBM Plex Mono, monospace",
+              fillColor: Cesium.Color.fromCssColorString("#e8d3b0"),
+              outlineColor: Cesium.Color.fromCssColorString("#14100c"),
+              outlineWidth: 3,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              pixelOffset: new Cesium.Cartesian2(0, -14),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              showBackground: false,
+            },
+          });
+        }
+        const stemId = `hubstem:${hub.id}`;
+        wanted.add(stemId);
+        const stemPositions = [
+          Cesium.Cartesian3.fromDegrees(hub.lng, hub.lat, spotEllipsoidM()),
+          Cesium.Cartesian3.fromDegrees(hub.lng, hub.lat, hubHeight),
+        ];
+        const existingStem = viewer.entities.getById(stemId);
+        if (existingStem?.polyline) {
+          existingStem.polyline.positions = new Cesium.ConstantProperty(stemPositions);
+        } else {
+          if (existingStem) viewer.entities.remove(existingStem);
+          viewer.entities.add({
+            id: stemId,
+            polyline: {
+              positions: stemPositions,
+              width: 1.1,
+              material: Cesium.Color.fromCssColorString("#e8d3b0").withAlpha(0.35),
+            },
+          });
+        }
       }
     }
     for (const shark of sharks) {

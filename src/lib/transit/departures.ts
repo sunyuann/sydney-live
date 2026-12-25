@@ -30,9 +30,29 @@ interface RapidDeparture {
     destination?: { name?: string };
     product?: { class?: number; name?: string };
   };
+  location?: {
+    name?: string;
+    disassembledName?: string;
+    platform?: string;
+    platformName?: string;
+    properties?: { platform?: string; platformName?: string };
+  };
   stop?: { name?: string; platform?: string; platformName?: string };
   departureTimePlanned?: string;
   departureTimeEstimated?: string;
+}
+
+export function platformFromDeparture(event: RapidDeparture): string | null {
+  const raw =
+    event.location?.properties?.platformName ||
+    event.location?.platformName ||
+    event.location?.properties?.platform ||
+    event.location?.platform ||
+    event.stop?.platformName ||
+    event.stop?.platform ||
+    null;
+  const text = raw?.trim();
+  return text ? text : null;
 }
 
 function delayFromTimes(planned?: string, estimated?: string): number | null {
@@ -135,7 +155,7 @@ export async function getDepartureBoard(
               event.departureTimePlanned,
               event.departureTimeEstimated,
             ),
-            platform: event.stop?.platformName || event.stop?.platform || null,
+            platform: platformFromDeparture(event),
             mode: modeFromClass(event.transportation?.product?.class),
           }));
         const board: DepartureBoard = {
