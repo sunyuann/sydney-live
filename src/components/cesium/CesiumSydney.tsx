@@ -294,9 +294,10 @@ export function CesiumSydney({
                 tile.y,
               ),
               transparent: true,
-              color: Cesium.Color.WHITE.withAlpha(0.42),
+              color: Cesium.Color.WHITE.withAlpha(0.36),
             }),
-            classificationType: Cesium.ClassificationType.CESIUM_3D_TILE,
+            height: 220,
+            outline: false,
           },
         });
         radarEntityIdsRef.current.push(id);
