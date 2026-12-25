@@ -61,6 +61,15 @@ export function SydneyMap({
       fadeDuration: 600,
     });
 
+    map.on("styleimagemissing", (event) => {
+      if (map.hasImage(event.id)) return;
+      map.addImage(event.id, {
+        width: 1,
+        height: 1,
+        data: new Uint8Array(4),
+      });
+    });
+
     map.dragPan.enable();
     map.scrollZoom.setZoomRate(1 / 220);
     map.scrollZoom.setWheelZoomRate(1 / 500);

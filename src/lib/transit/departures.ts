@@ -43,13 +43,14 @@ function delayFromTimes(planned?: string, estimated?: string): number | null {
   return Math.round((b - a) / 1000);
 }
 
-function modeFromClass(cls: number | undefined): string | null {
+/** TfNSW Trip Planner `transportation.product.class` values. */
+export function modeFromClass(cls: number | undefined): string | null {
   if (cls == null) return null;
-  if (cls === 1 || cls === 2) return "train";
+  if (cls === 1) return "train";
+  if (cls === 2) return "metro";
   if (cls === 4) return "light_rail";
-  if (cls === 5) return "metro";
+  if (cls === 5 || cls === 7 || cls === 11) return "bus";
   if (cls === 9) return "ferry";
-  if (cls === 5 || cls === 11) return "bus";
   return null;
 }
 
@@ -98,8 +99,11 @@ export async function getDepartureBoard(
         url.searchParams.set("outputFormat", "rapidJSON");
         url.searchParams.set("coordOutputFormat", "EPSG:4326");
         url.searchParams.set("mode", "direct");
-        url.searchParams.set("type_dm", "any");
-        url.searchParams.set("name_dm", hub.stopId ?? `${hub.lng}:${hub.lat}:EPSG:4326`);
+        url.searchParams.set("type_dm", hub.stopId ? "stop" : "coord");
+        url.searchParams.set(
+          "name_dm",
+          hub.stopId ?? `${hub.lng}:${hub.lat}:EPSG:4326`,
+        );
         url.searchParams.set("depArrMacro", "dep");
         url.searchParams.set("TfNSWDM", "true");
         url.searchParams.set("version", "10.2.1.42");

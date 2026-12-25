@@ -292,7 +292,9 @@ export function CesiumSydney({
         const dpr = window.devicePixelRatio || 1;
         const cap = mobile ? 1.5 : 2;
         viewer.resolutionScale = Math.min(1, cap / dpr);
-        viewer.scene.globe.maximumScreenSpaceError = mobile ? 2.4 : 2;
+        if (viewer.scene.globe) {
+          viewer.scene.globe.maximumScreenSpaceError = mobile ? 2.4 : 2;
+        }
         viewer.cesiumWidget.creditContainer.classList.add("sydney-cesium-credits");
         viewer.creditDisplay.addStaticCredit(
           new Cesium.Credit(CORRIDOR_ATTRIBUTION, true),

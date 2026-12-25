@@ -45,12 +45,44 @@ function asNumber(value: number | string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** GTFS-RT times of 0 are missing, not 1970-01-01. */
+function epochMs(value: number | string | null | undefined): number | null {
+  const seconds = asNumber(value);
+  if (seconds == null || seconds <= 0) return null;
+  return seconds * 1000;
+}
+
+function firstNonZero(
+  ...values: Array<number | null | undefined>
+): number | null {
+  for (const value of values) {
+    if (value != null && value !== 0) return value;
+  }
+  return null;
+}
+
 function stopDelay(stop: NonNullable<ProtoTripUpdate["stopTimeUpdate"]>[number]): number | null {
-  return (
-    asNumber(stop.arrival?.delay) ??
-    asNumber(stop.departure?.delay) ??
-    null
-  );
+  const arrival = asNumber(stop.arrival?.delay);
+  const departure = asNumber(stop.departure?.delay);
+  return firstNonZero(arrival, departure) ?? arrival ?? departure ?? null;
+}
+
+function stopTimeMs(stop: TripStopUpdate): number | null {
+  return stop.arrivalAt ?? stop.departureAt;
+}
+
+function effectiveTripDelay(
+  tripDelay: number | null,
+  upcomingDelay: number | null,
+  stops: TripStopUpdate[],
+): number {
+  if (tripDelay != null && tripDelay !== 0) return tripDelay;
+  const stopDelaySec =
+    firstNonZero(upcomingDelay) ??
+    firstNonZero(...stops.map((stop) => stop.delaySec)) ??
+    upcomingDelay ??
+    tripDelay;
+  return stopDelaySec ?? 0;
 }
 
 export function summariseTripUpdate(
@@ -65,25 +97,23 @@ export function summariseTripUpdate(
   for (const stop of update.stopTimeUpdate ?? []) {
     const stopId = stop.stopId?.trim();
     if (!stopId) continue;
-    const arrival = asNumber(stop.arrival?.time);
-    const departure = asNumber(stop.departure?.time);
     stops.push({
       stopId,
       delaySec: stopDelay(stop),
-      arrivalAt: arrival != null ? arrival * 1000 : null,
-      departureAt: departure != null ? departure * 1000 : null,
+      arrivalAt: epochMs(stop.arrival?.time),
+      departureAt: epochMs(stop.departure?.time),
     });
   }
 
   const upcoming = stops.find((stop) => {
-    const at = stop.arrivalAt ?? stop.departureAt;
+    const at = stopTimeMs(stop);
     return at == null || at >= now - 30_000;
   });
-  const delaySec =
-    asNumber(update.delay) ??
-    upcoming?.delaySec ??
-    stops.find((stop) => stop.delaySec != null)?.delaySec ??
-    0;
+  const delaySec = effectiveTripDelay(
+    asNumber(update.delay),
+    upcoming?.delaySec ?? null,
+    stops,
+  );
 
   return {
     tripId,
@@ -101,11 +131,11 @@ export function nextStopEta(
   now = Date.now(),
 ): { stopId: string | null; etaMin: number | null } {
   const upcoming = update.stops.find((stop) => {
-    const at = stop.arrivalAt ?? stop.departureAt;
+    const at = stopTimeMs(stop);
     return at != null && at >= now - 15_000;
   });
   if (!upcoming) return { stopId: update.stops[0]?.stopId ?? null, etaMin: null };
-  const at = upcoming.arrivalAt ?? upcoming.departureAt;
+  const at = stopTimeMs(upcoming);
   if (at == null) return { stopId: upcoming.stopId, etaMin: null };
   return {
     stopId: upcoming.stopId,
