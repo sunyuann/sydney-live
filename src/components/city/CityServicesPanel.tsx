@@ -13,12 +13,15 @@ import type { AirSnapshot } from "@/lib/air/normalize";
 import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
 import type { RfsSnapshot } from "@/lib/rfs/normalize";
 import { rfsIncidentMeta } from "@/lib/rfs/normalize";
+import type { GridSnapshot } from "@/lib/grid/types";
+import { GridPulseCard } from "./GridPulseCard";
 
 interface CityServicesPanelProps {
   alerts: AlertsSnapshot | null;
   parkride: ParkRideSnapshot | null;
   air: AirSnapshot | null;
   rfs: RfsSnapshot | null;
+  grid?: GridSnapshot | null;
   onTime?: number;
   delayed?: number;
   hubsOn?: boolean;
@@ -30,6 +33,7 @@ export function CityServicesPanel({
   parkride,
   air,
   rfs,
+  grid = null,
   onTime = 0,
   delayed = 0,
   hubsOn = false,
@@ -76,6 +80,9 @@ export function CityServicesPanel({
           ? `${onTime} on time · ${delayed} delayed ≥5 min`
           : "Delay summary waits for live trip updates"}
       </p>
+      <div className="mt-2">
+        <GridPulseCard grid={grid} />
+      </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {(
           [

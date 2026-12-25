@@ -39,6 +39,7 @@ import { vesselSizePx } from "@/lib/vessels";
 import type { BeachSite } from "@/lib/beaches/types";
 import type { TrafficCamera, TrafficHazard } from "@/lib/traffic/types";
 import type { RfsIncident } from "@/lib/rfs/normalize";
+import type { StationObservation } from "@/lib/stations/parse";
 import type { HarbourVessel } from "@/lib/vessels";
 import type { CameraPreset } from "@/lib/cameraPresets";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
@@ -103,11 +104,18 @@ interface CesiumSydneyProps {
   hazards?: TrafficHazard[];
   beaches?: BeachSite[];
   incidents?: RfsIncident[];
+  stations?: StationObservation[];
   selectedShipId?: number | null;
   onSelectShip?: (vessel: HarbourVessel | null) => void;
   onSelectCamera?: (camera: TrafficCamera | null) => void;
   onSelectHazard?: (hazard: TrafficHazard | null) => void;
   onSelectBeach?: (beach: BeachSite | null) => void;
+  onHoverStation?: (
+    station: StationObservation | null,
+    x: number,
+    y: number,
+  ) => void;
+  onSelectStation?: (station: StationObservation | null) => void;
   radarOn?: boolean;
   radar?: RadarSnapshot | null;
   radarFrameIndex?: number;
@@ -164,11 +172,14 @@ export function CesiumSydney({
   hazards = [],
   beaches = [],
   incidents = [],
+  stations = [],
   selectedShipId = null,
   onSelectShip,
   onSelectCamera,
   onSelectHazard,
   onSelectBeach,
+  onHoverStation,
+  onSelectStation,
   radarOn = false,
   radar = null,
   radarFrameIndex = 0,
@@ -217,11 +228,14 @@ export function CesiumSydney({
   const hazardsRef = useRef(hazards);
   const beachesRef = useRef(beaches);
   const incidentsRef = useRef(incidents);
+  const stationsRef = useRef(stations);
   const selectedShipRef = useRef(selectedShipId);
   const selectShipRef = useRef(onSelectShip);
   const selectCamRef = useRef(onSelectCamera);
   const selectHazRef = useRef(onSelectHazard);
   const selectBeachRef = useRef(onSelectBeach);
+  const hoverStationRef = useRef(onHoverStation);
+  const selectStationRef = useRef(onSelectStation);
   const selectHubRef = useRef(onSelectHub);
   const linesVisibleRef = useRef(linesVisible);
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
@@ -261,11 +275,14 @@ export function CesiumSydney({
     hazardsRef.current = hazards;
     beachesRef.current = beaches;
     incidentsRef.current = incidents;
+    stationsRef.current = stations;
     selectedShipRef.current = selectedShipId;
     selectShipRef.current = onSelectShip;
     selectCamRef.current = onSelectCamera;
     selectHazRef.current = onSelectHazard;
     selectBeachRef.current = onSelectBeach;
+    hoverStationRef.current = onHoverStation;
+    selectStationRef.current = onSelectStation;
     selectHubRef.current = onSelectHub;
     linesVisibleRef.current = linesVisible;
     followTargetRef.current = followTarget;
@@ -578,6 +595,7 @@ export function CesiumSydney({
               setHoveredVehicleId(null);
               hoverVRef.current(null, 0, 0);
               hoverFRef.current(null, 0, 0);
+              hoverStationRef.current?.(null, 0, 0);
               canvas.style.cursor = "";
               return;
             }
@@ -603,12 +621,25 @@ export function CesiumSydney({
               setHoveredVehicleId(null);
               hoverVRef.current(null, 0, 0);
               hoverFRef.current(a ?? null, x, y);
+              hoverStationRef.current?.(null, 0, 0);
+              return;
+            }
+            if (id.startsWith("bom:")) {
+              const station = stationsRef.current.find(
+                (item) => `bom:${item.id}` === id,
+              );
+              hoveredVehicleIdRef.current = null;
+              setHoveredVehicleId(null);
+              hoverVRef.current(null, 0, 0);
+              hoverFRef.current(null, 0, 0);
+              hoverStationRef.current?.(station ?? null, x, y);
               return;
             }
             hoveredVehicleIdRef.current = null;
             setHoveredVehicleId(null);
             hoverVRef.current(null, 0, 0);
             hoverFRef.current(null, 0, 0);
+            hoverStationRef.current?.(null, 0, 0);
           },
           Cesium.ScreenSpaceEventType.MOUSE_MOVE,
         );
@@ -657,6 +688,19 @@ export function CesiumSydney({
               selectBeachRef.current?.(beach ?? null);
               return;
             }
+            if (id?.startsWith("bom:")) {
+              const station = stationsRef.current.find(
+                (item) => `bom:${item.id}` === id,
+              );
+              const rect = viewer.scene.canvas.getBoundingClientRect();
+              selectStationRef.current?.(station ?? null);
+              hoverStationRef.current?.(
+                station ?? null,
+                rect.left + click.position.x,
+                rect.top + click.position.y,
+              );
+              return;
+            }
             if (
               id?.startsWith("hub:") ||
               id?.startsWith("hublabel:") ||
@@ -674,6 +718,7 @@ export function CesiumSydney({
           setHoveredVehicleId(null);
           hoverVRef.current(null, 0, 0);
           hoverFRef.current(null, 0, 0);
+          hoverStationRef.current?.(null, 0, 0);
           viewer.scene.canvas.style.cursor = "";
         };
         viewer.scene.canvas.addEventListener("mouseleave", clearHover);
@@ -1017,6 +1062,20 @@ export function CesiumSydney({
       const color = tone === "crimson" ? "#c45c56" : tone === "amber" ? "#d6a45a" : "#a89c8c";
       upsertPoint(`rfs:${incident.id}`, incident.lng, incident.lat, spotEllipsoidM(), 5.4, color, "#1a1410", 0.88, true);
     }
+    for (const station of stations) {
+      if (station.source !== "live") continue;
+      upsertPoint(
+        `bom:${station.id}`,
+        station.lon,
+        station.lat,
+        spotEllipsoidM(),
+        4.4,
+        "#9ec4d4",
+        "#1a2428",
+        0.88,
+        true,
+      );
+    }
 
     if (hubsVisible) {
       for (const hub of hubs) {
@@ -1121,6 +1180,7 @@ export function CesiumSydney({
     hazards,
     beaches,
     incidents,
+    stations,
     selectedShipId,
     hubs,
     hubsVisible,

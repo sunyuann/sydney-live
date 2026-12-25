@@ -11,6 +11,8 @@ import { UvReadout } from "./UvReadout";
 import { RadarPlaybackBar } from "./RadarPlaybackBar";
 import { RunwayReadout } from "@/components/hud/RunwayReadout";
 import { FeedDegraded } from "@/components/FeedDegraded";
+import type { StationsSnapshot } from "@/lib/stations/getStations";
+import { BomStationsReadout } from "./BomStationsReadout";
 
 interface SkyPanelProps {
   sky: SkyForecast | null;
@@ -29,6 +31,7 @@ interface SkyPanelProps {
   onToggleRadarPlay?: () => void;
   onRadarScrub?: (index: number) => void;
   runway?: RunwayInference | null;
+  stations?: StationsSnapshot | null;
 }
 
 function gradeTone(grade: string): string {
@@ -55,6 +58,7 @@ export function SkyPanel({
   onToggleRadarPlay,
   onRadarScrub,
   runway = null,
+  stations = null,
 }: SkyPanelProps) {
   const windows = sky?.featuredSunset ?? sky?.today;
   const chips = [
@@ -125,6 +129,7 @@ export function SkyPanel({
             <RunwayReadout inference={runway} compact />
           </div>
         )}
+        <BomStationsReadout stations={stations} />
       </div>
 
       {sky && (
