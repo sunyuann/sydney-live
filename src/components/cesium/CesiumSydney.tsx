@@ -203,7 +203,7 @@ export function CesiumSydney({
   const linesVisibleRef = useRef(linesVisible);
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
   const radarCreditRef = useRef<import("cesium").Credit | null>(null);
-  const radarEntityIdsRef = useRef<string[]>([]);
+  const radarPrimitivesRef = useRef<import("cesium").Primitive[]>([]);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -244,11 +244,16 @@ export function CesiumSydney({
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
     if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium) return;
-    const clearRadarEntities = () => {
-      for (const id of radarEntityIdsRef.current) {
-        viewer.entities.removeById(id);
+    let cancelled = false;
+    const clearRadarPrimitives = () => {
+      if (viewer.isDestroyed()) {
+        radarPrimitivesRef.current = [];
+        return;
       }
-      radarEntityIdsRef.current = [];
+      for (const prim of radarPrimitivesRef.current) {
+        viewer.scene.primitives.remove(prim);
+      }
+      radarPrimitivesRef.current = [];
     };
     const clearRadarCredit = () => {
       if (!radarCreditRef.current) return;
@@ -262,7 +267,7 @@ export function CesiumSydney({
     } else {
       radarLayerRef.current = null;
     }
-    clearRadarEntities();
+    clearRadarPrimitives();
     clearRadarCredit();
 
     if (!radarOn || !radar?.latest) {
@@ -286,46 +291,63 @@ export function CesiumSydney({
     } else {
       const tiles = tilesCoveringBbox(SYDNEY_BBOX, radar.maxZoom);
       for (const tile of tiles) {
-        const bounds = tileBounds(tile.z, tile.x, tile.y);
-        const id = `radar:${tile.z}:${tile.x}:${tile.y}`;
-        viewer.entities.add({
-          id,
-          rectangle: {
-            coordinates: Cesium.Rectangle.fromDegrees(
-              bounds.west,
-              bounds.south,
-              bounds.east,
-              bounds.north,
-            ),
-            material: new Cesium.ImageMaterialProperty({
-              image: rainviewerTileImageUrl(
-                radar.host,
-                radar.latest.path,
-                tile.z,
-                tile.x,
-                tile.y,
-              ),
-              transparent: true,
-              color: Cesium.Color.WHITE.withAlpha(0.42),
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          if (cancelled || viewer.isDestroyed()) return;
+          const bounds = tileBounds(tile.z, tile.x, tile.y);
+          const primitive = new Cesium.Primitive({
+            asynchronous: false,
+            geometryInstances: new Cesium.GeometryInstance({
+              geometry: new Cesium.RectangleGeometry({
+                rectangle: Cesium.Rectangle.fromDegrees(
+                  bounds.west,
+                  bounds.south,
+                  bounds.east,
+                  bounds.north,
+                ),
+                height: sydneyEllipsoidHeight(380),
+                granularity: Cesium.Math.toRadians(0.05),
+                vertexFormat:
+                  Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
+              }),
             }),
-            height: sydneyEllipsoidHeight(380),
-            granularity: Cesium.Math.toRadians(0.05),
-            outline: false,
-          },
-        });
-        radarEntityIdsRef.current.push(id);
+            appearance: new Cesium.MaterialAppearance({
+              material: Cesium.Material.fromType("Image", {
+                image: img,
+                color: Cesium.Color.WHITE.withAlpha(0.55),
+              }),
+              translucent: true,
+              closed: false,
+            }),
+          });
+          viewer.scene.primitives.add(primitive);
+          radarPrimitivesRef.current.push(primitive);
+          viewer.scene.requestRender();
+        };
+        img.onerror = () => {
+          /* leave absent on transient tile failure */
+        };
+        img.src = rainviewerTileImageUrl(
+          radar.host,
+          radar.latest.path,
+          tile.z,
+          tile.x,
+          tile.y,
+        );
       }
     }
     const credit = new Cesium.Credit(radar.attribution, true);
     viewer.creditDisplay.addStaticCredit(credit);
     radarCreditRef.current = credit;
     return () => {
+      cancelled = true;
       if (viewer.isDestroyed()) return;
       if (radarLayerRef.current && viewer.imageryLayers) {
         viewer.imageryLayers.remove(radarLayerRef.current, true);
         radarLayerRef.current = null;
       }
-      clearRadarEntities();
+      clearRadarPrimitives();
       clearRadarCredit();
     };
   }, [radarOn, radar, viewerReady]);
@@ -983,9 +1005,7 @@ export function CesiumSydney({
 
     const stale: string[] = [];
     for (const entity of viewer.entities.values) {
-      if (entity.id && !entity.id.startsWith("radar:") && !wanted.has(entity.id)) {
-        stale.push(entity.id);
-      }
+      if (entity.id && !wanted.has(entity.id)) stale.push(entity.id);
     }
     for (const id of stale) viewer.entities.removeById(id);
   }, [
