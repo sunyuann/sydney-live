@@ -315,7 +315,7 @@ export function CesiumSydney({
             appearance: new Cesium.MaterialAppearance({
               material: Cesium.Material.fromType("Image", {
                 image: img,
-                color: Cesium.Color.WHITE.withAlpha(0.55),
+                color: Cesium.Color.WHITE.withAlpha(0.30),
               }),
               translucent: true,
               closed: false,
