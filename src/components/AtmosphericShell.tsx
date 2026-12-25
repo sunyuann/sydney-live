@@ -138,9 +138,9 @@ export function AtmosphericShell({
           ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
-        <div className="flex min-w-0 items-start gap-3">
-          <BrandMark className="mt-0.5 h-8 w-8 shrink-0" />
-          <div className="min-w-0">
+        <div className="hud-brand-block flex min-w-0 items-start gap-3">
+          <BrandMark className="hud-brand-mark mt-0.5 h-8 w-8 shrink-0" />
+          <div className="hud-brand-copy min-w-0">
             <p className="brand-wordmark">
               Sydney <span>Live</span>
             </p>
@@ -182,24 +182,24 @@ export function AtmosphericShell({
             </div>
           </div>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">{viewSlot}</div>
+        <div className="hud-controls flex shrink-0 flex-col items-end gap-2">{viewSlot}</div>
       </header>
 
       {focusSlot && (
-        <div className="hud-chrome absolute left-1/2 top-[4.55rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[4.35rem]">
+        <div className="hud-chrome hud-focus absolute left-1/2 top-[4.55rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[4.35rem]">
           {focusSlot}
         </div>
       )}
 
       {cameraSlot && (
-        <div className="hud-chrome absolute left-1/2 top-[7.15rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[6.55rem]">
+        <div className="hud-chrome hud-camera absolute left-1/2 top-[7.15rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[6.55rem]">
           {cameraSlot}
         </div>
       )}
 
       {catchSlot && catchOpen && (
         <div
-          className={`hud-chrome pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-30 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
+          className={`hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-30 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
             catchOnLeft ? "sm:left-7 sm:right-auto" : "sm:left-auto sm:right-7"
           }`}
         >
@@ -208,13 +208,13 @@ export function AtmosphericShell({
       )}
 
       {focusPanelSlot && !catchOpen && (
-        <div className="hud-chrome pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>
       )}
 
       {inspectorSlot && (
-        <div className="hud-chrome absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
+        <div className="hud-chrome hud-inspector absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
           {inspectorSlot}
         </div>
       )}
@@ -226,7 +226,7 @@ export function AtmosphericShell({
       )}
 
       {followSlot && (
-        <div className="absolute left-1/2 top-[9.7rem] z-40 -translate-x-1/2 sm:top-[9.15rem]">
+        <div className="hud-follow absolute left-1/2 top-[9.7rem] z-40 -translate-x-1/2 sm:top-[9.15rem]">
           {followSlot}
         </div>
       )}

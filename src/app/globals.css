@@ -852,9 +852,49 @@ body {
 
 @media (max-width: 639px) {
   .hud-header {
-    gap: 0.4rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "mark word controls"
+      "telemetry telemetry telemetry";
+    align-items: center;
+    column-gap: 0.4rem;
+    row-gap: 0.42rem;
     padding-left: 0.7rem;
     padding-right: 0.7rem;
+  }
+  .hud-brand-block,
+  .hud-brand-copy {
+    display: contents;
+  }
+  .hud-brand-mark {
+    grid-area: mark;
+  }
+  .brand-wordmark {
+    grid-area: word;
+  }
+  .hud-controls {
+    grid-area: controls;
+  }
+  .telemetry-strip {
+    grid-area: telemetry;
+    margin-top: 0;
+    max-width: 100%;
+    width: fit-content;
+    justify-self: start;
+  }
+  .hud-focus,
+  .hud-inspector {
+    top: 6.35rem;
+  }
+  .hud-camera {
+    top: 8.9rem;
+  }
+  .hud-panel {
+    top: 11.3rem;
+  }
+  .hud-follow {
+    top: 11.45rem;
   }
   .brand-wordmark {
     font-size: 1.02rem;
@@ -877,7 +917,7 @@ body {
   }
   .telemetry-strip {
     flex-wrap: nowrap;
-    max-width: calc(100vw - 7.4rem);
+    max-width: 100%;
     border-radius: 999px;
     white-space: nowrap;
   }
