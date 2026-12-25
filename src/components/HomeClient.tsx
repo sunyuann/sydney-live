@@ -79,6 +79,7 @@ import {
   followTargetFromShip,
   followTargetFromVehicle,
   isFollowStale,
+  matchFollowVehicle,
   nextFollowMisses,
   resolveFollowFix,
   sameFollowTarget,
@@ -567,6 +568,12 @@ export function HomeClient() {
         : flightsFeed.aircraft;
       const ships = motionStore.ships.length ? motionStore.ships : harbourShips;
       const fix = resolveFollowFix(followTarget, vehicles, aircraft, ships);
+      if (fix && followTarget.kind === "vehicle") {
+        const matched = matchFollowVehicle(followTarget.id, vehicles);
+        if (matched && matched.id !== followTarget.id) {
+          setFollowTarget({ ...followTarget, id: matched.id });
+        }
+      }
       followMisses.current = nextFollowMisses(Boolean(fix), followMisses.current);
       if (isFollowStale(Boolean(fix), followMisses.current)) {
         if (shouldCancelFollow({ reason: "stale" })) stopFollow();
@@ -950,7 +957,11 @@ export function HomeClient() {
                   followTarget.id === selectedFlight.id) ||
                   (selectedVehicle &&
                     followTarget?.kind === "vehicle" &&
-                    followTarget.id === selectedVehicle.id),
+                    sameFollowTarget(followTarget, {
+                      kind: "vehicle",
+                      id: selectedVehicle.id,
+                      label: followTarget.label,
+                    })),
               )
             }
             onFollow={() => {
@@ -1011,7 +1022,11 @@ export function HomeClient() {
           Boolean(
             hover.vehicle &&
               followTarget?.kind === "vehicle" &&
-              followTarget.id === hover.vehicle.id,
+              sameFollowTarget(followTarget, {
+                kind: "vehicle",
+                id: hover.vehicle.id,
+                label: followTarget.label,
+              }),
           )
         }
         onFollow={

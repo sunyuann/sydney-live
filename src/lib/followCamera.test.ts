@@ -10,8 +10,10 @@ import {
   followPillText,
   isFollowStale,
   nextFollowMisses,
+  matchFollowVehicle,
   resolveFollowFix,
   shouldCancelFollow,
+  stableVehicleFollowKey,
 } from "./followCamera";
 
 const vehicle = {
@@ -150,5 +152,78 @@ describe("follow camera helpers", () => {
     assert.equal(followButtonLabel(false), "Follow");
     assert.equal(followButtonLabel(true), "Following · Stop");
     assert.equal(followPillText("QFA1"), "Following QFA1 · Stop");
+  });
+
+  it("keeps Follow locked when a Metro id rotates its embedded timestamp", () => {
+    const first = {
+      ...vehicle,
+      id: "metro:1/2026-12-25T05:49:47Z/RS008",
+      mode: "metro",
+      route: "M1",
+    } as GlideVehicle;
+    const rolled = {
+      ...first,
+      id: "metro:1/2026-12-25T05:50:02Z/RS008",
+      displayLng: 151.214,
+      displayLat: -33.862,
+    } as GlideVehicle;
+    assert.equal(
+      stableVehicleFollowKey(first.id),
+      stableVehicleFollowKey(rolled.id),
+    );
+    const locked = matchFollowVehicle(first.id, [rolled]);
+    assert.equal(locked?.id, rolled.id);
+    const fix = resolveFollowFix(
+      { kind: "vehicle", id: first.id, label: "M1 Metro" },
+      [rolled],
+      [],
+      [],
+    );
+    assert.equal(fix?.lng, rolled.displayLng);
+    assert.equal(
+      resolveFollowFix(
+        { kind: "flight", id: craft.id, label: craft.callsign },
+        [],
+        [craft],
+        [],
+      )?.lat,
+      craft.lat,
+    );
+    assert.equal(
+      resolveFollowFix(
+        { kind: "ship", id: String(ship.mmsi), label: ship.name ?? "" },
+        [],
+        [],
+        [ship],
+      )?.lng,
+      ship.lon,
+    );
+  });
+
+  it("still counts a genuine Metro disappearance as a stale miss", () => {
+    const gone = resolveFollowFix(
+      {
+        kind: "vehicle",
+        id: "metro:1/2026-12-25T05:49:47Z/RS008",
+        label: "M1 Metro",
+      },
+      [
+        {
+          ...vehicle,
+          id: "metro:1/2026-12-25T05:50:02Z/RS099",
+          mode: "metro",
+          route: "M1",
+        } as GlideVehicle,
+      ],
+      [],
+      [],
+    );
+    assert.equal(gone, null);
+    let misses = 0;
+    misses = nextFollowMisses(false, misses);
+    misses = nextFollowMisses(false, misses);
+    misses = nextFollowMisses(false, misses);
+    misses = nextFollowMisses(false, misses);
+    assert.equal(isFollowStale(false, misses), true);
   });
 });

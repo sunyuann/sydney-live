@@ -134,7 +134,7 @@ export function AtmosphericShell({
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
 
       <header
-        className={`hud-chrome absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-7 sm:pt-6 transition-all duration-700 ease-out ${
+        className={`hud-chrome hud-header absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-7 sm:pt-6 transition-all duration-700 ease-out ${
           ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >

@@ -135,6 +135,41 @@ export function isFollowStale(present: boolean, misses: number): boolean {
   return !present && misses >= STALE_MISSES;
 }
 
+const EMBEDDED_TIMESTAMP =
+  /\/?\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\/?/gi;
+
+/**
+ * Metro / trip-scoped GTFS-RT ids embed a poll timestamp, e.g.
+ * `metro:1/2026-12-25T05:49:47Z/RS008`. Strip that stamp and keep
+ * source + unit so Follow can survive the next poll.
+ */
+export function stableVehicleFollowKey(id: string): string {
+  const colon = id.indexOf(":");
+  const source = (colon >= 0 ? id.slice(0, colon) : "").toLowerCase();
+  let rest = colon >= 0 ? id.slice(colon + 1) : id;
+  rest = rest
+    .replace(EMBEDDED_TIMESTAMP, "/")
+    .replace(/\/{2,}/g, "/")
+    .replace(/^\/|\/$/g, "");
+  const parts = rest.split("/").filter(Boolean);
+  const unit = (parts.at(-1) ?? rest).toLowerCase();
+  return source ? `${source}:${unit}` : unit;
+}
+
+export function matchFollowVehicle(
+  targetId: string,
+  vehicles: GlideVehicle[],
+): GlideVehicle | null {
+  const exact = vehicles.find((item) => item.id === targetId);
+  if (exact) return exact;
+  const key = stableVehicleFollowKey(targetId);
+  if (!key) return null;
+  const matches = vehicles.filter(
+    (item) => stableVehicleFollowKey(item.id) === key,
+  );
+  return matches.length === 1 ? matches[0]! : null;
+}
+
 export function resolveFollowFix(
   target: FollowTarget,
   vehicles: GlideVehicle[],
@@ -142,7 +177,7 @@ export function resolveFollowFix(
   ships: HarbourVessel[],
 ): FollowFix | null {
   if (target.kind === "vehicle") {
-    const vehicle = vehicles.find((item) => item.id === target.id);
+    const vehicle = matchFollowVehicle(target.id, vehicles);
     if (!vehicle) return null;
     return {
       lng: vehicle.displayLng,
@@ -201,5 +236,10 @@ export function sameFollowTarget(
   b: FollowTarget | null,
 ): boolean {
   if (!a || !b) return a === b;
-  return a.kind === b.kind && a.id === b.id;
+  if (a.kind !== b.kind) return false;
+  if (a.id === b.id) return true;
+  return (
+    a.kind === "vehicle" &&
+    stableVehicleFollowKey(a.id) === stableVehicleFollowKey(b.id)
+  );
 }

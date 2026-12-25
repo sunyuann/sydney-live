@@ -851,6 +851,30 @@ body {
 }
 
 @media (max-width: 639px) {
+  .hud-header {
+    gap: 0.4rem;
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+  }
+  .brand-wordmark {
+    font-size: 1.02rem;
+    letter-spacing: 0.08em;
+  }
+  .brand-wordmark span {
+    letter-spacing: 0.1em;
+  }
+  .view-toggle-btn {
+    min-width: 2.05rem;
+    padding: 0.28rem 0.4rem;
+    letter-spacing: 0.08em;
+    font-size: 0.66rem;
+  }
+  .ambient-toggle {
+    padding: 0.28rem 0.38rem;
+  }
+  .ambient-toggle-label {
+    display: none;
+  }
   .telemetry-strip {
     flex-wrap: nowrap;
     max-width: calc(100vw - 7.4rem);
@@ -1047,6 +1071,17 @@ body {
 .sydney-cesium-credits:focus-within span,
 .sydney-cesium-credits:focus-within a {
   color: rgba(244, 239, 230, 0.95) !important;
+}
+
+@media (max-width: 379px) {
+  .hud-header {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+  .brand-wordmark {
+    font-size: 0.94rem;
+    letter-spacing: 0.06em;
+  }
 }
 
 @media (max-width: 639px) {
