@@ -10,6 +10,8 @@ Stage 5: **Catch the sunset** (curated spots + PT reachability).
 Stage 6: **whole-of-Sydney live 3D** (CesiumJS photoreal + flights + marine + time-of-day preview).  
 Stage 7: **focused views** — Live, Sky, Roads, Coast, City.  
 Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, Fort Denison tides, RainViewer radar, modelled harbour tide curve, smooth motion, and anti-lag caching.  
+Stage 9A: follow camera, radar playback, YSSY runway flow, ambient mode.  
+Stage 9B: **AEMO NSW1 grid pulse** and **BoM station wind/gusts**.  
 Stage 9A: **follow camera, radar playback, inferred YSSY runway flow, and ambient mode**.
 
 ## Run locally
@@ -48,6 +50,8 @@ No keys required.
 - `/api/sharks` — NSW SharkSmart detections; Coast renders only recent Sydney records
 - `/api/transit/delays` — TfNSW GTFS-RT trip updates (`TFNSW_API_KEY`)
 - `/api/transit/departures?hub=` — TfNSW Trip Planner departure board (`TFNSW_API_KEY`)
+- `/api/grid` — AEMO NEMweb NSW1 demand, spot price, interchange, fuel mix (keyless)
+- `/api/stations` — BoM Observatory Hill, Sydney Airport, Olympic Park observations (keyless)
 
 Without `NEXT_PUBLIC_CESIUM_ION_TOKEN` the MapLibre city shell stays the default. The 3D toggle stays available and explains that photoreal mode lights up once the token is set — never a blank canvas.
 
@@ -121,6 +125,13 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Sky: off-by-default RainViewer radar overlay (past frames only, max zoom 7)
 - Smooth vehicle / flight / ship interpolation, restrained trails, rain streaks
 - Shared server cache with coalescing and stale-while-revalidate
+
+## Stage 9B features
+
+- City: compact NSW Grid Pulse card from AEMO DispatchIS + SCADA fuel mix (`/api/grid`, ~5 min cache)
+- Sky: BoM wind, gust peaks, rain, and pressure for Observatory Hill, Sydney Airport, and Olympic Park (`/api/stations`, ~10 min cache)
+- Sky-only station pins in 3D and 2D, with a tiny hover readout
+- Registration-list fuel mapping cached for ~7 days; DispatchIS summary mix if the workbook is unavailable
 
 ## Stage 9A features
 

@@ -1,0 +1,54 @@
+{
+  "observations": {
+    "data": [
+      {
+        "wmo": 94768,
+        "name": "Sydney - Observatory Hill",
+        "local_date_time_full": "20261225180000",
+        "lat": -33.9,
+        "lon": 151.2,
+        "air_temp": 17.4,
+        "apparent_t": 12.2,
+        "wind_dir": "SSW",
+        "wind_spd_kmh": 35,
+        "gust_kmh": null,
+        "rain_trace": "7.8",
+        "rel_hum": 83,
+        "press_msl": 1011.1
+      },
+      {
+        "wmo": 94768,
+        "name": "Sydney - Observatory Hill",
+        "local_date_time_full": "20261225173000",
+        "lat": -33.9,
+        "lon": 151.2,
+        "air_temp": 17.5,
+        "apparent_t": 12.5,
+        "wind_dir": "SSW",
+        "wind_spd_kmh": 35,
+        "gust_kmh": 48,
+        "rain_trace": "7.8",
+        "rel_hum": 85,
+        "press_msl": 1011.2
+      },
+      {
+        "wmo": 94768,
+        "local_date_time_full": "20261225170000",
+        "gust_kmh": 52,
+        "wind_spd_kmh": 43
+      },
+      {
+        "wmo": 94768,
+        "local_date_time_full": "20261225163000",
+        "gust_kmh": 50,
+        "wind_spd_kmh": 41
+      },
+      {
+        "wmo": 94768,
+        "local_date_time_full": "20261225120000",
+        "gust_kmh": 30,
+        "wind_spd_kmh": 22
+      }
+    ]
+  }
+}

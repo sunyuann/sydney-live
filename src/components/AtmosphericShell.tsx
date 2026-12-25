@@ -62,6 +62,7 @@ interface AtmosphericShellProps {
   focusView?: FocusView;
   ambientIdle?: boolean;
   followSlot?: ReactNode;
+  dataCredit?: string | null;
 }
 
 export function AtmosphericShell({
@@ -81,6 +82,7 @@ export function AtmosphericShell({
   focusView = "live",
   ambientIdle = false,
   followSlot,
+  dataCredit = null,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -208,7 +210,7 @@ export function AtmosphericShell({
       )}
 
       {focusPanelSlot && !catchOpen && (
-        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(62vh,540px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>
       )}
@@ -229,6 +231,10 @@ export function AtmosphericShell({
         <div className="hud-follow absolute left-1/2 top-[9.7rem] z-40 -translate-x-1/2 sm:top-[9.15rem]">
           {followSlot}
         </div>
+      )}
+
+      {dataCredit && (
+        <p className="data-credit-strip">{dataCredit}</p>
       )}
 
       {viewHint && (

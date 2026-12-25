@@ -13,6 +13,7 @@ import type { BeachSite } from "@/lib/beaches/types";
 import type { TrafficCamera, TrafficHazard } from "@/lib/traffic/types";
 import type { RfsIncident } from "@/lib/rfs/normalize";
 import type { HarbourVessel } from "@/lib/vessels";
+import type { StationObservation } from "@/lib/stations/parse";
 
 interface FocusOverlayDeckProps {
   map: MapLibreMap | null;
@@ -22,11 +23,18 @@ interface FocusOverlayDeckProps {
   hazards: TrafficHazard[];
   beaches: BeachSite[];
   incidents: RfsIncident[];
+  stations?: StationObservation[];
   selectedShipId: number | null;
   onSelectShip: (vessel: HarbourVessel | null) => void;
   onSelectCamera: (camera: TrafficCamera | null) => void;
   onSelectHazard: (hazard: TrafficHazard | null) => void;
   onSelectBeach: (beach: BeachSite | null) => void;
+  onHoverStation?: (
+    station: StationObservation | null,
+    x: number,
+    y: number,
+  ) => void;
+  onSelectStation?: (station: StationObservation | null) => void;
 }
 
 function beachColor(site: BeachSite): [number, number, number, number] {
@@ -51,11 +59,14 @@ export function FocusOverlayDeck({
   hazards,
   beaches,
   incidents,
+  stations = [],
   selectedShipId,
   onSelectShip,
   onSelectCamera,
   onSelectHazard,
   onSelectBeach,
+  onHoverStation,
+  onSelectStation,
 }: FocusOverlayDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const zoom = map?.getZoom() ?? 13;
@@ -129,6 +140,25 @@ export function FocusOverlayDeck({
       getPosition: (d) => [d.lng, d.lat],
       onClick: (info) => onSelectBeach(info.object ?? null),
     });
+    const stationLayer = new ScatterplotLayer<StationObservation>({
+      id: "bom-stations",
+      data: stations.filter((station) => station.source === "live"),
+      pickable: true,
+      radiusUnits: "pixels",
+      getRadius: 4.4,
+      getFillColor: [158, 196, 212, 200],
+      getLineColor: [232, 211, 176, 160],
+      stroked: true,
+      lineWidthUnits: "pixels",
+      getLineWidth: 1,
+      getPosition: (d) => [d.lon, d.lat],
+      onHover: (info) =>
+        onHoverStation?.(info.object ?? null, info.x ?? 0, info.y ?? 0),
+      onClick: (info) => {
+        onSelectStation?.(info.object ?? null);
+        onHoverStation?.(info.object ?? null, info.x ?? 0, info.y ?? 0);
+      },
+    });
     const rfsLayer = new ScatterplotLayer<RfsIncident>({
       id: "rfs-incidents",
       data: incidents,
@@ -144,7 +174,7 @@ export function FocusOverlayDeck({
       getPosition: (d) => [d.lng, d.lat],
     });
     overlayRef.current.setProps({
-      layers: [beachLayer, rfsLayer, hazardLayer, cameraLayer, shipLayer],
+      layers: [beachLayer, rfsLayer, stationLayer, hazardLayer, cameraLayer, shipLayer],
     });
   }, [
     ships,
@@ -153,12 +183,15 @@ export function FocusOverlayDeck({
     hazards,
     beaches,
     incidents,
+    stations,
     selectedShipId,
     zoom,
     onSelectShip,
     onSelectCamera,
     onSelectHazard,
     onSelectBeach,
+    onHoverStation,
+    onSelectStation,
   ]);
 
   return null;

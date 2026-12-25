@@ -1510,6 +1510,104 @@ body {
   color: var(--text-muted);
 }
 
+.grid-pulse {
+  border-top: 1px solid rgba(232, 211, 176, 0.1);
+  padding-top: 0.55rem;
+}
+
+.grid-pulse-credit {
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.fuel-mix-bar {
+  display: flex;
+  height: 0.42rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fuel-mix-bar span {
+  display: block;
+  height: 100%;
+}
+
+.fuel-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  color: var(--text-muted);
+}
+
+.fuel-mix-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.fuel-mix-legend i {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 999px;
+}
+
+.bom-stations {
+  border-top: 1px solid rgba(232, 211, 176, 0.1);
+  padding-top: 0.5rem;
+}
+
+.bom-station-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.38rem;
+}
+
+.bom-station-gust {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.bom-gust-peak {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  line-height: 1;
+  color: var(--text-primary);
+}
+
+.bom-gust-peak span {
+  margin-left: 0.18rem;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  color: var(--text-muted);
+}
+
+.bom-spark {
+  display: block;
+  margin-left: auto;
+  margin-top: 0.12rem;
+}
+
+.data-credit-strip {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 1.15rem;
+  z-index: 12;
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  color: rgba(244, 239, 230, 0.42);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
 .hud-chrome {
   transition: opacity 520ms ease, transform 520ms ease;
 }

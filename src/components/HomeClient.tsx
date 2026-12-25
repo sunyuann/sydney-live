@@ -54,6 +54,10 @@ import type { AlertsSnapshot } from "@/lib/alerts/normalize";
 import type { ParkRideSnapshot } from "@/lib/parkride/normalize";
 import type { AirSnapshot } from "@/lib/air/normalize";
 import type { RfsSnapshot } from "@/lib/rfs/normalize";
+import type { GridSnapshot } from "@/lib/grid/types";
+import type { StationsSnapshot } from "@/lib/stations/getStations";
+import type { StationObservation } from "@/lib/stations/parse";
+import { StationTooltip } from "@/components/sky/StationTooltip";
 import {
   DEFAULT_MODE_VISIBILITY,
   type ModeVisibility,
@@ -205,6 +209,11 @@ export function HomeClient() {
   const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
   const [selectedHazard, setSelectedHazard] = useState<TrafficHazard | null>(null);
   const [selectedBeach, setSelectedBeach] = useState<BeachSite | null>(null);
+  const [stationHover, setStationHover] = useState<{
+    station: StationObservation | null;
+    x: number;
+    y: number;
+  }>({ station: null, x: 0, y: 0 });
   const [coastShips, setCoastShips] = useState(true);
   const [radarOn, setRadarOn] = useState(false);
   const [radarFrameIndex, setRadarFrameIndex] = useState(-1);
@@ -294,6 +303,16 @@ export function HomeClient() {
     "/api/rfs",
     focusView === "city" || prefetchReady,
     2 * 60_000,
+  );
+  const gridFeed = useJsonFeed<GridSnapshot>(
+    "/api/grid",
+    focusView === "city" || prefetchReady,
+    5 * 60_000,
+  );
+  const stationsFeed = useJsonFeed<StationsSnapshot>(
+    "/api/stations",
+    focusView === "sky" || prefetchReady,
+    10 * 60_000,
   );
   const skyEvent =
     skyFeed.data?.nextEvent.kind === "sunrise" ||
@@ -486,6 +505,16 @@ export function HomeClient() {
     [],
   );
 
+  const onStationHover = useCallback(
+    (station: StationObservation | null, x: number, y: number) => {
+      setStationHover({ station, x, y });
+    },
+    [],
+  );
+
+  const skyStations =
+    focusView === "sky" ? (stationsFeed.data?.stations ?? []) : [];
+
   const onViewChange = useCallback(
     (next: "2d" | "3d") => {
       if (next === "3d" && !caps.cesiumIonToken) {
@@ -673,11 +702,20 @@ export function HomeClient() {
           hazards={focusView === "roads" ? (trafficFeed.data?.hazards ?? []) : []}
           beaches={focusView === "coast" ? (beachFeed.data?.sites ?? []) : []}
           incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
+          stations={skyStations}
           selectedShipId={selectedShip?.mmsi ?? null}
           onSelectShip={setSelectedShip}
           onSelectCamera={setSelectedCamera}
           onSelectHazard={setSelectedHazard}
           onSelectBeach={setSelectedBeach}
+          onHoverStation={onStationHover}
+          onSelectStation={(station) =>
+            setStationHover((current) => ({
+              station,
+              x: current.x,
+              y: current.y,
+            }))
+          }
           selectedSpotId={spotsFeed.selectedId}
           weatherMoodEnabled={layers.weatherMood}
           onSelectSpot={spotsFeed.select}
@@ -793,11 +831,20 @@ export function HomeClient() {
             hazards={focusView === "roads" ? (trafficFeed.data?.hazards ?? []) : []}
             beaches={focusView === "coast" ? (beachFeed.data?.sites ?? []) : []}
             incidents={focusView === "city" ? (rfsFeed.data?.incidents ?? []) : []}
+            stations={skyStations}
             selectedShipId={selectedShip?.mmsi ?? null}
             onSelectShip={setSelectedShip}
             onSelectCamera={setSelectedCamera}
             onSelectHazard={setSelectedHazard}
             onSelectBeach={setSelectedBeach}
+            onHoverStation={onStationHover}
+            onSelectStation={(station) =>
+              setStationHover((current) => ({
+                station,
+                x: current.x,
+                y: current.y,
+              }))
+            }
           />
         </>
       )}
@@ -817,6 +864,13 @@ export function HomeClient() {
         catchEventLabel={focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset"}
         catchOnLeft={focusView === "sky"}
         ambientIdle={ambientIdle}
+        dataCredit={
+          focusView === "city"
+            ? "AEMO"
+            : focusView === "sky"
+              ? "BoM"
+              : null
+        }
         followSlot={
           <FollowPill target={followTarget} onStop={stopFollow} />
         }
@@ -857,6 +911,7 @@ export function HomeClient() {
                 setRadarFrameIndex(index);
               }}
               runway={runwayInference}
+              stations={stationsFeed.data}
             />
           ) : focusView === "roads" ? (
             <RoadsPanel
@@ -891,6 +946,7 @@ export function HomeClient() {
               parkride={parkFeed.data}
               air={airFeed.data}
               rfs={rfsFeed.data}
+              grid={gridFeed.data}
               onTime={delays.onTime}
               delayed={delays.delayed}
               hubsOn={cityHubs}
@@ -1038,6 +1094,11 @@ export function HomeClient() {
                 })
             : undefined
         }
+      />
+      <StationTooltip
+        station={focusView === "sky" ? stationHover.station : null}
+        x={stationHover.x}
+        y={stationHover.y}
       />
       <FlightTooltip
         aircraft={flightHover.aircraft}

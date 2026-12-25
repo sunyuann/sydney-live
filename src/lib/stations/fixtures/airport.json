@@ -1,0 +1,31 @@
+{
+  "observations": {
+    "data": [
+      {
+        "wmo": 94767,
+        "name": "Sydney Airport",
+        "local_date_time_full": "20261225180000",
+        "lat": -33.9465,
+        "lon": 151.1731,
+        "air_temp": 17.7,
+        "apparent_t": 9.5,
+        "wind_dir": "SSW",
+        "wind_spd_kmh": 52,
+        "gust_kmh": 65,
+        "rain_trace": "-",
+        "rel_hum": 85,
+        "press_msl": 1010.9
+      },
+      {
+        "wmo": 94767,
+        "local_date_time_full": "20261225173000",
+        "gust_kmh": 82
+      },
+      {
+        "wmo": 94767,
+        "local_date_time_full": "20261225170000",
+        "gust_kmh": 74
+      }
+    ]
+  }
+}
