@@ -87,3 +87,14 @@ export function previewDate(state: TimePreviewState, now = new Date()): Date {
   if (state.mode === "live") return now;
   return sydneyDateAtMinutes(state.minutes, now);
 }
+
+/** Same as `sydneyDateAtMinutes`, but keeps leftover seconds for smooth lighting. */
+export function sydneyDateAtMinutesExact(
+  minutes: number,
+  now = new Date(),
+): Date {
+  const wrapped = ((minutes % 1440) + 1440) % 1440;
+  const whole = Math.floor(wrapped);
+  const extraMs = Math.round((wrapped - whole) * 60_000);
+  return new Date(sydneyDateAtMinutes(whole, now).getTime() + extraMs);
+}

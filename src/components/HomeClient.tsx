@@ -17,6 +17,7 @@ import { FocusViewSwitcher } from "@/components/hud/FocusViewSwitcher";
 import { LayerDock } from "@/components/hud/LayerDock";
 import { CameraBar } from "@/components/hud/CameraBar";
 import { SkyPanel } from "@/components/sky/SkyPanel";
+import { SkyScrubber } from "@/components/sky/SkyScrubber";
 import { CoastPanel } from "@/components/coast/CoastPanel";
 import { RoadsPanel } from "@/components/roads/RoadsPanel";
 import { CityServicesPanel } from "@/components/city/CityServicesPanel";
@@ -32,7 +33,7 @@ import type { RadarSnapshot } from "@/lib/radar/select";
 import type { DepartureBoard } from "@/lib/transit/departures";
 import type { TransitHub } from "@/lib/hubs";
 import { delaySummary } from "@/lib/transit/delays";
-import { CAMERA_PRESETS, type CameraPreset } from "@/lib/cameraPresets";
+import { CAMERA_PRESETS, cameraPresetById, type CameraPreset } from "@/lib/cameraPresets";
 import {
   DEFAULT_LAYER_VISIBILITY,
   type LayerVisibility,
@@ -69,8 +70,24 @@ import type { Aircraft } from "@/lib/flights";
 import {
   DEFAULT_TIME_PREVIEW,
   previewDate,
+  sydneyDateAtMinutesExact,
+  sydneyMinutesNow,
   type TimePreviewState,
 } from "@/lib/timePreview";
+import { formatSimulatedStamp } from "@/lib/sky/scrubber";
+import {
+  TIMELAPSE_MOOD_MS,
+  TIMELAPSE_UI_MS,
+  advanceTimelapse,
+  nextTimelapseSpeed,
+  timelapseAutoPlayAllowed,
+  type TimelapseSpeed,
+} from "@/lib/sky/timelapse";
+import {
+  currentViewHref,
+  readViewUrlSnapshot,
+  replaceViewUrl,
+} from "@/lib/viewUrl";
 import {
   goldenTelemetryLabel,
   resolveSunsetWindow,
@@ -132,8 +149,19 @@ function subscribeNoop() {
 }
 
 function readViewParam(): "2d" | "3d" | null {
-  const requested = new URLSearchParams(window.location.search).get("view");
-  return requested === "2d" || requested === "3d" ? requested : null;
+  return readViewUrlSnapshot().mapMode;
+}
+
+function readUrlCam(): string | null {
+  return readViewUrlSnapshot().cam;
+}
+
+function readUrlKiosk(): boolean {
+  return readViewUrlSnapshot().kiosk;
+}
+
+function readUrlKey(): boolean {
+  return readViewUrlSnapshot().keyOpen;
 }
 
 function vehicleFeedLabel(
@@ -197,6 +225,17 @@ export function HomeClient() {
   const [clockMs, setClockMs] = useState(() => Date.now());
   const [timePreview, setTimePreview] =
     useState<TimePreviewState>(DEFAULT_TIME_PREVIEW);
+  const [skyPlaying, setSkyPlaying] = useState(false);
+  const [skyLoop, setSkyLoop] = useState(false);
+  const [skySpeed, setSkySpeed] = useState<TimelapseSpeed>(1);
+  const urlCam = useSyncExternalStore(subscribeNoop, readUrlCam, () => null);
+  const urlKiosk = useSyncExternalStore(subscribeNoop, readUrlKiosk, () => false);
+  const urlKey = useSyncExternalStore(subscribeNoop, readUrlKey, () => false);
+  const [keyOverride, setKeyOverride] = useState<boolean | null>(null);
+  const keyOpen = keyOverride ?? urlKey;
+  const skyMinutesRef = useRef(DEFAULT_TIME_PREVIEW.minutes);
+  const skyLoopRef = useRef(false);
+  const skySpeedRef = useRef<TimelapseSpeed>(1);
   const [hover, setHover] = useState<{
     vehicle: GlideVehicle | null;
     x: number;
@@ -211,9 +250,11 @@ export function HomeClient() {
     null,
   );
   const [selectedFlight, setSelectedFlight] = useState<Aircraft | null>(null);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset | null>(
-    CAMERA_PRESETS[0] ?? null,
-  );
+  const [manualCamId, setManualCamId] = useState<string | null>(null);
+  const cameraPreset: CameraPreset | null =
+    cameraPresetById(manualCamId ?? urlCam ?? "harbour") ??
+    CAMERA_PRESETS[0] ??
+    null;
   const urlFocus = useSyncExternalStore(subscribeNoop, readFocusParam, () => null);
   const [manualFocus, setManualFocus] = useState<FocusView | null>(null);
   const focusView: FocusView = manualFocus ?? urlFocus ?? "live";
@@ -221,6 +262,7 @@ export function HomeClient() {
     setManualFocus(next);
     setSelectedHub(null);
     setCatchOpen(false);
+    if (next !== "sky") setSkyPlaying(false);
   };
   const [selectedShip, setSelectedShip] = useState<HarbourVessel | null>(null);
   const [selectedCamera, setSelectedCamera] = useState<TrafficCamera | null>(null);
@@ -251,7 +293,8 @@ export function HomeClient() {
   const [prefetchReady, setPrefetchReady] = useState(false);
   const [followTarget, setFollowTarget] = useState<FollowTarget | null>(null);
   const followMisses = useRef(0);
-  const [ambient, setAmbient] = useState(false);
+  const [ambientOverride, setAmbientOverride] = useState<boolean | null>(null);
+  const ambient = ambientOverride ?? urlKiosk;
   const [ambientIdle, setAmbientIdle] = useState(false);
   const [ambientPaused, setAmbientPaused] = useState(false);
   const lastInteractAt = useRef(0);
@@ -391,8 +434,78 @@ export function HomeClient() {
       setMoodPreviewAt(null);
       return;
     }
+    skyMinutesRef.current = timePreview.minutes;
     setMoodPreviewAt(previewDate(timePreview));
   }, [timePreview]);
+
+  useEffect(() => {
+    skyLoopRef.current = skyLoop;
+    skySpeedRef.current = skySpeed;
+  }, [skyLoop, skySpeed]);
+
+  useEffect(() => {
+    replaceViewUrl({
+      focus: focusView,
+      mapMode: manualView,
+      cam: cameraPreset?.id ?? null,
+      kiosk: ambient,
+      keyOpen,
+    });
+  }, [focusView, manualView, cameraPreset, ambient, keyOpen]);
+
+  const backToLive = useCallback(() => {
+    setSkyPlaying(false);
+    setTimePreview({ mode: "live", minutes: sydneyMinutesNow() });
+  }, []);
+
+  const scrubSky = useCallback((minutes: number) => {
+    setSkyPlaying(false);
+    skyMinutesRef.current = minutes;
+    setTimePreview({ mode: "preview", minutes });
+  }, []);
+
+  useEffect(() => {
+    if (
+      !timelapseAutoPlayAllowed({
+        playing: skyPlaying,
+        hidden: !pageVisible,
+        skyView: focusView === "sky",
+      })
+    ) {
+      return;
+    }
+    const startMinutes = skyMinutesRef.current;
+    const startedAt = performance.now();
+    let raf = 0;
+    let lastUi = 0;
+    let lastMood = 0;
+    const tick = (now: number) => {
+      const next = advanceTimelapse({
+        startMinutes,
+        elapsedMs: now - startedAt,
+        speed: skySpeedRef.current,
+        loop: skyLoopRef.current,
+      });
+      skyMinutesRef.current = next.minutes;
+      if (now - lastMood >= TIMELAPSE_MOOD_MS) {
+        lastMood = now;
+        setMoodPreviewAt(sydneyDateAtMinutesExact(next.minutes));
+      }
+      if (now - lastUi >= TIMELAPSE_UI_MS) {
+        lastUi = now;
+        setTimePreview({ mode: "preview", minutes: next.minutes });
+      }
+      if (next.done) {
+        setSkyPlaying(false);
+        setTimePreview({ mode: "preview", minutes: 1439 });
+        setMoodPreviewAt(sydneyDateAtMinutesExact(1439));
+        return;
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [skyPlaying, skySpeed, focusView, pageVisible]);
 
   const sunsetWindow = resolveSunsetWindow(
     displayAt,
@@ -621,7 +734,7 @@ export function HomeClient() {
     (preset: CameraPreset) => {
       if (followTarget && shouldCancelFollow({ reason: "preset" })) stopFollow();
       setAmbientPaused(true);
-      setCameraPreset(preset);
+      setManualCamId(preset.id);
     },
     [followTarget, stopFollow],
   );
@@ -692,7 +805,7 @@ export function HomeClient() {
         stopFollow();
       }
       if (ambient) {
-        setAmbient(false);
+        setAmbientOverride(false);
         setAmbientIdle(false);
       }
     };
@@ -747,10 +860,10 @@ export function HomeClient() {
       return;
     }
     const id = window.setInterval(() => {
-      setCameraPreset((current) => nextAmbientPreset(current?.id ?? null));
+      setManualCamId(nextAmbientPreset(cameraPreset?.id ?? null).id);
     }, AMBIENT_DWELL_MS);
     return () => window.clearInterval(id);
-  }, [ambient, ambientPaused, followTarget, pageVisible]);
+  }, [ambient, ambientPaused, followTarget, pageVisible, cameraPreset?.id]);
 
   useEffect(() => {
     if (!ambient || !ambientPaused) return;
@@ -759,7 +872,11 @@ export function HomeClient() {
   }, [ambient, ambientPaused]);
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)]">
+    <main
+      className={`relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)] ${
+        focusView === "sky" ? "has-sky-scrubber" : ""
+      }`}
+    >
       {showCesium && caps.cesiumIonToken ? (
         <CesiumSydney
           token={caps.cesiumIonToken}
@@ -1139,6 +1256,42 @@ export function HomeClient() {
         hideFocusPanel={Boolean(selectedHub)}
         catchOnLeft={focusView === "sky"}
         ambientIdle={ambientIdle}
+        simulatedLabel={
+          timePreview.mode === "preview"
+            ? formatSimulatedStamp(timePreview.minutes)
+            : null
+        }
+        onBackToLive={backToLive}
+        skyScrubberSlot={
+          focusView === "sky" ? (
+            <SkyScrubber
+              live={timePreview.mode === "live"}
+              minutes={
+                timePreview.mode === "live"
+                  ? sydneyMinutesNow(new Date(clockMs))
+                  : timePreview.minutes
+              }
+              playing={skyPlaying}
+              loop={skyLoop}
+              speed={skySpeed}
+              sky={skyFeed.data}
+              onScrub={scrubSky}
+              onTogglePlay={() => {
+                setSkyPlaying((on) => {
+                  if (!on && timePreview.mode === "live") {
+                    const mins = sydneyMinutesNow();
+                    skyMinutesRef.current = mins;
+                    setTimePreview({ mode: "preview", minutes: mins });
+                  }
+                  return !on;
+                });
+              }}
+              onToggleLoop={() => setSkyLoop((on) => !on)}
+              onCycleSpeed={() => setSkySpeed((speed) => nextTimelapseSpeed(speed))}
+              onBackToLive={backToLive}
+            />
+          ) : null
+        }
         dataCredit={
           focusView === "city"
             ? "AEMO"
@@ -1160,7 +1313,10 @@ export function HomeClient() {
               loading={skyFeed.loading}
               error={skyFeed.error}
               timePreview={timePreview}
-              onPreview={setTimePreview}
+              onPreview={(next) => {
+                setSkyPlaying(false);
+                setTimePreview(next);
+              }}
               uv={uvFeed.data}
               radar={radarFeed.data}
               radarOn={radarOn}
@@ -1187,6 +1343,13 @@ export function HomeClient() {
               }}
               runway={runwayInference}
               stations={stationsFeed.data}
+              viewHref={currentViewHref({
+                focus: focusView,
+                mapMode: manualView,
+                cam: cameraPreset?.id ?? null,
+                kiosk: ambient,
+                keyOpen,
+              })}
             />
           ) : focusView === "roads" ? (
             <RoadsPanel
@@ -1281,11 +1444,18 @@ export function HomeClient() {
             onChange={onViewChange}
             ambient={ambient}
             onToggleAmbient={() => {
-              setAmbient((on) => !on);
+              setAmbientOverride(!ambient);
               setAmbientIdle(false);
               setAmbientPaused(false);
               lastInteractAt.current = Date.now();
             }}
+            viewHref={currentViewHref({
+              focus: focusView,
+              mapMode: manualView,
+              cam: cameraPreset?.id ?? null,
+              kiosk: ambient,
+              keyOpen,
+            })}
           />
         }
         inspectorSlot={
@@ -1441,6 +1611,8 @@ export function HomeClient() {
             shipsOn={shipsVisible}
             hubsOn={hubsVisible}
             radarOn={radarOn}
+            open={keyOpen}
+            onOpenChange={setKeyOverride}
           />
         }
       />

@@ -4,6 +4,7 @@ export type {
   SkyEventKind,
   SkyForecast,
   SkyGrade,
+  SkyHourSample,
   SkyScore,
   SkyWindows,
 } from "./types";

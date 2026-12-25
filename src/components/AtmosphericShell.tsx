@@ -69,6 +69,9 @@ interface AtmosphericShellProps {
   catchOpen?: boolean;
   onCatchOpenChange?: (open: boolean) => void;
   hideFocusPanel?: boolean;
+  skyScrubberSlot?: ReactNode;
+  simulatedLabel?: string | null;
+  onBackToLive?: () => void;
 }
 
 export function AtmosphericShell({
@@ -92,6 +95,9 @@ export function AtmosphericShell({
   catchOpen: catchOpenProp,
   onCatchOpenChange,
   hideFocusPanel = false,
+  skyScrubberSlot,
+  simulatedLabel = null,
+  onBackToLive,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -137,7 +143,7 @@ export function AtmosphericShell({
     <div
       className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${
         ambientIdle ? "hud-ambient-idle" : ""
-      }`}
+      } ${skyScrubberSlot ? "hud-has-sky-scrubber" : ""}`}
       data-time={time}
       data-weather={weather}
     >
@@ -224,7 +230,13 @@ export function AtmosphericShell({
       )}
 
       {focusPanelSlot && !catchOpen && !hideFocusPanel && (
-        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(74vh,680px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+        <div
+          className={`hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem] ${
+            skyScrubberSlot
+              ? "max-h-[min(38vh,340px)] sm:max-h-[min(74vh,680px)]"
+              : "max-h-[min(74vh,680px)]"
+          }`}
+        >
           {focusPanelSlot}
         </div>
       )}
@@ -236,8 +248,33 @@ export function AtmosphericShell({
       )}
 
       {legendSlot && (
-        <div className="hud-chrome hud-legend absolute bottom-[4.55rem] left-3 z-30 sm:bottom-[4.85rem] sm:left-7">
+        <div
+          className={`hud-chrome hud-legend absolute left-3 z-30 sm:left-7 ${
+            skyScrubberSlot
+              ? "bottom-[13.7rem] sm:bottom-[6.55rem]"
+              : "bottom-[4.55rem] sm:bottom-[4.85rem]"
+          }`}
+        >
           {legendSlot}
+        </div>
+      )}
+
+      {skyScrubberSlot && (
+        <div className="hud-chrome hud-sky-scrubber pointer-events-none absolute z-30">
+          {skyScrubberSlot}
+        </div>
+      )}
+
+      {simulatedLabel && !skyScrubberSlot && (
+        <div className="hud-chrome hud-simulated-float absolute z-30">
+          <button
+            type="button"
+            className="telemetry-simulated pointer-events-auto"
+            onClick={onBackToLive}
+            title="Sky and sun are simulated. Return to live Sydney time."
+          >
+            {simulatedLabel} · Back to Live
+          </button>
         </div>
       )}
 

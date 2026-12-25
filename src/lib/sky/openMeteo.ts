@@ -1,8 +1,13 @@
 import { SYDNEY } from "@/lib/sydney";
 import type { CloudLayers } from "@/lib/sunset/types";
-import { featuredSkyDays, nextSkyEvent, todayAndTomorrowWindows } from "./windows";
+import {
+  featuredSkyDays,
+  nextSkyEvent,
+  sydneyDayKey,
+  todayAndTomorrowWindows,
+} from "./windows";
 import { scoreSkyEvent } from "./score";
-import type { SkyAtmosphere, SkyForecast } from "./types";
+import type { SkyAtmosphere, SkyForecast, SkyHourSample } from "./types";
 
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 
@@ -34,6 +39,37 @@ function num(v: number | undefined, fallback: number): number {
 
 function clampPct(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function hourMinutes(stamp: string): number | null {
+  const match = stamp.match(/T(\d{2}):(\d{2})/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function hourlyForToday(
+  hourly: HourlyBlock | undefined,
+  dayKey: string,
+): SkyHourSample[] {
+  if (!hourly?.time?.length) return [];
+  const samples: SkyHourSample[] = [];
+  for (let i = 0; i < hourly.time.length; i++) {
+    const stamp = hourly.time[i]!;
+    if (!stamp.startsWith(dayKey)) continue;
+    const minutes = hourMinutes(stamp);
+    if (minutes == null) continue;
+    samples.push({
+      minutes,
+      cloudCover: clampPct(num(hourly.cloud_cover?.[i], 50)),
+      cloudLow: clampPct(num(hourly.cloud_cover_low?.[i], 30)),
+      cloudMid: clampPct(num(hourly.cloud_cover_mid?.[i], 30)),
+      cloudHigh: clampPct(num(hourly.cloud_cover_high?.[i], 30)),
+      humidity: clampPct(num(hourly.relative_humidity_2m?.[i], 65)),
+      visibilityM: Math.round(num(hourly.visibility?.[i], 16000)),
+      precipitationMm: Math.round(num(hourly.precipitation?.[i], 0) * 10) / 10,
+    });
+  }
+  return samples;
 }
 
 function pickNear(
@@ -134,5 +170,6 @@ export async function fetchOpenMeteoSky(
     nextEvent,
     featuredSunrise: featured.sunrise,
     featuredSunset: featured.sunset,
+    hourly: hourlyForToday(data.hourly, sydneyDayKey(at)),
   };
 }
