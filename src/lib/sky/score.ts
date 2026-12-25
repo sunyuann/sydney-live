@@ -1,16 +1,12 @@
 import type { CloudLayers } from "@/lib/sunset/types";
-import type { SkyAtmosphere, SkyGrade, SkyScore } from "./types";
+import { gradeFromScore } from "./grade";
+import type { SkyAtmosphere, SkyScore } from "./types";
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
 }
 
-export function skyGradeFromScore(score: number): SkyGrade {
-  if (score >= 78) return "Vivid";
-  if (score >= 58) return "Good";
-  if (score >= 38) return "Fair";
-  return "Poor";
-}
+export { gradeFromScore as skyGradeFromScore };
 
 function weatherPenalty(atmosphere: SkyAtmosphere): {
   penalty: number;
@@ -89,5 +85,5 @@ export function scoreSkyEvent(
     reason = `${reason} ${weather.note[0]!.toUpperCase()}${weather.note.slice(1)} will soften the show.`;
   }
 
-  return { score, grade: skyGradeFromScore(score), reason };
+  return { score, grade: gradeFromScore(score), reason };
 }

@@ -18,5 +18,6 @@ export {
   todayAndTomorrowWindows,
 } from "./windows";
 export { scoreSkyEvent, skyGradeFromScore } from "./score";
+export { formatScoreBadge, gradeFromScore, SCORE_CLOUD_TOOLTIP } from "./grade";
 export { getSkyForecast } from "./getSky";
 export { buildDemoSky } from "./demo";

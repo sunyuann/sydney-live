@@ -1,4 +1,11 @@
 import type { NetworkHealth } from "@/lib/cityMood";
+import { formatDurationMinutes, formatSlackBefore } from "@/lib/format/duration";
+import {
+  DEFAULT_CATCH_ORIGIN,
+  haversineKm,
+  roughTravelMinutes,
+  type CatchOrigin,
+} from "./origin";
 import type {
   ReachVerdict,
   SpotReachability,
@@ -16,6 +23,8 @@ export interface ReachContext {
   force?: "make" | "miss" | null;
   /** Mark reachability source */
   source?: "demo" | "live";
+  origin?: CatchOrigin | null;
+  eventKind?: "sunrise" | "sunset";
 }
 
 function sumLegs(spot: SunsetSpot): {
@@ -67,16 +76,21 @@ function summaryFor(
   totalMinutes: number,
   slackGolden: number | null,
   slackSunset: number | null,
+  eventKind: "sunrise" | "sunset",
+  fromUser: boolean,
 ): string {
+  const travel = formatDurationMinutes(totalMinutes);
+  const colour = eventKind === "sunrise" ? "sunrise" : "sunset";
+  const originBit = fromUser ? "rough straight-line estimate" : "door-to-spot";
   switch (verdict) {
     case "golden":
-      return `~${totalMinutes} min door-to-spot — arrive ~${Math.round(slackGolden ?? 0)} min before golden hour.`;
+      return `~${travel} ${originBit} — ${formatSlackBefore(slackGolden ?? 0, "golden hour")}.`;
     case "sunset":
-      return `~${totalMinutes} min — miss golden hour, but still ~${Math.round(slackSunset ?? 0)} min before sunset.`;
+      return `~${travel} — miss golden hour, but still ${formatSlackBefore(slackSunset ?? 0, colour)}.`;
     case "miss":
-      return `~${totalMinutes} min from CBD — you’ll likely miss tonight’s colour from here.`;
+      return `~${travel} — you’ll likely miss this ${colour}’s colour from here.`;
     default:
-      return `~${totalMinutes} min from CBD — waiting on sunset timing.`;
+      return `~${travel} — waiting on ${colour} timing.`;
   }
 }
 
@@ -84,9 +98,16 @@ export function reachabilityForSpot(
   spot: SunsetSpot,
   ctx: ReachContext,
 ): SpotReachability {
+  const origin = ctx.origin ?? DEFAULT_CATCH_ORIGIN;
+  const fromUser = origin.source === "user";
   const { total, walk, pt } = sumLegs(spot);
   const pad = networkPaddingMinutes(ctx.networkHealth);
-  const totalMinutes = total + pad;
+  const distanceKm = fromUser
+    ? haversineKm(origin, { lat: spot.lat, lng: spot.lng })
+    : null;
+  const totalMinutes = fromUser
+    ? roughTravelMinutes(distanceKm ?? 0)
+    : total + pad;
 
   const goldenMins =
     ctx.msToGoldenHour != null ? ctx.msToGoldenHour / 60_000 : null;
@@ -115,13 +136,22 @@ export function reachabilityForSpot(
     totalMinutes,
     walkMinutes: walk,
     ptMinutes: pt,
-    bufferMinutes: spot.bufferMinutes + pad,
+    bufferMinutes: fromUser ? 0 : spot.bufferMinutes + pad,
+    distanceKm: distanceKm != null ? Math.round(distanceKm * 10) / 10 : null,
+    roughEstimate: fromUser,
     slackGoldenMinutes:
       slackGolden != null ? Math.round(slackGolden) : null,
     slackSunsetMinutes:
       slackSunset != null ? Math.round(slackSunset) : null,
     verdict,
-    summary: summaryFor(verdict, totalMinutes, slackGolden, slackSunset),
+    summary: summaryFor(
+      verdict,
+      totalMinutes,
+      slackGolden,
+      slackSunset,
+      ctx.eventKind ?? "sunset",
+      fromUser,
+    ),
     source: ctx.source ?? "demo",
   };
 }

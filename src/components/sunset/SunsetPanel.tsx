@@ -7,6 +7,7 @@ import {
   resolveSunsetWindow,
   sunsetWindowCountdown,
 } from "@/lib/sunset/goldenStatus";
+import { gradeToneClass, SCORE_CLOUD_TOOLTIP } from "@/lib/sky/grade";
 
 interface SunsetPanelProps {
   sunset: SunsetForecast | null;
@@ -27,18 +28,7 @@ function formatLocalHm(iso: string): string {
 }
 
 function gradeTone(grade: string): string {
-  switch (grade) {
-    case "Epic":
-      return "text-[#ffb060]";
-    case "Great":
-      return "text-[#ffc878]";
-    case "Good":
-      return "text-[var(--accent-live)]";
-    case "Fair":
-      return "text-[#c8b090]";
-    default:
-      return "text-[var(--text-muted)]";
-  }
+  return gradeToneClass(grade);
 }
 
 export function SunsetPanel({
@@ -110,7 +100,7 @@ export function SunsetPanel({
               <p
                 className={`mt-1.5 font-[family-name:var(--font-body)] text-sm font-medium ${gradeTone(sunset.grade)}`}
               >
-                {sunset.grade}
+                <span title={SCORE_CLOUD_TOOLTIP}>{sunset.grade}</span>
               </p>
             </div>
             <div className="text-right font-[family-name:var(--font-mono)] text-[0.7rem] tabular-nums text-[var(--text-muted)]">

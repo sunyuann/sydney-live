@@ -1,3 +1,5 @@
+import { clampFuelMw } from "./clamp";
+
 export const FUEL_BUCKETS = [
   "coal",
   "wind",
@@ -87,12 +89,15 @@ function toMix(
     if (id === "battery") return sum + Math.max(0, mw.battery);
     return sum + Math.max(0, mw[id]);
   }, 0);
-  const buckets = FUEL_BUCKETS.map((id) => ({
-    id,
-    label: FUEL_LABEL[id],
-    mw: mw[id],
-    share: generationMw > 0 ? Math.max(0, id === "battery" ? mw.battery : mw[id]) / generationMw : 0,
-  }));
+  const buckets = FUEL_BUCKETS.map((id) => {
+    const value = clampFuelMw(mw[id], id === "battery");
+    return {
+      id,
+      label: FUEL_LABEL[id],
+      mw: value,
+      share: generationMw > 0 ? Math.max(0, id === "battery" ? value : value) / generationMw : 0,
+    };
+  });
   return { source, buckets, batteryMw: mw.battery, generationMw };
 }
 
@@ -107,10 +112,13 @@ export function aggregateNswFuelMix(
     if (!meta || meta.region !== "NSW1") continue;
     if (!Number.isFinite(value)) continue;
     const bucket = bucketFuel(meta.primary, meta.descriptor);
-    mw[bucket] += value;
+    mw[bucket] += bucket === "battery" ? value : clampFuelMw(value);
     matched += 1;
   }
   if (matched === 0) return null;
+  for (const id of FUEL_BUCKETS) {
+    mw[id] = clampFuelMw(mw[id], id === "battery");
+  }
   return toMix(mw, "scada");
 }
 
@@ -123,8 +131,8 @@ export function fuelMixFromDispatchIs(input: {
   netInterchangeMw: number;
 }): FuelMix {
   const mw = emptyMw();
-  mw.solar = Math.max(0, input.ssSolarMw ?? 0);
-  mw.wind = Math.max(0, input.ssWindMw ?? 0);
+  mw.solar = clampFuelMw(input.ssSolarMw ?? 0);
+  mw.wind = clampFuelMw(input.ssWindMw ?? 0);
   const gen = Math.max(0, input.bduGenMw ?? 0);
   const load = Math.max(0, input.bduLoadMw ?? 0);
   mw.battery = gen - load;

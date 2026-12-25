@@ -5,8 +5,8 @@ import type { SkyEvent, SkyEventKind, SkyWindows } from "./types";
 const EVENT_LABEL: Record<SkyEventKind, string> = {
   firstLight: "First light",
   sunrise: "Sunrise",
-  goldenAm: "Golden AM",
-  goldenPm: "Golden PM",
+  goldenAm: "Golden morning",
+  goldenPm: "Golden evening",
   sunset: "Sunset",
   blueHour: "Blue hour",
 };

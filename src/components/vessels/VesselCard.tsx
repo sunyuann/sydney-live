@@ -2,11 +2,13 @@
 
 import type { HarbourVessel } from "@/lib/vessels";
 import { FollowButton } from "@/components/hud/FollowButton";
+import { ZoomButton } from "@/components/hud/ZoomButton";
 
 interface VesselCardProps {
   vessel: HarbourVessel | null;
   following?: boolean;
   onFollow?: () => void;
+  onZoom?: () => void;
   onClose: () => void;
 }
 
@@ -14,6 +16,7 @@ export function VesselCard({
   vessel,
   following = false,
   onFollow,
+  onZoom,
   onClose,
 }: VesselCardProps) {
   if (!vessel) return null;
@@ -23,7 +26,13 @@ export function VesselCard({
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="inspector-kicker">Harbour ship</p>
-          <p className="inspector-title">{vessel.name ?? `MMSI ${vessel.mmsi}`}</p>
+          <p className="inspector-title">
+            {vessel.name?.trim()
+              ? vessel.name
+              : vessel.mmsi
+                ? `No name · MMSI ${vessel.mmsi}`
+                : "Unregistered"}
+          </p>
         </div>
         <button type="button" className="inspector-close" onClick={onClose}>
           Close
@@ -36,7 +45,9 @@ export function VesselCard({
         </div>
         <div>
           <dt>Speed</dt>
-          <dd>{vessel.sogKn != null ? `${vessel.sogKn.toFixed(1)} kn` : "—"}</dd>
+          <dd title="Knots — nautical miles per hour">
+            {vessel.sogKn != null ? `${vessel.sogKn.toFixed(1)} knots` : "—"}
+          </dd>
         </div>
         <div>
           <dt>Heading</dt>
@@ -50,9 +61,10 @@ export function VesselCard({
       {vessel.destination && (
         <p className="inspector-status">Dest {vessel.destination}</p>
       )}
-      {onFollow && (
+      {(onFollow || onZoom) && (
         <div className="inspector-actions">
-          <FollowButton active={following} onToggle={onFollow} />
+          {onZoom && <ZoomButton onZoom={onZoom} />}
+          {onFollow && <FollowButton active={following} onToggle={onFollow} />}
         </div>
       )}
     </div>

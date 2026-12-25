@@ -8,6 +8,11 @@ function dash(value: number | null | undefined, digits = 0, suffix = ""): string
   return `${value.toFixed(digits)}${suffix}`;
 }
 
+function missingWord(value: number | null | undefined, word: string): string {
+  if (value == null || !Number.isFinite(value)) return word;
+  return "";
+}
+
 function GustSparkline({ station }: { station: StationObservation }) {
   const points = station.gustTrend;
   if (points.length < 3) return null;
@@ -63,12 +68,14 @@ export function BomStationsReadout({
             {station.source === "live" ? (
               <>
                 <p className="bom-gust-peak">
-                  {station.gustKmh != null ? `${Math.round(station.gustKmh)}` : "—"}
-                  <span> gust</span>
+                  {station.gustKmh != null ? `${Math.round(station.gustKmh)}` : "No gust"}
+                  {station.gustKmh != null ? <span> gust</span> : null}
                 </p>
                 <p className="font-[family-name:var(--font-mono)] text-[0.5rem] text-[var(--text-muted)]">
                   Rain {dash(station.rainTraceMm, 1, " mm")} ·{" "}
-                  {dash(station.pressureHpa, 0, " hPa")}
+                  {station.pressureHpa != null
+                    ? `${Math.round(station.pressureHpa)} hPa`
+                    : missingWord(station.pressureHpa, "No pressure")}
                 </p>
               </>
             ) : (

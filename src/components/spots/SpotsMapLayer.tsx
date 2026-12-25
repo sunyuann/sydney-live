@@ -10,6 +10,7 @@ interface SpotsMapLayerProps {
   reachability: Map<string, SpotReachability>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onZoom?: (id: string) => void;
 }
 
 const SOURCE_ID = "catch-sunset-spots";
@@ -145,13 +146,16 @@ export function SpotsMapLayer({
   reachability,
   selectedId,
   onSelect,
+  onZoom,
 }: SpotsMapLayerProps) {
   const onSelectRef = useRef(onSelect);
+  const onZoomRef = useRef(onZoom);
   const installedRef = useRef(false);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
-  }, [onSelect]);
+    onZoomRef.current = onZoom;
+  }, [onSelect, onZoom]);
 
   useEffect(() => {
     if (!map) return;
@@ -170,6 +174,17 @@ export function SpotsMapLayer({
       const id = e.features?.[0]?.properties?.id;
       if (typeof id === "string") onSelectRef.current(id);
     };
+    const onDblClick = (e: {
+      features?: { properties?: { id?: string | number } }[];
+      preventDefault?: () => void;
+    }) => {
+      const id = e.features?.[0]?.properties?.id;
+      if (typeof id === "string") {
+        e.preventDefault?.();
+        onSelectRef.current(id);
+        onZoomRef.current?.(id);
+      }
+    };
     const onEnter = () => {
       map.getCanvas().style.cursor = "pointer";
     };
@@ -178,11 +193,13 @@ export function SpotsMapLayer({
     };
 
     map.on("click", LAYER_CORE, onClick);
+    map.on("dblclick", LAYER_CORE, onDblClick);
     map.on("mouseenter", LAYER_CORE, onEnter);
     map.on("mouseleave", LAYER_CORE, onLeave);
 
     return () => {
       map.off("click", LAYER_CORE, onClick);
+      map.off("dblclick", LAYER_CORE, onDblClick);
       map.off("mouseenter", LAYER_CORE, onEnter);
       map.off("mouseleave", LAYER_CORE, onLeave);
       try {
@@ -211,30 +228,6 @@ export function SpotsMapLayer({
     if (map.isStyleLoaded()) push();
     else map.once("load", push);
   }, [map, spots, reachability, selectedId]);
-
-  const skipHeroFly = useRef(true);
-
-  useEffect(() => {
-    if (!map || !selectedId) return;
-    if (skipHeroFly.current) {
-      skipHeroFly.current = false;
-      // Deep-link ?spot= should still fly; first paint without a user pick stays wide.
-      const deep =
-        typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("spot");
-      if (!deep) return;
-    }
-    const spot = spots.find((s) => s.id === selectedId);
-    if (!spot) return;
-    map.easeTo({
-      center: [spot.lng, spot.lat],
-      zoom: spot.zoom ?? 14.8,
-      pitch: 48,
-      bearing: spot.aspect.includes("ocean") ? -40 : -18,
-      duration: 1600,
-      essential: true,
-    });
-  }, [map, selectedId, spots]);
 
   return null;
 }

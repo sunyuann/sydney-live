@@ -6,22 +6,24 @@ export function UvReadout({ uv }: { uv: UvSnapshot | null }) {
   if (!uv) {
     return (
       <p className="font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-        UV —
+        UV index —
       </p>
     );
   }
   if (uv.source !== "live" || uv.index == null) {
     return (
       <p className="font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-        UV unavailable
+        UV index unavailable
       </p>
     );
   }
   return (
     <p className="font-[family-name:var(--font-mono)] text-[0.62rem] text-[var(--text-muted)]">
-      UV {uv.index.toFixed(1)} · {uv.category}
+      UV index {uv.index.toFixed(1)} · {uv.category}
       {uv.stale ? " · stale · retrying" : ""}
-      <span className="ml-1 opacity-70">ARPANSA</span>
+      <span className="ml-1 opacity-70" title="UV observations courtesy of ARPANSA">
+        ARPANSA
+      </span>
     </p>
   );
 }

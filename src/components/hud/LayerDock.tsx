@@ -35,9 +35,9 @@ const PILLS: {
 }[] = [
   { key: "lines", label: "Lines", color: "#E8D3B0" },
   { key: "trains", label: "Trains", countKey: "trains", color: MODE_COLORS.train },
-  { key: "nswTrains", label: "NSW", shortLabel: "NSW", countKey: "nswTrains", color: MODE_COLORS.nsw_train },
+  { key: "nswTrains", label: "NSW TrainLink", shortLabel: "Regional", countKey: "nswTrains", color: MODE_COLORS.nsw_train },
   { key: "metro", label: "Metro", countKey: "metro", color: MODE_COLORS.metro },
-  { key: "lightRail", label: "Light Rail", shortLabel: "LRT", countKey: "lightRail", color: MODE_COLORS.light_rail },
+  { key: "lightRail", label: "Light Rail", shortLabel: "Rail", countKey: "lightRail", color: MODE_COLORS.light_rail },
   { key: "ferries", label: "Ferries", countKey: "ferries", color: MODE_COLORS.ferry },
   { key: "buses", label: "Buses", countKey: "buses", color: MODE_COLORS.bus },
   { key: "flights", label: "Flights", countKey: "flights", color: "#F4EEE3" },
@@ -110,6 +110,15 @@ export function LayerDock({
                 type="button"
                 className={`layer-dock-pill ${on ? "layer-dock-pill-on" : "layer-dock-pill-off"}`}
                 aria-pressed={on}
+                title={
+                  pill.key === "ships" && !on
+                    ? "Harbour ships hidden"
+                    : pill.key === "nswTrains"
+                      ? "NSW TrainLink regional trains"
+                      : pill.key === "lightRail"
+                        ? "Light Rail"
+                        : pill.label
+                }
                 onClick={() => onToggle(pill.key)}
                 style={
                   on
@@ -133,7 +142,11 @@ export function LayerDock({
                   {pill.shortLabel ?? pill.label}
                 </span>
                 {pill.countKey ? (
-                  <span className="layer-dock-count">{formatDockCount(counts[pill.countKey])}</span>
+                  <span className="layer-dock-count">
+                    {pill.key === "ships" && !on
+                      ? "off"
+                      : formatDockCount(counts[pill.countKey])}
+                  </span>
                 ) : null}
               </button>
             );

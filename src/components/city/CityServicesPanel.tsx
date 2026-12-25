@@ -15,6 +15,9 @@ import type { RfsSnapshot } from "@/lib/rfs/normalize";
 import { rfsIncidentMeta } from "@/lib/rfs/normalize";
 import type { GridSnapshot } from "@/lib/grid/types";
 import { GridPulseCard } from "./GridPulseCard";
+import { formatPm25 } from "@/lib/air/clamp";
+import { ZoomButton } from "@/components/hud/ZoomButton";
+import type { RfsIncident } from "@/lib/rfs/normalize";
 
 interface CityServicesPanelProps {
   alerts: AlertsSnapshot | null;
@@ -26,6 +29,9 @@ interface CityServicesPanelProps {
   delayed?: number;
   hubsOn?: boolean;
   onToggleHubs?: () => void;
+  selectedIncident?: RfsIncident | null;
+  onSelectIncident?: (incident: RfsIncident | null) => void;
+  onZoomIncident?: () => void;
 }
 
 export function CityServicesPanel({
@@ -38,6 +44,9 @@ export function CityServicesPanel({
   delayed = 0,
   hubsOn = false,
   onToggleHubs,
+  selectedIncident = null,
+  onSelectIncident,
+  onZoomIncident,
 }: CityServicesPanelProps) {
   const [open, setOpen] = useState<"alerts" | "park" | "air" | "rfs">("alerts");
   const [expandedAlert, setExpandedAlert] = useState<string | null>(null);
@@ -71,7 +80,9 @@ export function CityServicesPanel({
             </button>
           )}
           <span className="font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
-            {rfs ? `${rfs.nearSydney} RFS` : "RFS —"}
+            <span title="NSW Rural Fire Service incidents near Sydney">
+              {rfs ? `${rfs.nearSydney} bushfire` : "Bushfire —"}
+            </span>
           </span>
         </span>
       </div>
@@ -89,7 +100,7 @@ export function CityServicesPanel({
             ["alerts", "Alerts"],
             ["park", "Park&Ride"],
             ["air", "Air"],
-            ["rfs", "RFS"],
+            ["rfs", "Bushfire"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -197,7 +208,7 @@ export function CityServicesPanel({
             <p key={region.id} className="flex justify-between gap-2 text-[0.7rem]">
               <span>{region.label}</span>
               <span className="font-[family-name:var(--font-mono)] text-[0.62rem] text-[var(--text-muted)]">
-                {region.pm25 != null ? `${region.pm25} µg` : "—"} · {region.category}
+                {formatPm25(region.pm25)} · {region.category}
               </span>
             </p>
           ))}
@@ -208,22 +219,42 @@ export function CityServicesPanel({
         <div className="mt-2 space-y-1">
           {rfs?.source !== "live" && (
             <p className="text-[0.7rem] text-[var(--text-muted)]">
-              {rfs?.reason ?? "RFS feed unavailable."}
+              {rfs?.reason ?? "Bushfire incident feed unavailable."}
             </p>
           )}
           {rfs?.incidents.slice(0, 5).map((incident) => {
             const meta = rfsIncidentMeta(incident);
             return (
-              <p key={incident.id} className="text-[0.68rem] leading-snug">
-                {incident.title}
-                {meta ? (
-                  <span className="ml-1 text-[var(--text-muted)]">· {meta}</span>
-                ) : null}
-              </p>
+              <button
+                key={incident.id}
+                type="button"
+                className="city-alert-item"
+                onClick={() => onSelectIncident?.(incident)}
+              >
+                <p className="text-[0.68rem] leading-snug">
+                  {incident.title}
+                  {meta ? (
+                    <span className="ml-1 text-[var(--text-muted)]">· {meta}</span>
+                  ) : null}
+                </p>
+              </button>
             );
           })}
           {rfs?.source === "live" && rfs.incidents.length === 0 && (
             <p className="text-[0.7rem] text-[var(--text-muted)]">No incidents near Sydney metro.</p>
+          )}
+          {selectedIncident && (
+            <div className="mt-2 border-t border-[rgba(232,211,176,0.12)] pt-2">
+              <p className="text-[0.72rem]">{selectedIncident.title}</p>
+              <p className="mt-1 text-[0.66rem] text-[var(--text-muted)]">
+                {selectedIncident.location || selectedIncident.council || "Near Sydney"}
+              </p>
+              {onZoomIncident && (
+                <div className="inspector-actions">
+                  <ZoomButton onZoom={onZoomIncident} />
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

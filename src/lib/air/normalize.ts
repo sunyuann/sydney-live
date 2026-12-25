@@ -1,3 +1,5 @@
+import { clampPm25 } from "./clamp";
+
 export type AirRegionId = "east" | "cbd" | "west";
 
 export interface AirRegionReading {
@@ -69,7 +71,7 @@ export function normalizeAirQuality(
           ? Number(hourly.Value)
           : null;
       if (hourlyValue != null) {
-        pm25 = Math.round(hourlyValue * 10) / 10;
+        pm25 = clampPm25(hourlyValue);
         category = aqc?.AirQualityCategory ?? hourly?.AirQualityCategory ?? null;
         hour = hourly?.HourDescription ?? aqc?.HourDescription ?? null;
         siteName = siteNames.get(siteId) ?? spec.fallbackName;

@@ -2,6 +2,7 @@
 
 import type { GridSnapshot } from "@/lib/grid/types";
 import type { FuelMixBucket } from "@/lib/grid/fuel";
+import { formatFuelMw, fuelBarWidthPct } from "@/lib/grid/clamp";
 
 const FUEL_COLOR: Record<string, string> = {
   coal: "#8a7560",
@@ -87,7 +88,7 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
             <span className="ml-0.5 text-[0.62rem] text-[var(--text-muted)]">$/MWh</span>
           </p>
           <p className="mt-0.5 font-[family-name:var(--font-mono)] text-[0.52rem] uppercase tracking-wider text-[var(--text-muted)]">
-            Spot
+            <span title="Wholesale spot price in dollars per megawatt hour">Price</span>
           </p>
         </div>
         <div>
@@ -113,7 +114,7 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
               <span
                 key={bucket.id}
                 style={{
-                  width: `${Math.max(1.5, bucket.share * 100)}%`,
+                  width: `${fuelBarWidthPct(bucket.share)}%`,
                   background: FUEL_COLOR[bucket.id],
                 }}
               />
@@ -131,8 +132,8 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
                     : bucket.label;
                 const mw =
                   bucket.id === "battery" && charging
-                    ? `−${Math.round(Math.abs(bucket.mw))}`
-                    : Math.round(bucket.mw).toLocaleString("en-AU");
+                    ? `−${formatFuelMw(Math.abs(bucket.mw))}`
+                    : formatFuelMw(bucket.mw, bucket.id === "battery");
                 return (
                   <span key={bucket.id}>
                     <i style={{ background: FUEL_COLOR[bucket.id] }} />
@@ -145,7 +146,7 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
       )}
       <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.5rem] text-[var(--text-muted)]">
         {formatMw(grid.demandMw)} demand
-        {mix?.source === "dispatchis" ? " · summary mix" : ""}
+        {mix?.source === "dispatchis" ? " · summary mix" : mix?.source === "scada" ? " · live output" : ""}
         {" · "}
         Data © AEMO
       </p>

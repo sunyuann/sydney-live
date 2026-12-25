@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { FocusView } from "@/lib/focusView";
+import { SCORE_CLOUD_TOOLTIP } from "@/lib/sky/grade";
 import { RainCanvas } from "@/components/overlays/RainCanvas";
 import { BrandMark } from "@/components/brand/BrandMark";
 import {
@@ -40,6 +41,8 @@ export interface HudTelemetry {
   tempC: number | null;
   weatherLabel: string | null;
   sunsetScore: number | null;
+  scoreBadge?: string | null;
+  scoreGrade?: string | null;
   liveCount: number;
   goldenLabel: string | null;
   goldenMuted?: boolean;
@@ -62,6 +65,7 @@ interface AtmosphericShellProps {
   focusView?: FocusView;
   ambientIdle?: boolean;
   followSlot?: ReactNode;
+  legendSlot?: ReactNode;
   dataCredit?: string | null;
 }
 
@@ -82,6 +86,7 @@ export function AtmosphericShell({
   focusView = "live",
   ambientIdle = false,
   followSlot,
+  legendSlot,
   dataCredit = null,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
@@ -114,6 +119,11 @@ export function AtmosphericShell({
   const health = networkHealth ?? mood?.networkHealth ?? "demo";
   const score =
     telemetry?.sunsetScore != null ? Math.round(telemetry.sunsetScore) : "—";
+  const scoreBadge =
+    telemetry?.scoreBadge ??
+    `${catchEventLabel} ${score === "—" ? "—" : `${score}/100`}${
+      telemetry?.scoreGrade ? ` · ${telemetry.scoreGrade}` : ""
+    }`;
   const catchPanel =
     catchSlot && isValidElement(catchSlot)
       ? cloneElement(catchSlot as ReactElement<{ onClose?: () => void }>, {
@@ -157,14 +167,16 @@ export function AtmosphericShell({
                   type="button"
                   className="telemetry-sunset pointer-events-auto"
                   aria-expanded={catchOpen}
-                  aria-label={`${catchEventLabel} score ${score} of 100 — open Catch the Sky`}
-                  title={`${catchEventLabel} score ${score} of 100 — open Catch the Sky`}
+                  aria-label={`${scoreBadge} — open ${catchEventLabel === "Sunrise" ? "Catch the sunrise" : "Catch the sunset"}`}
+                  title={`${scoreBadge}. ${SCORE_CLOUD_TOOLTIP}`}
                   onClick={() => setCatchOpen((v) => !v)}
                 >
-                  ◐ {score}
+                  {scoreBadge}
                 </button>
               ) : (
-                <span aria-label={`Sunset score ${score} of 100`}>◐ {score}</span>
+                <span aria-label={scoreBadge} title={SCORE_CLOUD_TOOLTIP}>
+                  {scoreBadge}
+                </span>
               )}
               <span className="telemetry-extra">
                 {formatLiveCount(telemetry?.liveCount ?? 0)} live
@@ -210,7 +222,7 @@ export function AtmosphericShell({
       )}
 
       {focusPanelSlot && !catchOpen && (
-        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(62vh,540px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+        <div className="hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(74vh,680px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>
       )}
@@ -218,6 +230,12 @@ export function AtmosphericShell({
       {inspectorSlot && (
         <div className="hud-chrome hud-inspector absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
           {inspectorSlot}
+        </div>
+      )}
+
+      {legendSlot && (
+        <div className="hud-chrome hud-legend absolute bottom-[4.55rem] left-3 z-30 sm:bottom-[4.85rem] sm:left-7">
+          {legendSlot}
         </div>
       )}
 

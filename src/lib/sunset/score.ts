@@ -1,12 +1,7 @@
+import { gradeFromScore } from "@/lib/sky/grade";
 import type { CloudLayers, SunsetGrade } from "./types";
 
-export function gradeFromScore(score: number): SunsetGrade {
-  if (score >= 85) return "Epic";
-  if (score >= 70) return "Great";
-  if (score >= 55) return "Good";
-  if (score >= 35) return "Fair";
-  return "Poor";
-}
+export { gradeFromScore };
 
 /**
  * Score tonight's sunset from cloud *type* and placement — not just “cloudy”.

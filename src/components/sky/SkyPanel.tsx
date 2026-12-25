@@ -13,6 +13,7 @@ import { RunwayReadout } from "@/components/hud/RunwayReadout";
 import { FeedDegraded } from "@/components/FeedDegraded";
 import type { StationsSnapshot } from "@/lib/stations/getStations";
 import { BomStationsReadout } from "./BomStationsReadout";
+import { gradeToneClass, SCORE_CLOUD_TOOLTIP } from "@/lib/sky/grade";
 
 interface SkyPanelProps {
   sky: SkyForecast | null;
@@ -35,10 +36,7 @@ interface SkyPanelProps {
 }
 
 function gradeTone(grade: string): string {
-  if (grade === "Vivid") return "text-[#ffb060]";
-  if (grade === "Good") return "text-[var(--accent-live)]";
-  if (grade === "Fair") return "text-[#c8b090]";
-  return "text-[var(--text-muted)]";
+  return gradeToneClass(grade);
 }
 
 export function SkyPanel({
@@ -64,8 +62,8 @@ export function SkyPanel({
   const chips = [
     ["Now", null],
     ["Sunrise", "sunrise"],
-    ["Golden AM", "goldenAm"],
-    ["Golden PM", "goldenPm"],
+    ["Golden morning", "goldenAm"],
+    ["Golden evening", "goldenPm"],
     ["Sunset", "sunset"],
     ["Night", "night"],
   ] as const;
@@ -135,8 +133,8 @@ export function SkyPanel({
       {sky && (
         <>
           <p className="mt-2 font-[family-name:var(--font-display)] text-[1.05rem] tracking-[-0.02em]">
-            Next · {sky.nextEvent.tomorrow ? "Tomorrow " : ""}
-            {sky.nextEvent.label}{" "}
+            Next · {sky.nextEvent.tomorrow ? "Tomorrow's " : ""}
+            {sky.nextEvent.label.toLowerCase()}{" "}
             <span className="font-[family-name:var(--font-mono)] text-[0.78rem] text-[var(--text-muted)]">
               {formatSkyClock(sky.nextEvent.at)}
             </span>
@@ -148,7 +146,10 @@ export function SkyPanel({
                 {sky.sunrise.score}
                 <span className="ml-0.5 text-[0.8rem] text-[var(--text-muted)]">/100</span>
               </p>
-              <p className={`mt-1 text-sm ${gradeTone(sky.sunrise.grade)}`}>
+              <p
+                className={`mt-1 text-sm ${gradeTone(sky.sunrise.grade)}`}
+                title={SCORE_CLOUD_TOOLTIP}
+              >
                 {sky.sunrise.grade}
               </p>
               <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.62rem] text-[var(--text-muted)]">
@@ -161,7 +162,10 @@ export function SkyPanel({
                 {sky.sunset.score}
                 <span className="ml-0.5 text-[0.8rem] text-[var(--text-muted)]">/100</span>
               </p>
-              <p className={`mt-1 text-sm ${gradeTone(sky.sunset.grade)}`}>
+              <p
+                className={`mt-1 text-sm ${gradeTone(sky.sunset.grade)}`}
+                title={SCORE_CLOUD_TOOLTIP}
+              >
                 {sky.sunset.grade}
               </p>
               <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.62rem] text-[var(--text-muted)]">
@@ -175,18 +179,36 @@ export function SkyPanel({
               : sky.sunset.reason}
           </p>
           <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-            <span>Low {sky.clouds.low}%</span>
-            <span>Mid {sky.clouds.mid}%</span>
-            <span>High {sky.clouds.high}%</span>
+            <span title="Low cloud sits near the horizon and can block colour.">
+              Low {sky.clouds.low}%
+            </span>
+            <span title="Mid-level cloud often catches gold and pink if it is broken.">
+              Mid {sky.clouds.mid}%
+            </span>
+            <span title="High cloud can light up after the sun is low, if gaps remain.">
+              High {sky.clouds.high}%
+            </span>
             <span>Rain {sky.atmosphere.precipitationMm.toFixed(1)} mm</span>
             <span>Vis {(sky.atmosphere.visibilityM / 1000).toFixed(1)} km</span>
             <span>Humidity {sky.atmosphere.humidity}%</span>
           </div>
           {windows && (
             <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.58rem] leading-relaxed text-[var(--text-muted)]">
-              First light {formatSkyClock(sky.featuredSunrise.firstLightAt)} · Golden AM{" "}
-              {formatSkyClock(sky.featuredSunrise.goldenAmStartAt)} · Golden PM{" "}
-              {formatSkyClock(windows.goldenPmAt)} · Blue hour {formatSkyClock(windows.blueHourStartAt)}
+              <span title="Civil dawn — the sky starts to brighten before sunrise.">
+                First light {formatSkyClock(sky.featuredSunrise.firstLightAt)}
+              </span>
+              {" · "}
+              <span title="Warm morning light after sunrise, until the sun is higher.">
+                Golden morning until {formatSkyClock(sky.featuredSunrise.goldenAmEndAt)}
+              </span>
+              {" · "}
+              <span title="Warm evening light before sunset.">
+                Golden evening {formatSkyClock(windows.goldenPmAt)}
+              </span>
+              {" · "}
+              <span title="Deep blue twilight after sunset.">
+                Blue hour {formatSkyClock(windows.blueHourStartAt)}
+              </span>
             </p>
           )}
         </>

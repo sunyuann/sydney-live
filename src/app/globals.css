@@ -6,7 +6,7 @@
   --bg-panel: rgba(18, 16, 14, 0.62);
   --bg-panel-border: rgba(232, 211, 176, 0.16);
   --text-primary: #f4efe6;
-  --text-muted: rgba(214, 200, 180, 0.72);
+  --text-muted: rgba(222, 210, 192, 0.82);
   --accent-live: #c9a36a;
   --accent-warm: #d4b48a;
   --glow-live: rgba(201, 163, 106, 0.35);
@@ -716,6 +716,7 @@ body {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
   overscroll-behavior-x: contain;
+  padding-right: 0.35rem;
 }
 
 .layer-dock-scroll-wrap.is-overflow-right .layer-dock-scroll {
@@ -935,6 +936,13 @@ body {
     padding: 0.22rem 0.38rem;
     font-size: 0.54rem;
     letter-spacing: 0.08em;
+  }
+  .telemetry-sunset {
+    max-width: min(100%, 11.5rem);
+    font-size: 0.58rem;
+  }
+  .hud-legend {
+    bottom: 4.15rem;
   }
   .layer-dock {
     width: calc(100vw - 0.7rem);
@@ -1416,7 +1424,122 @@ body {
 }
 
 .inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   margin-top: 0.55rem;
+}
+
+.telemetry-sunset {
+  max-width: min(100%, 16.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-legend {
+  position: relative;
+}
+
+.map-legend-pill {
+  appearance: none;
+  border: 1px solid rgba(232, 211, 176, 0.2);
+  background: rgba(14, 12, 10, 0.78);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+}
+
+.map-legend-pill-on {
+  color: var(--text-primary);
+  border-color: rgba(201, 163, 106, 0.45);
+}
+
+.map-legend-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.4rem);
+  width: min(16.5rem, calc(100vw - 1.6rem));
+  padding: 0.55rem 0.65rem 0.6rem;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 211, 176, 0.16);
+  background: rgba(16, 14, 12, 0.9);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.map-legend-list {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.28rem;
+}
+
+.map-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  color: var(--text-primary);
+}
+
+.map-legend-swatch i,
+.legend-ferry,
+.legend-plane,
+.legend-ship,
+.legend-pin,
+.legend-delay,
+.legend-radar {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: #e8d3b0;
+}
+
+.legend-ferry {
+  border-radius: 40% 40% 50% 50%;
+  background: #5ab031;
+}
+
+.legend-ship {
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: transparent;
+  border-left: 0.28rem solid transparent;
+  border-right: 0.28rem solid transparent;
+  border-bottom: 0.62rem solid #f3e6cc;
+}
+
+.legend-plane {
+  background: #f4eee3;
+  clip-path: polygon(50% 0, 100% 70%, 50% 55%, 0 70%);
+  border-radius: 0;
+}
+
+.legend-pin-sunset { background: #ffc56a; }
+.legend-pin-bom { background: #9ec4d4; }
+.legend-pin-good { background: #5ac496; }
+.legend-pin-fair { background: #d6a45a; }
+.legend-pin-poor,
+.legend-pin-hazard { background: #c45c56; }
+.legend-pin-park { background: #7eaea0; }
+.legend-delay-amber { background: #d6a45a; }
+.legend-delay-red { background: #c45c56; }
+.legend-radar { background: #7ea0c4; }
+
+.bom-gust-peak {
+  font-weight: 600;
 }
 
 .ambient-toggle {
@@ -1578,6 +1701,7 @@ body {
   font-family: var(--font-display);
   font-size: 0.92rem;
   line-height: 1;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
