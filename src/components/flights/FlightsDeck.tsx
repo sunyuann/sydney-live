@@ -11,6 +11,11 @@ import {
 } from "@deck.gl/layers";
 import type { Aircraft } from "@/lib/flights";
 import { SYD_RUNWAYS } from "@/lib/flights";
+import {
+  dashedRunwayPath,
+  runwayPathsForFlow,
+  type RunwayFlow,
+} from "@/lib/flights/runways";
 import { iconDef, PLANE_ICON_URL } from "@/lib/mapIcons";
 import { metersPerPixel, planeSize, taperedTrail } from "@/lib/mapGlyphs";
 import { motionStore } from "@/lib/motion/store";
@@ -23,6 +28,8 @@ interface FlightsDeckProps {
   selectedVehicleId?: string | null;
   onHover: (craft: Aircraft | null, x: number, y: number) => void;
   onSelect?: (craft: Aircraft | null) => void;
+  runwayFlow?: RunwayFlow;
+  airportFocus?: boolean;
 }
 
 interface TrailSeg {
@@ -39,6 +46,8 @@ export function FlightsDeck({
   selectedVehicleId = null,
   onHover,
   onSelect,
+  runwayFlow = "unknown",
+  airportFocus = false,
 }: FlightsDeckProps) {
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -97,7 +106,10 @@ export function FlightsDeck({
       });
     }
 
-    const runways = SYD_RUNWAYS.map((path, i) => ({
+    const runwayPaths = airportFocus
+      ? runwayPathsForFlow(runwayFlow).flatMap((path) => dashedRunwayPath(path))
+      : SYD_RUNWAYS;
+    const runways = runwayPaths.map((path, i) => ({
       id: `rwy-${i}`,
       path,
     }));
@@ -106,8 +118,8 @@ export function FlightsDeck({
       id: "sydney-syd-runways",
       data: visible ? runways : [],
       getPath: (d) => d.path,
-      getColor: [232, 220, 196, 48],
-      getWidth: 1.4,
+      getColor: airportFocus ? [232, 220, 196, 78] : [232, 220, 196, 48],
+      getWidth: airportFocus ? 1.6 : 1.4,
       widthUnits: "pixels",
     });
 
@@ -210,6 +222,8 @@ export function FlightsDeck({
     visible,
     zoom,
     anySelection,
+    runwayFlow,
+    airportFocus,
   ]);
 
   return null;

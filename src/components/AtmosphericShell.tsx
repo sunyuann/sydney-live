@@ -60,6 +60,8 @@ interface AtmosphericShellProps {
   catchEventLabel?: string;
   catchOnLeft?: boolean;
   focusView?: FocusView;
+  ambientIdle?: boolean;
+  followSlot?: ReactNode;
 }
 
 export function AtmosphericShell({
@@ -77,6 +79,8 @@ export function AtmosphericShell({
   catchEventLabel = "Sunset",
   catchOnLeft = false,
   focusView = "live",
+  ambientIdle = false,
+  followSlot,
 }: AtmosphericShellProps) {
   const [mood, setMood] = useState<CityMood | null>(null);
   const [ready, setReady] = useState(false);
@@ -117,7 +121,9 @@ export function AtmosphericShell({
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${
+        ambientIdle ? "hud-ambient-idle" : ""
+      }`}
       data-time={time}
       data-weather={weather}
     >
@@ -128,7 +134,7 @@ export function AtmosphericShell({
       <div className="atmosphere-vignette absolute inset-0" aria-hidden />
 
       <header
-        className={`absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-7 sm:pt-6 transition-all duration-700 ease-out ${
+        className={`hud-chrome absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4 sm:px-7 sm:pt-6 transition-all duration-700 ease-out ${
           ready ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
@@ -180,20 +186,20 @@ export function AtmosphericShell({
       </header>
 
       {focusSlot && (
-        <div className="absolute left-1/2 top-[4.55rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[4.35rem]">
+        <div className="hud-chrome absolute left-1/2 top-[4.55rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 sm:top-[4.35rem]">
           {focusSlot}
         </div>
       )}
 
       {cameraSlot && (
-        <div className="absolute left-1/2 top-[7.15rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[6.55rem]">
+        <div className="hud-chrome absolute left-1/2 top-[7.15rem] z-20 max-w-[calc(100vw-1rem)] -translate-x-1/2 overflow-x-auto sm:top-[6.55rem]">
           {cameraSlot}
         </div>
       )}
 
       {catchSlot && catchOpen && (
         <div
-          className={`pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-30 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
+          className={`hud-chrome pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-30 max-h-[min(62vh,520px)] overflow-y-auto sm:top-[8.1rem] sm:w-[20rem] ${
             catchOnLeft ? "sm:left-7 sm:right-auto" : "sm:left-auto sm:right-7"
           }`}
         >
@@ -202,20 +208,26 @@ export function AtmosphericShell({
       )}
 
       {focusPanelSlot && !catchOpen && (
-        <div className="pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
+        <div className="hud-chrome pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 max-h-[min(58vh,480px)] overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem]">
           {focusPanelSlot}
         </div>
       )}
 
       {inspectorSlot && (
-        <div className="absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
+        <div className="hud-chrome absolute left-3 right-3 top-[4.7rem] z-30 sm:bottom-[7.7rem] sm:left-auto sm:right-7 sm:top-auto">
           {inspectorSlot}
         </div>
       )}
 
       {dockSlot && (
-        <div className="absolute inset-x-0 bottom-3 z-30 flex justify-center px-2 sm:bottom-4">
+        <div className="hud-chrome absolute inset-x-0 bottom-3 z-30 flex justify-center px-2 sm:bottom-4">
           {dockSlot}
+        </div>
+      )}
+
+      {followSlot && (
+        <div className="absolute left-1/2 top-[9.7rem] z-40 -translate-x-1/2 sm:top-[9.15rem]">
+          {followSlot}
         </div>
       )}
 

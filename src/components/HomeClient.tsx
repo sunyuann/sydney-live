@@ -21,6 +21,7 @@ import { CoastPanel } from "@/components/coast/CoastPanel";
 import { RoadsPanel } from "@/components/roads/RoadsPanel";
 import { CityServicesPanel } from "@/components/city/CityServicesPanel";
 import { VesselCard } from "@/components/vessels/VesselCard";
+import { FollowPill } from "@/components/hud/FollowPill";
 import { FocusOverlayDeck } from "@/components/overlays/FocusOverlayDeck";
 import { HubBoard } from "@/components/transit/HubBoard";
 import type { UvSnapshot } from "@/lib/uv/getUv";
@@ -73,6 +74,34 @@ import {
 import { setCorridorLinesVisible } from "@/lib/cesium/corridorVisibility";
 import { refreshCityMood, setMoodPreviewAt } from "@/lib/cityMood";
 import { setWeatherMoodEnabled } from "@/lib/sceneFlags";
+import {
+  followTargetFromFlight,
+  followTargetFromShip,
+  followTargetFromVehicle,
+  isFollowStale,
+  nextFollowMisses,
+  resolveFollowFix,
+  sameFollowTarget,
+  shouldCancelFollow,
+  type FollowTarget,
+} from "@/lib/followCamera";
+import { inferYssyRunways } from "@/lib/flights/runways";
+import {
+  latestRadarIndex,
+  nextRadarIndex,
+  radarAutoPlayAllowed,
+  RADAR_PLAY_MS,
+} from "@/lib/radar/playback";
+import {
+  AMBIENT_DWELL_MS,
+  ambientChromeHidden,
+  ambientDriftAllowed,
+  nextAmbientPreset,
+} from "@/lib/ambient";
+import { displayRouteName } from "@/lib/transit/labels";
+import { prefersReducedMotion } from "@/lib/motion/interpolate";
+import { motionStore } from "@/lib/motion/store";
+import { usePageVisibility } from "@/hooks/usePageVisibility";
 
 const CesiumSydney = dynamic(
   () => import("@/components/cesium/CesiumSydney").then((m) => m.CesiumSydney),
@@ -177,14 +206,28 @@ export function HomeClient() {
   const [selectedBeach, setSelectedBeach] = useState<BeachSite | null>(null);
   const [coastShips, setCoastShips] = useState(true);
   const [radarOn, setRadarOn] = useState(false);
+  const [radarFrameIndex, setRadarFrameIndex] = useState(-1);
+  const [radarPlaying, setRadarPlaying] = useState(false);
   const [cityHubs, setCityHubs] = useState(false);
   const [selectedHub, setSelectedHub] = useState<TransitHub | null>(null);
   const [prefetchReady, setPrefetchReady] = useState(false);
+  const [followTarget, setFollowTarget] = useState<FollowTarget | null>(null);
+  const followMisses = useRef(0);
+  const [ambient, setAmbient] = useState(false);
+  const [ambientIdle, setAmbientIdle] = useState(false);
+  const [ambientPaused, setAmbientPaused] = useState(false);
+  const lastInteractAt = useRef(0);
+  const pageVisible = usePageVisibility();
 
   const feed = useTransitFeed(true);
   const weatherFeed = useWeatherFeed(true);
   const sunsetFeed = useSunsetFeed(true);
-  const flightsFeed = useFlightsFeed(layers.flights);
+  const flightsFeed = useFlightsFeed(
+    layers.flights ||
+      followTarget?.kind === "flight" ||
+      cameraPreset?.id === "airport" ||
+      focusView === "sky",
+  );
   const marineFeed = useMarineFeed(true);
   const skyFeed = useJsonFeed<SkyForecast>(
     "/api/sky",
@@ -228,7 +271,7 @@ export function HomeClient() {
   );
   const vesselFeed = useJsonFeed<VesselSnapshot>(
     "/api/vessels",
-    focusView === "coast" || layers.ships,
+    focusView === "coast" || layers.ships || followTarget?.kind === "ship",
     8_000,
   );
   const alertsFeed = useJsonFeed<AlertsSnapshot>(
@@ -340,6 +383,15 @@ export function HomeClient() {
         ? (skyFeed.data?.sunrise.score ?? null)
         : (skyFeed.data?.sunset.score ?? null)
       : (sunsetFeed.sunset?.score ?? null);
+  const runwayInference = useMemo(
+    () =>
+      inferYssyRunways(
+        flightsFeed.aircraft,
+        weatherFeed.weather?.windDirDeg ?? null,
+        weatherFeed.weather?.windKmh ?? null,
+      ),
+    [flightsFeed.aircraft, weatherFeed.weather],
+  );
   const headerSkyLabel =
     focusView === "sky" && skyFeed.data
       ? `${skyFeed.data.nextEvent.tomorrow ? "Tomorrow " : ""}${skyFeed.data.nextEvent.label}`
@@ -358,22 +410,23 @@ export function HomeClient() {
   };
 
   useEffect(() => {
-    if (!map || !cameraPreset) return;
+    if (!map || !cameraPreset || followTarget) return;
     map.easeTo({
       center: cameraPreset.center,
       zoom: cameraPreset.zoom,
       pitch: cameraPreset.pitch,
       bearing: cameraPreset.bearing,
-      duration: 1800,
+      duration: ambient ? 4200 : 1800,
       essential: true,
     });
-  }, [map, cameraPreset]);
+  }, [map, cameraPreset, followTarget, ambient]);
 
   useEffect(() => {
     if (!map || !selectedVehicle) {
       flownVehicleId.current = null;
       return;
     }
+    if (followTarget) return;
     if (flownVehicleId.current === selectedVehicle.id) return;
     flownVehicleId.current = selectedVehicle.id;
     map.easeTo({
@@ -383,7 +436,7 @@ export function HomeClient() {
       duration: 1400,
       essential: true,
     });
-  }, [map, selectedVehicle]);
+  }, [map, selectedVehicle, followTarget]);
 
   const onShowAllLayers = useCallback(() => {
     setSunsetManual(true);
@@ -443,10 +496,157 @@ export function HomeClient() {
       }
       setViewHint(null);
       setCesiumFailed(null);
+      if (followTarget && shouldCancelFollow({ reason: "view" })) {
+        setFollowTarget(null);
+      }
       setManualView(next);
     },
-    [caps.cesiumIonToken],
+    [caps.cesiumIonToken, followTarget],
   );
+
+  const stopFollow = useCallback(() => {
+    setFollowTarget(null);
+    followMisses.current = 0;
+  }, []);
+
+  const toggleFollow = useCallback((next: FollowTarget) => {
+    setFollowTarget((current) => (sameFollowTarget(current, next) ? null : next));
+  }, []);
+
+  const onCameraPreset = useCallback(
+    (preset: CameraPreset) => {
+      if (followTarget && shouldCancelFollow({ reason: "preset" })) stopFollow();
+      setAmbientPaused(true);
+      setCameraPreset(preset);
+    },
+    [followTarget, stopFollow],
+  );
+
+  const radarFrames = radarFeed.data?.frames ?? [];
+  const radarSafeIndex =
+    radarFrames.length === 0
+      ? 0
+      : radarFrameIndex < 0
+        ? latestRadarIndex(radarFrames.length)
+        : Math.min(radarFrames.length - 1, Math.max(0, radarFrameIndex));
+
+  useEffect(() => {
+    if (
+      !radarAutoPlayAllowed({
+        playing: radarPlaying,
+        reducedMotion: prefersReducedMotion(),
+        hidden: !pageVisible,
+      })
+    ) {
+      return;
+    }
+    const frames = radarFeed.data?.frames ?? [];
+    if (frames.length < 2) return;
+    const id = window.setInterval(() => {
+      setRadarFrameIndex((index) =>
+        nextRadarIndex(
+          index < 0 ? latestRadarIndex(frames.length) : index,
+          frames.length,
+        ),
+      );
+    }, RADAR_PLAY_MS);
+    return () => window.clearInterval(id);
+  }, [radarPlaying, radarOn, radarFeed.data, pageVisible]);
+
+  useEffect(() => {
+    if (!followTarget) {
+      followMisses.current = 0;
+      return;
+    }
+    const id = window.setInterval(() => {
+      const vehicles = motionStore.vehicles.length
+        ? motionStore.vehicles
+        : feed.vehicles;
+      const aircraft = motionStore.aircraft.length
+        ? motionStore.aircraft
+        : flightsFeed.aircraft;
+      const ships = motionStore.ships.length ? motionStore.ships : harbourShips;
+      const fix = resolveFollowFix(followTarget, vehicles, aircraft, ships);
+      followMisses.current = nextFollowMisses(Boolean(fix), followMisses.current);
+      if (isFollowStale(Boolean(fix), followMisses.current)) {
+        if (shouldCancelFollow({ reason: "stale" })) stopFollow();
+      }
+    }, 400);
+    return () => window.clearInterval(id);
+  }, [followTarget, feed.vehicles, flightsFeed.aircraft, harbourShips, stopFollow]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (followTarget && shouldCancelFollow({ reason: "escape" })) {
+        stopFollow();
+      }
+      if (ambient) {
+        setAmbient(false);
+        setAmbientIdle(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [followTarget, ambient, stopFollow]);
+
+  useEffect(() => {
+    if (!ambient) return;
+    lastInteractAt.current = Date.now();
+    const wake = () => {
+      lastInteractAt.current = Date.now();
+      setAmbientIdle(false);
+    };
+    const pauseDrift = () => {
+      wake();
+      setAmbientPaused(true);
+    };
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", pauseDrift);
+    window.addEventListener("touchstart", pauseDrift);
+    window.addEventListener("wheel", pauseDrift, { passive: true });
+    const id = window.setInterval(() => {
+      if (!pageVisible) return;
+      setAmbientIdle(
+        ambientChromeHidden({
+          ambient: true,
+          idleMs: Date.now() - lastInteractAt.current,
+          hiddenTab: !pageVisible,
+        }),
+      );
+    }, 400);
+    return () => {
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", pauseDrift);
+      window.removeEventListener("touchstart", pauseDrift);
+      window.removeEventListener("wheel", pauseDrift);
+      window.clearInterval(id);
+    };
+  }, [ambient, pageVisible]);
+
+  useEffect(() => {
+    if (
+      !ambientDriftAllowed({
+        ambient,
+        reducedMotion: prefersReducedMotion(),
+        hiddenTab: !pageVisible,
+        paused: ambientPaused,
+        following: Boolean(followTarget),
+      })
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setCameraPreset((current) => nextAmbientPreset(current?.id ?? null));
+    }, AMBIENT_DWELL_MS);
+    return () => window.clearInterval(id);
+  }, [ambient, ambientPaused, followTarget, pageVisible]);
+
+  useEffect(() => {
+    if (!ambient || !ambientPaused) return;
+    const id = window.setTimeout(() => setAmbientPaused(false), AMBIENT_DWELL_MS);
+    return () => window.clearTimeout(id);
+  }, [ambient, ambientPaused]);
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-[var(--bg-deep)]">
@@ -483,6 +683,10 @@ export function HomeClient() {
           linesVisible={layers.lines}
           radarOn={focusView === "sky" && radarOn}
           radar={radarFeed.data}
+          radarFrameIndex={radarSafeIndex}
+          followTarget={followTarget}
+          onFollowCancel={stopFollow}
+          runwayFlow={runwayInference.flow}
           hubsVisible={hubsVisible}
           sharks={
             focusView === "coast" && sharkFeed.data?.render
@@ -520,6 +724,11 @@ export function HomeClient() {
             onReady={setMap}
             radarOn={focusView === "sky" && radarOn}
             radar={radarFeed.data}
+            radarFrameIndex={radarSafeIndex}
+            followTarget={followTarget}
+            followActive={Boolean(followTarget)}
+            onFollowCancel={stopFollow}
+            ships={harbourShips}
           />
           <TransitDeck
             map={map}
@@ -557,6 +766,8 @@ export function HomeClient() {
               setSelectedFlight(a);
               if (a) setSelectedVehicle(null);
             }}
+            runwayFlow={runwayInference.flow}
+            airportFocus={cameraPreset?.id === "airport"}
           />
           {skySpotsVisible && (
             <SpotsMapLayer
@@ -598,6 +809,10 @@ export function HomeClient() {
         }}
         catchEventLabel={focusView === "sky" && skyEvent === "sunrise" ? "Sunrise" : "Sunset"}
         catchOnLeft={focusView === "sky"}
+        ambientIdle={ambientIdle}
+        followSlot={
+          <FollowPill target={followTarget} onStop={stopFollow} />
+        }
         focusView={focusView}
         focusSlot={
           <FocusViewSwitcher value={focusView} onChange={setFocusView} />
@@ -613,9 +828,28 @@ export function HomeClient() {
               uv={uvFeed.data}
               radar={radarFeed.data}
               radarOn={radarOn}
-              onToggleRadar={() => setRadarOn((on) => !on)}
+              onToggleRadar={() => {
+                setRadarOn((on) => {
+                  const next = !on;
+                  if (!next) {
+                    setRadarPlaying(false);
+                    setRadarFrameIndex(-1);
+                  } else {
+                    setRadarFrameIndex(-1);
+                  }
+                  return next;
+                });
+              }}
               radarIn3d={showCesium}
               onSwitchTo2d={() => onViewChange("2d")}
+              radarFrameIndex={radarSafeIndex}
+              radarPlaying={radarPlaying}
+              onToggleRadarPlay={() => setRadarPlaying((on) => !on)}
+              onRadarScrub={(index) => {
+                setRadarPlaying(false);
+                setRadarFrameIndex(index);
+              }}
+              runway={runwayInference}
             />
           ) : focusView === "roads" ? (
             <RoadsPanel
@@ -660,7 +894,8 @@ export function HomeClient() {
         cameraSlot={
           <CameraBar
             activeId={cameraPreset?.id ?? null}
-            onSelect={setCameraPreset}
+            onSelect={onCameraPreset}
+            runway={cameraPreset?.id === "airport" ? runwayInference : null}
           />
         }
         viewSlot={
@@ -668,6 +903,13 @@ export function HomeClient() {
             view={showCesium ? "3d" : "2d"}
             cesiumReady={Boolean(caps.cesiumIonToken)}
             onChange={onViewChange}
+            ambient={ambient}
+            onToggleAmbient={() => {
+              setAmbient((on) => !on);
+              setAmbientIdle(false);
+              setAmbientPaused(false);
+              lastInteractAt.current = Date.now();
+            }}
           />
         }
         inspectorSlot={
@@ -679,7 +921,15 @@ export function HomeClient() {
               onClose={() => setSelectedHub(null)}
             />
           ) : selectedShip ? (
-            <VesselCard vessel={selectedShip} onClose={() => setSelectedShip(null)} />
+            <VesselCard
+              vessel={selectedShip}
+              following={followTarget?.kind === "ship" && followTarget.id === String(selectedShip.mmsi)}
+              onFollow={() => toggleFollow(followTargetFromShip(selectedShip))}
+              onClose={() => {
+                setSelectedShip(null);
+                if (followTarget?.kind === "ship") stopFollow();
+              }}
+            />
           ) : (
           <InspectorCard
             vehicle={selectedVehicle}
@@ -693,6 +943,25 @@ export function HomeClient() {
                     : "Demo"
                 : vehicleFeedLabel(selectedVehicle, feed)
             }
+            following={
+              Boolean(
+                (selectedFlight &&
+                  followTarget?.kind === "flight" &&
+                  followTarget.id === selectedFlight.id) ||
+                  (selectedVehicle &&
+                    followTarget?.kind === "vehicle" &&
+                    followTarget.id === selectedVehicle.id),
+              )
+            }
+            onFollow={() => {
+              if (selectedFlight) toggleFollow(followTargetFromFlight(selectedFlight));
+              else if (selectedVehicle) {
+                toggleFollow({
+                  ...followTargetFromVehicle(selectedVehicle),
+                  label: displayRouteName(selectedVehicle.route, selectedVehicle.mode),
+                });
+              }
+            }}
             onClose={() => {
               setSelectedVehicle(null);
               setSelectedFlight(null);
@@ -734,11 +1003,43 @@ export function HomeClient() {
           />
         }
       />
-      <VehicleTooltip vehicle={hover.vehicle} x={hover.x} y={hover.y} />
+      <VehicleTooltip
+        vehicle={hover.vehicle}
+        x={hover.x}
+        y={hover.y}
+        following={
+          Boolean(
+            hover.vehicle &&
+              followTarget?.kind === "vehicle" &&
+              followTarget.id === hover.vehicle.id,
+          )
+        }
+        onFollow={
+          hover.vehicle
+            ? () =>
+                toggleFollow({
+                  ...followTargetFromVehicle(hover.vehicle!),
+                  label: displayRouteName(hover.vehicle!.route, hover.vehicle!.mode),
+                })
+            : undefined
+        }
+      />
       <FlightTooltip
         aircraft={flightHover.aircraft}
         x={flightHover.x}
         y={flightHover.y}
+        following={
+          Boolean(
+            flightHover.aircraft &&
+              followTarget?.kind === "flight" &&
+              followTarget.id === flightHover.aircraft.id,
+          )
+        }
+        onFollow={
+          flightHover.aircraft
+            ? () => toggleFollow(followTargetFromFlight(flightHover.aircraft!))
+            : undefined
+        }
       />
     </main>
   );

@@ -22,6 +22,14 @@ import {
 import { applySunLighting } from "@/lib/sunLighting";
 import { applyMapAtmosphere } from "@/lib/mapAtmosphere";
 import { rainviewerTileUrl, type RadarSnapshot } from "@/lib/radar/select";
+import { radarFrameAt } from "@/lib/radar/playback";
+import {
+  resolveFollowFix,
+  shouldCancelFollow,
+  type FollowTarget,
+} from "@/lib/followCamera";
+import { motionStore } from "@/lib/motion/store";
+import type { HarbourVessel } from "@/lib/vessels";
 
 function applyMoodToMap(map: MapLibreMapType, mood: CityMood): void {
   applySunLighting(map, mood);
@@ -33,6 +41,11 @@ interface SydneyMapProps {
   onReady?: (map: MapLibreMapType | null) => void;
   radarOn?: boolean;
   radar?: RadarSnapshot | null;
+  radarFrameIndex?: number;
+  followTarget?: FollowTarget | null;
+  followActive?: boolean;
+  onFollowCancel?: () => void;
+  ships?: HarbourVessel[];
 }
 
 export function SydneyMap({
@@ -40,9 +53,24 @@ export function SydneyMap({
   onReady,
   radarOn = false,
   radar = null,
+  radarFrameIndex = 0,
+  followTarget = null,
+  followActive = false,
+  onFollowCancel,
+  ships = [],
 }: SydneyMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMapType | null>(null);
+  const followActiveRef = useRef(followActive);
+  const followTargetRef = useRef(followTarget);
+  const shipsRef = useRef(ships);
+  const onFollowCancelRef = useRef(onFollowCancel);
+  useEffect(() => {
+    followActiveRef.current = followActive;
+    followTargetRef.current = followTarget;
+    shipsRef.current = ships;
+    onFollowCancelRef.current = onFollowCancel;
+  });
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -104,16 +132,34 @@ export function SydneyMap({
       idleTimer = window.setTimeout(() => {
         userActive = false;
         const tick = () => {
-          if (!mapRef.current || userActive) return;
+          if (!mapRef.current || userActive || followActiveRef.current) return;
           mapRef.current.setBearing(mapRef.current.getBearing() + 0.012);
           driftFrame = requestAnimationFrame(tick);
         };
         driftFrame = requestAnimationFrame(tick);
       }, 20000);
     };
+    const cancelFollowIfUser = (reason: "drag" | "zoom", originalEvent?: unknown) => {
+      if (!followActiveRef.current) return;
+      if (
+        shouldCancelFollow({
+          reason,
+          userInitiated: Boolean(originalEvent),
+        })
+      ) {
+        onFollowCancelRef.current?.();
+      }
+    };
     map.on("mousedown", stopDrift);
     map.on("wheel", stopDrift);
     map.on("touchstart", stopDrift);
+    map.on("dragstart", (event) => {
+      stopDrift();
+      cancelFollowIfUser("drag", event.originalEvent);
+    });
+    map.on("zoomstart", (event) => {
+      cancelFollowIfUser("zoom", event.originalEvent);
+    });
     stopDrift();
 
     map.on("load", () => {
@@ -140,19 +186,28 @@ export function SydneyMap({
     if (!map) return;
     const sourceId = "rainviewer-radar";
     const layerId = "rainviewer-radar-layer";
+    const frame = radar ? radarFrameAt(radar.frames, radarFrameIndex) ?? radar.latest : null;
     const clear = () => {
       if (map.getLayer(layerId)) map.removeLayer(layerId);
       if (map.getSource(sourceId)) map.removeSource(sourceId);
     };
-    if (!radarOn || !radar?.latest) {
+    if (!radarOn || !radar || !frame) {
       if (map.isStyleLoaded()) clear();
       return;
     }
+    const tiles = [rainviewerTileUrl(radar.host, frame.path)];
     const apply = () => {
+      const source = map.getSource(sourceId) as
+        | { setTiles?: (next: string[]) => void }
+        | undefined;
+      if (source?.setTiles && map.getLayer(layerId)) {
+        source.setTiles(tiles);
+        return;
+      }
       clear();
       map.addSource(sourceId, {
         type: "raster",
-        tiles: [rainviewerTileUrl(radar.host, radar.latest!.path)],
+        tiles,
         tileSize: 256,
         maxzoom: radar.maxZoom,
         attribution: radar.attribution,
@@ -167,13 +222,43 @@ export function SydneyMap({
     if (map.isStyleLoaded()) apply();
     else map.once("load", apply);
     return () => {
+      if (radarOn) return;
       try {
         clear();
       } catch {
         /* map may already be gone */
       }
     };
-  }, [radarOn, radar, onReady]);
+  }, [radarOn, radar, radarFrameIndex, onReady]);
+
+  useEffect(() => {
+    if (!followActive) return;
+    let raf = 0;
+    const tick = () => {
+      const map = mapRef.current;
+      const target = followTargetRef.current;
+      const fix = target
+        ? resolveFollowFix(
+            target,
+            motionStore.vehicles,
+            motionStore.aircraft,
+            motionStore.ships.length ? motionStore.ships : shipsRef.current,
+          )
+        : null;
+      if (map && fix && followActiveRef.current) {
+        const center = map.getCenter();
+        map.jumpTo({
+          center: [
+            center.lng + (fix.lng - center.lng) * 0.12,
+            center.lat + (fix.lat - center.lat) * 0.12,
+          ],
+        });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [followActive]);
 
   return (
     <div

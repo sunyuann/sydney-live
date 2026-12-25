@@ -5,11 +5,14 @@ import { cleanDestination, displayRouteName } from "@/lib/transit/labels";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { Aircraft } from "@/lib/flights";
 import { flightPhase, verticalTrend } from "@/lib/flights";
+import { FollowButton } from "@/components/hud/FollowButton";
 
 interface InspectorCardProps {
   vehicle: GlideVehicle | null;
   aircraft: Aircraft | null;
   feedLabel: string;
+  following?: boolean;
+  onFollow?: () => void;
   onClose: () => void;
 }
 
@@ -17,6 +20,8 @@ export function InspectorCard({
   vehicle,
   aircraft,
   feedLabel,
+  following = false,
+  onFollow,
   onClose,
 }: InspectorCardProps) {
   if (!vehicle && !aircraft) return null;
@@ -64,6 +69,9 @@ export function InspectorCard({
             </dd>
           </div>
         </dl>
+        <div className="inspector-actions">
+          {onFollow && <FollowButton active={following} onToggle={onFollow} />}
+        </div>
         <p className="inspector-status">{feedLabel}</p>
       </div>
     );
@@ -128,6 +136,11 @@ export function InspectorCard({
           </div>
         )}
       </dl>
+      {onFollow && (
+        <div className="inspector-actions">
+          <FollowButton active={following} onToggle={onFollow} />
+        </div>
+      )}
     </div>
   );
 }

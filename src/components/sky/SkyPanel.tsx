@@ -6,7 +6,10 @@ import type { TimePreviewState } from "@/lib/timePreview";
 import { skyPreviewMinutes } from "@/lib/sky";
 import type { UvSnapshot } from "@/lib/uv/getUv";
 import type { RadarSnapshot } from "@/lib/radar/select";
+import type { RunwayInference } from "@/lib/flights/runways";
 import { UvReadout } from "./UvReadout";
+import { RadarPlaybackBar } from "./RadarPlaybackBar";
+import { RunwayReadout } from "@/components/hud/RunwayReadout";
 import { FeedDegraded } from "@/components/FeedDegraded";
 
 interface SkyPanelProps {
@@ -21,6 +24,11 @@ interface SkyPanelProps {
   onToggleRadar?: () => void;
   radarIn3d?: boolean;
   onSwitchTo2d?: () => void;
+  radarFrameIndex?: number;
+  radarPlaying?: boolean;
+  onToggleRadarPlay?: () => void;
+  onRadarScrub?: (index: number) => void;
+  runway?: RunwayInference | null;
 }
 
 function gradeTone(grade: string): string {
@@ -42,6 +50,11 @@ export function SkyPanel({
   onToggleRadar,
   radarIn3d = false,
   onSwitchTo2d,
+  radarFrameIndex = 0,
+  radarPlaying = false,
+  onToggleRadarPlay,
+  onRadarScrub,
+  runway = null,
 }: SkyPanelProps) {
   const windows = sky?.featuredSunset ?? sky?.today;
   const chips = [
@@ -89,6 +102,15 @@ export function SkyPanel({
             {radarIn3d ? " · draped over 3D" : ""}
           </p>
         )}
+        {radarOn && radar?.frames.length && onToggleRadarPlay && onRadarScrub && (
+          <RadarPlaybackBar
+            frames={radar.frames}
+            index={radarFrameIndex}
+            playing={radarPlaying}
+            onTogglePlay={onToggleRadarPlay}
+            onScrub={onRadarScrub}
+          />
+        )}
         {radarOn && radarIn3d && onSwitchTo2d && (
           <button
             type="button"
@@ -97,6 +119,11 @@ export function SkyPanel({
           >
             Switch to 2D
           </button>
+        )}
+        {runway && (
+          <div className="mt-2">
+            <RunwayReadout inference={runway} compact />
+          </div>
         )}
       </div>
 

@@ -55,6 +55,21 @@ import {
   tilesCoveringBbox,
   type RadarSnapshot,
 } from "@/lib/radar/select";
+import { nextRadarPreloadIndex, radarFrameAt } from "@/lib/radar/playback";
+import {
+  chaseCameraPose,
+  dampChasePose,
+  followDampAlpha,
+  resolveFollowFix,
+  shouldCancelFollow,
+  type ChaseCameraPose,
+  type FollowTarget,
+} from "@/lib/followCamera";
+import {
+  dashedRunwayPath,
+  runwayPathsForFlow,
+  type RunwayFlow,
+} from "@/lib/flights/runways";
 import { SYDNEY_BBOX } from "@/lib/sydney";
 import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
 import type { SharkDetection } from "@/lib/sharks/getSharks";
@@ -95,10 +110,14 @@ interface CesiumSydneyProps {
   onSelectBeach?: (beach: BeachSite | null) => void;
   radarOn?: boolean;
   radar?: RadarSnapshot | null;
+  radarFrameIndex?: number;
   hubs?: TransitHub[];
   hubsVisible?: boolean;
   sharks?: SharkDetection[];
   onSelectHub?: (hub: TransitHub | null) => void;
+  followTarget?: FollowTarget | null;
+  onFollowCancel?: () => void;
+  runwayFlow?: RunwayFlow;
 }
 
 type CesiumNS = typeof import("cesium");
@@ -152,10 +171,14 @@ export function CesiumSydney({
   onSelectBeach,
   radarOn = false,
   radar = null,
+  radarFrameIndex = 0,
   hubs = SYDNEY_HUBS,
   hubsVisible = false,
   sharks = [],
   onSelectHub,
+  followTarget = null,
+  onFollowCancel,
+  runwayFlow = "unknown",
 }: CesiumSydneyProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -204,6 +227,13 @@ export function CesiumSydney({
   const radarLayerRef = useRef<import("cesium").ImageryLayer | null>(null);
   const radarCreditRef = useRef<import("cesium").Credit | null>(null);
   const radarPrimitivesRef = useRef<import("cesium").Primitive[]>([]);
+  const radarImageCacheRef = useRef(
+    new Map<string, { tile: { z: number; x: number; y: number }; img: HTMLImageElement }[]>(),
+  );
+  const followTargetRef = useRef(followTarget);
+  const followCancelRef = useRef(onFollowCancel);
+  const followPoseRef = useRef<ChaseCameraPose | null>(null);
+  const runwayFlowRef = useRef(runwayFlow);
 
   setCorridorLinesVisible(linesVisible);
 
@@ -238,6 +268,9 @@ export function CesiumSydney({
     selectBeachRef.current = onSelectBeach;
     selectHubRef.current = onSelectHub;
     linesVisibleRef.current = linesVisible;
+    followTargetRef.current = followTarget;
+    followCancelRef.current = onFollowCancel;
+    runwayFlowRef.current = runwayFlow;
   });
 
   useEffect(() => {
@@ -267,13 +300,91 @@ export function CesiumSydney({
     } else {
       radarLayerRef.current = null;
     }
-    clearRadarPrimitives();
-    clearRadarCredit();
 
-    if (!radarOn || !radar?.latest) {
+    const frame = radar ? radarFrameAt(radar.frames, radarFrameIndex) ?? radar.latest : null;
+    if (!radarOn || !radar || !frame) {
+      clearRadarPrimitives();
+      clearRadarCredit();
       if (viewer.scene.globe) viewer.scene.globe.show = false;
+      radarImageCacheRef.current.clear();
       return;
     }
+
+    const loadFrameImages = (path: string) => {
+      const cached = radarImageCacheRef.current.get(path);
+      if (cached?.length) return Promise.resolve(cached);
+      const tiles = tilesCoveringBbox(SYDNEY_BBOX, radar.maxZoom);
+      return Promise.all(
+        tiles.map(
+          (tile) =>
+            new Promise<{ tile: { z: number; x: number; y: number }; img: HTMLImageElement } | null>(
+              (resolve) => {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve({ tile, img });
+                img.onerror = () => resolve(null);
+                img.src = rainviewerTileImageUrl(
+                  radar.host,
+                  path,
+                  tile.z,
+                  tile.x,
+                  tile.y,
+                );
+              },
+            ),
+        ),
+      ).then((images) => {
+        const ready = images.filter(
+          (item): item is { tile: { z: number; x: number; y: number }; img: HTMLImageElement } =>
+            Boolean(item),
+        );
+        if (ready.length) radarImageCacheRef.current.set(path, ready);
+        return ready;
+      });
+    };
+
+    const paintPrimitives = (
+      images: { tile: { z: number; x: number; y: number }; img: HTMLImageElement }[],
+    ) => {
+      if (cancelled || viewer.isDestroyed()) return;
+      const next: import("cesium").Primitive[] = [];
+      for (const { tile, img } of images) {
+        const bounds = tileBounds(tile.z, tile.x, tile.y);
+        const primitive = new Cesium.Primitive({
+          asynchronous: false,
+          geometryInstances: new Cesium.GeometryInstance({
+            geometry: new Cesium.RectangleGeometry({
+              rectangle: Cesium.Rectangle.fromDegrees(
+                bounds.west,
+                bounds.south,
+                bounds.east,
+                bounds.north,
+              ),
+              height: sydneyEllipsoidHeight(380),
+              granularity: Cesium.Math.toRadians(0.05),
+              vertexFormat:
+                Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
+            }),
+          }),
+          appearance: new Cesium.MaterialAppearance({
+            material: Cesium.Material.fromType("Image", {
+              image: img,
+              color: Cesium.Color.WHITE.withAlpha(0.30),
+            }),
+            translucent: true,
+            closed: false,
+          }),
+        });
+        viewer.scene.primitives.add(primitive);
+        next.push(primitive);
+      }
+      const previous = radarPrimitivesRef.current;
+      radarPrimitivesRef.current = next;
+      for (const prim of previous) {
+        viewer.scene.primitives.remove(prim);
+      }
+      viewer.scene.requestRender();
+    };
 
     if (viewer.imageryLayers && viewer.scene.globe) {
       viewer.scene.globe.show = true;
@@ -281,7 +392,7 @@ export function CesiumSydney({
       viewer.scene.globe.translucency.enabled = true;
       viewer.scene.globe.translucency.frontFaceAlpha = 0.15;
       const provider = new Cesium.UrlTemplateImageryProvider({
-        url: rainviewerTileUrl(radar.host, radar.latest.path),
+        url: rainviewerTileUrl(radar.host, frame.path),
         maximumLevel: radar.maxZoom,
         credit: radar.attribution,
       });
@@ -289,57 +400,22 @@ export function CesiumSydney({
       layer.alpha = 0.38;
       radarLayerRef.current = layer;
     } else {
-      const tiles = tilesCoveringBbox(SYDNEY_BBOX, radar.maxZoom);
-      for (const tile of tiles) {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          if (cancelled || viewer.isDestroyed()) return;
-          const bounds = tileBounds(tile.z, tile.x, tile.y);
-          const primitive = new Cesium.Primitive({
-            asynchronous: false,
-            geometryInstances: new Cesium.GeometryInstance({
-              geometry: new Cesium.RectangleGeometry({
-                rectangle: Cesium.Rectangle.fromDegrees(
-                  bounds.west,
-                  bounds.south,
-                  bounds.east,
-                  bounds.north,
-                ),
-                height: sydneyEllipsoidHeight(380),
-                granularity: Cesium.Math.toRadians(0.05),
-                vertexFormat:
-                  Cesium.MaterialAppearance.MaterialSupport.TEXTURED.vertexFormat,
-              }),
-            }),
-            appearance: new Cesium.MaterialAppearance({
-              material: Cesium.Material.fromType("Image", {
-                image: img,
-                color: Cesium.Color.WHITE.withAlpha(0.30),
-              }),
-              translucent: true,
-              closed: false,
-            }),
-          });
-          viewer.scene.primitives.add(primitive);
-          radarPrimitivesRef.current.push(primitive);
-          viewer.scene.requestRender();
-        };
-        img.onerror = () => {
-          /* leave absent on transient tile failure */
-        };
-        img.src = rainviewerTileImageUrl(
-          radar.host,
-          radar.latest.path,
-          tile.z,
-          tile.x,
-          tile.y,
+      void loadFrameImages(frame.path).then((images) => {
+        if (cancelled || viewer.isDestroyed() || !images.length) return;
+        paintPrimitives(images);
+        const preloadIndex = nextRadarPreloadIndex(
+          radarFrameIndex,
+          radar.frames.length,
         );
-      }
+        const preload = preloadIndex != null ? radar.frames[preloadIndex] : null;
+        if (preload) void loadFrameImages(preload.path);
+      });
     }
-    const credit = new Cesium.Credit(radar.attribution, true);
-    viewer.creditDisplay.addStaticCredit(credit);
-    radarCreditRef.current = credit;
+    if (!radarCreditRef.current) {
+      const credit = new Cesium.Credit(radar.attribution, true);
+      viewer.creditDisplay.addStaticCredit(credit);
+      radarCreditRef.current = credit;
+    }
     return () => {
       cancelled = true;
       if (viewer.isDestroyed()) return;
@@ -347,10 +423,27 @@ export function CesiumSydney({
         viewer.imageryLayers.remove(radarLayerRef.current, true);
         radarLayerRef.current = null;
       }
-      clearRadarPrimitives();
-      clearRadarCredit();
     };
-  }, [radarOn, radar, viewerReady]);
+  }, [radarOn, radar, radarFrameIndex, viewerReady]);
+
+  useEffect(() => {
+    return () => {
+      const viewer = viewerRef.current;
+      if (!viewer || viewer.isDestroyed()) {
+        radarPrimitivesRef.current = [];
+        radarCreditRef.current = null;
+        return;
+      }
+      for (const prim of radarPrimitivesRef.current) {
+        viewer.scene.primitives.remove(prim);
+      }
+      radarPrimitivesRef.current = [];
+      if (radarCreditRef.current) {
+        viewer.creditDisplay.removeStaticCredit(radarCreditRef.current);
+        radarCreditRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -1064,6 +1157,7 @@ export function CesiumSydney({
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
     if (!viewer || viewer.isDestroyed() || !Cesium || !cameraPreset) return;
+    if (followTargetRef.current) return;
     wakesRef.current.clear();
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(
@@ -1089,6 +1183,7 @@ export function CesiumSydney({
       flownVehicleId.current = null;
       return;
     }
+    if (followTargetRef.current) return;
     if (flownVehicleId.current === selectedVehicleId) return;
     const vehicle = vehiclesRef.current.find((item) => item.id === selectedVehicleId);
     if (!vehicle) return;
@@ -1107,6 +1202,77 @@ export function CesiumSydney({
       duration: 1.5,
     });
   }, [selectedVehicleId]);
+
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    const Cesium = cesiumRef.current;
+    if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium) return;
+    if (!followTarget) {
+      followPoseRef.current = null;
+      return;
+    }
+    viewer.camera.cancelFlight();
+    let raf = 0;
+    let last = performance.now();
+    const canvas = viewer.scene.canvas;
+    const cancelFromUser = (reason: "drag" | "zoom") => {
+      if (
+        shouldCancelFollow({
+          reason,
+          userInitiated: true,
+        })
+      ) {
+        followCancelRef.current?.();
+      }
+    };
+    const onPointer = () => cancelFromUser("drag");
+    const onWheel = () => cancelFromUser("zoom");
+    canvas.addEventListener("pointerdown", onPointer);
+    canvas.addEventListener("wheel", onWheel, { passive: true });
+    canvas.addEventListener("touchstart", onPointer, { passive: true });
+
+    const tick = (now: number) => {
+      const target = followTargetRef.current;
+      if (!target || viewer.isDestroyed()) return;
+      const liveVehicles = motionStore.vehicles.length
+        ? motionStore.vehicles
+        : vehiclesRef.current;
+      const liveAircraft = motionStore.aircraft.length
+        ? motionStore.aircraft
+        : aircraftRef.current;
+      const liveShips = motionStore.ships.length
+        ? motionStore.ships
+        : shipsRef.current;
+      const fix = resolveFollowFix(target, liveVehicles, liveAircraft, liveShips);
+      if (fix) {
+        const desired = chaseCameraPose(fix, target.kind);
+        const current = followPoseRef.current ?? desired;
+        const next = dampChasePose(
+          current,
+          desired,
+          followDampAlpha(target.kind, now - last),
+        );
+        followPoseRef.current = next;
+        viewer.camera.setView({
+          destination: Cesium.Cartesian3.fromDegrees(next.lng, next.lat, next.height),
+          orientation: {
+            heading: Cesium.Math.toRadians(next.headingDeg),
+            pitch: Cesium.Math.toRadians(next.pitchDeg),
+            roll: 0,
+          },
+        });
+      }
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener("pointerdown", onPointer);
+      canvas.removeEventListener("wheel", onWheel);
+      canvas.removeEventListener("touchstart", onPointer);
+    };
+  }, [followTarget, viewerReady]);
 
   useEffect(() => {
     const viewer = viewerRef.current;
@@ -1283,7 +1449,13 @@ export function CesiumSydney({
         [
           ...strokes,
           ...(flightsVisibleRef.current && nearAirport
-            ? runwayHudStrokes(SYD_RUNWAYS)
+            ? runwayHudStrokes(
+                cameraPresetRef.current?.id === "airport"
+                  ? runwayPathsForFlow(runwayFlowRef.current).flatMap((path) =>
+                      dashedRunwayPath(path),
+                    )
+                  : SYD_RUNWAYS,
+              )
             : []),
         ],
         wakes,
