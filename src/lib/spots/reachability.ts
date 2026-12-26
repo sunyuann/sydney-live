@@ -7,9 +7,11 @@ import {
   roughTravelMinutes,
   type CatchOrigin,
 } from "./origin";
+import type { ParsedTrip } from "./tripPlanner";
 import type {
   ReachVerdict,
   SpotReachability,
+  SpotRoutingSource,
   SunsetSpot,
 } from "./types";
 
@@ -28,6 +30,8 @@ export interface ReachContext {
   eventKind?: "sunrise" | "sunset";
   eventAt?: string | null;
   eventTomorrow?: boolean;
+  /** Live TfNSW journeys keyed by spot id, used when origin is the user's GPS. */
+  trips?: Record<string, ParsedTrip | null | undefined> | null;
 }
 
 function sumLegs(spot: SunsetSpot): {
@@ -83,6 +87,7 @@ function summaryFor(
   eventAt: string | null | undefined,
   eventTomorrow: boolean,
   msToEvent: number | null,
+  routingSource: SpotRoutingSource,
 ): string {
   const travel = formatDurationMinutes(totalMinutes);
   const colour = eventKind === "sunrise" ? "sunrise" : "sunset";
@@ -98,9 +103,12 @@ function summaryFor(
       : null;
   const when =
     clock && until ? `${day} at ${clock} (${until})` : clock ? `${day} at ${clock}` : day;
-  const trip = fromUser
-    ? `~${travel} rough trip from ${originName}`
-    : `~${travel} trip from ${originName}`;
+  const trip =
+    routingSource === "tfnsw"
+      ? `${travel} live TfNSW trip from ${originName}`
+      : fromUser
+        ? `~${travel} rough trip from ${originName}`
+        : `~${travel} trip from ${originName}`;
   switch (verdict) {
     case "golden":
       return `${when} · ${trip} · makes golden hour.`;
@@ -119,14 +127,24 @@ export function reachabilityForSpot(
 ): SpotReachability {
   const origin = ctx.origin ?? DEFAULT_CATCH_ORIGIN;
   const fromUser = origin.source === "user";
-  const { total, walk, pt } = sumLegs(spot);
+  const liveTrip = fromUser ? ctx.trips?.[spot.id] ?? null : null;
+  const curated = sumLegs(spot);
   const pad = networkPaddingMinutes(ctx.networkHealth);
   const distanceKm = fromUser
     ? haversineKm(origin, { lat: spot.lat, lng: spot.lng })
     : null;
-  const totalMinutes = fromUser
-    ? roughTravelMinutes(distanceKm ?? 0)
-    : total + pad;
+  const routingSource: SpotRoutingSource = liveTrip
+    ? "tfnsw"
+    : fromUser
+      ? "estimate"
+      : "curated";
+  const walk = liveTrip ? liveTrip.walkMinutes : curated.walk;
+  const pt = liveTrip ? liveTrip.ptMinutes : curated.pt;
+  const totalMinutes = liveTrip
+    ? liveTrip.durationMinutes
+    : fromUser
+      ? roughTravelMinutes(distanceKm ?? 0)
+      : curated.total + pad;
 
   const goldenMins =
     ctx.msToGoldenHour != null ? ctx.msToGoldenHour / 60_000 : null;
@@ -155,9 +173,13 @@ export function reachabilityForSpot(
     totalMinutes,
     walkMinutes: walk,
     ptMinutes: pt,
-    bufferMinutes: fromUser ? 0 : spot.bufferMinutes + pad,
+    bufferMinutes: liveTrip || fromUser ? 0 : spot.bufferMinutes + pad,
     distanceKm: distanceKm != null ? Math.round(distanceKm * 10) / 10 : null,
-    roughEstimate: fromUser,
+    roughEstimate: routingSource === "estimate",
+    routingSource,
+    modesSummary: liveTrip?.modesSummary ?? null,
+    arrivalAt: liveTrip?.arrivalAt ?? null,
+    liveLegs: liveTrip?.legs,
     slackGoldenMinutes:
       slackGolden != null ? Math.round(slackGolden) : null,
     slackSunsetMinutes:
@@ -172,6 +194,7 @@ export function reachabilityForSpot(
       ctx.eventAt,
       Boolean(ctx.eventTomorrow),
       ctx.msToSunset,
+      routingSource,
     ),
     source: ctx.source ?? "demo",
   };

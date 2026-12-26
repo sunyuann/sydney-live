@@ -26,6 +26,7 @@ interface SkyScrubberProps {
   onToggleLoop: () => void;
   onCycleSpeed: () => void;
   onBackToLive: () => void;
+  onClose?: () => void;
 }
 
 const MARKS = [
@@ -47,6 +48,7 @@ export function SkyScrubber({
   onToggleLoop,
   onCycleSpeed,
   onBackToLive,
+  onClose,
 }: SkyScrubberProps) {
   const shown = live ? sydneyMinutesNow() : minutes;
   const at = live ? new Date() : sydneyDateAtMinutes(shown);
@@ -101,6 +103,16 @@ export function SkyScrubber({
               onClick={onBackToLive}
             >
               Back to Live
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              className="transit-chip transit-chip-off"
+              aria-label="Close sky timelapse"
+              onClick={onClose}
+            >
+              Close
             </button>
           )}
         </div>

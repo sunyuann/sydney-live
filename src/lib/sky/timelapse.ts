@@ -45,9 +45,11 @@ export function advanceTimelapse(opts: {
 export function timelapseAutoPlayAllowed(opts: {
   playing: boolean;
   hidden: boolean;
-  skyView: boolean;
+  skyView?: boolean;
+  scrubberVisible?: boolean;
 }): boolean {
-  return opts.playing && !opts.hidden && opts.skyView;
+  const visible = opts.scrubberVisible ?? opts.skyView ?? false;
+  return opts.playing && !opts.hidden && visible;
 }
 
 export function nextTimelapseSpeed(speed: TimelapseSpeed): TimelapseSpeed {

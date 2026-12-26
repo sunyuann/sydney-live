@@ -70,6 +70,8 @@ interface AtmosphericShellProps {
   onCatchOpenChange?: (open: boolean) => void;
   hideFocusPanel?: boolean;
   skyScrubberSlot?: ReactNode;
+  timelapseSlot?: ReactNode;
+  ambientHint?: string | null;
   simulatedLabel?: string | null;
   onBackToLive?: () => void;
 }
@@ -96,6 +98,8 @@ export function AtmosphericShell({
   onCatchOpenChange,
   hideFocusPanel = false,
   skyScrubberSlot,
+  timelapseSlot,
+  ambientHint = null,
   simulatedLabel = null,
   onBackToLive,
 }: AtmosphericShellProps) {
@@ -191,7 +195,7 @@ export function AtmosphericShell({
               </span>
               {telemetry?.goldenLabel && (
                 <span
-                  className={`telemetry-extra ${
+                  className={`telemetry-golden ${
                     telemetry.goldenMuted ? "telemetry-muted" : ""
                   }`}
                 >
@@ -265,6 +269,18 @@ export function AtmosphericShell({
         </div>
       )}
 
+      {timelapseSlot && !skyScrubberSlot && (
+        <div className="hud-chrome hud-timelapse-chip absolute z-30">
+          {timelapseSlot}
+        </div>
+      )}
+
+      {ambientHint && (
+        <p className="ambient-hint pointer-events-none absolute left-1/2 z-40 max-w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
+          {ambientHint}
+        </p>
+      )}
+
       {simulatedLabel && !skyScrubberSlot && (
         <div className="hud-chrome hud-simulated-float absolute z-30">
           <button
@@ -279,7 +295,7 @@ export function AtmosphericShell({
       )}
 
       {dockSlot && (
-        <div className="hud-chrome absolute inset-x-0 bottom-3 z-30 flex justify-center px-2 sm:bottom-4">
+        <div className="hud-chrome hud-dock-slot absolute inset-x-0 bottom-3 z-30 flex justify-center px-2 sm:bottom-4">
           {dockSlot}
         </div>
       )}
@@ -295,7 +311,7 @@ export function AtmosphericShell({
       )}
 
       {viewHint && (
-        <p className="pointer-events-none absolute bottom-[4.8rem] left-1/2 z-40 max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
+        <p className="hud-view-hint pointer-events-none absolute bottom-[4.8rem] left-1/2 z-40 max-w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full border border-[rgba(232,211,176,0.22)] bg-[rgba(16,14,12,0.88)] px-3 py-1.5 text-center font-[family-name:var(--font-body)] text-[0.68rem] leading-snug text-[#e8d3b0] backdrop-blur-md">
           {viewHint}
         </p>
       )}

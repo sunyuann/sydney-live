@@ -9,6 +9,7 @@ import type {
 import { rankSpots } from "@/lib/spots";
 import type { NetworkHealth } from "@/lib/cityMood";
 import type { CatchOrigin } from "@/lib/spots/origin";
+import type { ParsedTrip, SpotTripsPayload } from "@/lib/spots/tripPlanner";
 
 export interface SpotsFeedState {
   spots: SunsetSpot[];
@@ -16,6 +17,7 @@ export interface SpotsFeedState {
   byId: Map<string, SpotReachability>;
   origin: SpotsPayload["origin"] | null;
   loading: boolean;
+  tripsLoading: boolean;
   error: string | null;
   source: "demo" | "live" | null;
   selectedId: string | null;
@@ -53,6 +55,8 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [trips, setTrips] = useState<Record<string, ParsedTrip | null> | null>(null);
+  const [tripsLoading, setTripsLoading] = useState(false);
   const [forceCatch] = useState<"make" | "miss" | null>(() => {
     if (typeof window === "undefined") return null;
     const v = new URLSearchParams(window.location.search).get("forceCatch");
@@ -98,6 +102,40 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
     };
   }, [enabled, load]);
 
+  useEffect(() => {
+    if (!enabled || origin?.source !== "user") return;
+    let cancelled = false;
+    const lat = origin.lat;
+    const lng = origin.lng;
+    const loadTrips = async () => {
+      setTripsLoading(true);
+      try {
+        const res = await fetch(
+          `/api/spots/trips?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) throw new Error(`Trips HTTP ${res.status}`);
+        const data = (await res.json()) as SpotTripsPayload;
+        if (cancelled) return;
+        const next: Record<string, ParsedTrip | null> = {};
+        for (const row of data.trips ?? []) {
+          next[row.spotId] = row.source === "tfnsw" ? row.trip : null;
+        }
+        setTrips(next);
+      } catch {
+        if (!cancelled) setTrips(null);
+      } finally {
+        if (!cancelled) setTripsLoading(false);
+      }
+    };
+    const kick = window.setTimeout(() => void loadTrips(), 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(kick);
+    };
+  }, [enabled, origin?.source, origin?.lat, origin?.lng]);
+
+  const liveTrips = origin?.source === "user" ? trips : null;
   const reachability = useMemo(() => {
     if (!payload) return [];
     // Re-rank as countdowns tick so verdicts stay honest.
@@ -111,8 +149,9 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
       eventAt,
       eventTomorrow,
       force: forceCatch,
+      trips: liveTrips,
     });
-  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch, origin, eventKind, eventAt, eventTomorrow]);
+  }, [payload, msToGoldenHour, msToSunset, networkHealth, forceCatch, origin, eventKind, eventAt, eventTomorrow, liveTrips]);
 
   const byId = useMemo(() => {
     const m = new Map<string, SpotReachability>();
@@ -137,7 +176,8 @@ export function useSpotsFeed(options: UseSpotsFeedOptions = {}): SpotsFeedState 
     reachability,
     byId,
     origin: payload?.origin ?? null,
-    loading,
+    loading: loading || tripsLoading,
+    tripsLoading,
     error,
     source: payload?.source ?? null,
     selectedId,

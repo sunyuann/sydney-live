@@ -653,8 +653,8 @@ export function CesiumSydney({
           (click: { position: import("cesium").Cartesian2 }) => {
             const picked = viewer.scene.pick(click.position);
             const id = picked?.id?.id as string | undefined;
-            if (id?.startsWith("spot:")) {
-              selectRef.current(id.slice(5));
+            if (id?.startsWith("spot:") || id?.startsWith("spotlabel:") || id?.startsWith("spothalo:")) {
+              selectRef.current(id.slice(id.indexOf(":") + 1));
               return;
             }
             const vehicleKey = id?.startsWith("veh:")
@@ -744,8 +744,8 @@ export function CesiumSydney({
                 duration: pose.duration,
               });
             };
-            if (id?.startsWith("spot:")) {
-              const spot = spotsRef.current.find((item) => item.id === id.slice(5));
+            if (id?.startsWith("spot:") || id?.startsWith("spotlabel:") || id?.startsWith("spothalo:")) {
+              const spot = spotsRef.current.find((item) => item.id === id.slice(id.indexOf(":") + 1));
               if (spot) {
                 selectRef.current(spot.id);
                 zoom({
@@ -1056,17 +1056,77 @@ export function CesiumSydney({
     if (spotsVisible) {
       for (const spot of spots) {
         const selected = spot.id === selectedSpotId;
+        const color = verdictColor(reachability.get(spot.id)?.verdict);
         upsertPoint(
           `spot:${spot.id}`,
           spot.lng,
           spot.lat,
           spotEllipsoidM(),
-          selected ? 8 : 6,
-          verdictColor(reachability.get(spot.id)?.verdict),
-          "#fff8ee",
+          selected ? 13 : 9,
+          color,
+          selected ? "#ffe2b0" : "#fff8ee",
           1,
           true,
         );
+        upsertPoint(
+          `spothalo:${spot.id}`,
+          spot.lng,
+          spot.lat,
+          spotEllipsoidM() - 0.4,
+          selected ? 22 : 15,
+          selected ? "#ffb060" : color,
+          "none",
+          selected ? 0.34 : 0.2,
+          true,
+        );
+        const labelId = `spotlabel:${spot.id}`;
+        wanted.add(labelId);
+        const labelPos = Cesium.Cartesian3.fromDegrees(
+          spot.lng,
+          spot.lat,
+          spotEllipsoidM() + 16,
+        );
+        const existingLabel = viewer.entities.getById(labelId);
+        const labelText = spot.name;
+        if (existingLabel?.label) {
+          existingLabel.position = new Cesium.ConstantPositionProperty(labelPos);
+          existingLabel.label.text = new Cesium.ConstantProperty(labelText);
+          existingLabel.label.fillColor = new Cesium.ConstantProperty(
+            Cesium.Color.fromCssColorString(selected ? "#ffe2b0" : "#f4efe6"),
+          );
+          existingLabel.label.font = new Cesium.ConstantProperty(
+            selected
+              ? "13px IBM Plex Mono, monospace"
+              : "11px IBM Plex Mono, monospace",
+          );
+          existingLabel.label.showBackground = new Cesium.ConstantProperty(selected);
+          existingLabel.label.disableDepthTestDistance = new Cesium.ConstantProperty(
+            Number.POSITIVE_INFINITY,
+          );
+        } else {
+          if (existingLabel) viewer.entities.remove(existingLabel);
+          viewer.entities.add({
+            id: labelId,
+            position: labelPos,
+            label: {
+              text: labelText,
+              font: selected
+                ? "13px IBM Plex Mono, monospace"
+                : "11px IBM Plex Mono, monospace",
+              fillColor: Cesium.Color.fromCssColorString(
+                selected ? "#ffe2b0" : "#f4efe6",
+              ),
+              outlineColor: Cesium.Color.fromCssColorString("#14100c"),
+              outlineWidth: 3,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              pixelOffset: new Cesium.Cartesian2(0, -18),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              showBackground: selected,
+              backgroundColor: Cesium.Color.fromCssColorString("rgba(28, 18, 10, 0.78)"),
+              backgroundPadding: new Cesium.Cartesian2(7, 4),
+            },
+          });
+        }
       }
     }
 
@@ -1362,6 +1422,7 @@ export function CesiumSydney({
       return;
     }
     if (followTargetRef.current) return;
+    if (zoomRequest) return;
     wakesRef.current.clear();
     const pose = cesiumPoseForPreset(cameraPreset);
     viewer.camera.flyTo({
@@ -1377,7 +1438,7 @@ export function CesiumSydney({
       },
       duration: 1.8,
     });
-  }, [cameraPreset, viewerReady]);
+  }, [cameraPreset, viewerReady, zoomRequest]);
 
 
   useEffect(() => {

@@ -4,6 +4,7 @@ export type {
   SpotLeg,
   SunsetSpot,
   SpotReachability,
+  SpotRoutingSource,
   SpotsPayload,
 } from "./types";
 export { SUNSET_SPOTS, CATCH_ORIGIN } from "./catalog";
@@ -18,3 +19,8 @@ export {
 export type { CatchOrigin } from "./origin";
 export { catchKindForView, resolveCatchTarget } from "./catchEvent";
 export type { CatchTarget } from "./catchEvent";
+export {
+  parseTripPlannerResponse,
+  planTripsFromOrigin,
+} from "./tripPlanner";
+export type { ParsedTrip, SpotTripResult, SpotTripsPayload } from "./tripPlanner";

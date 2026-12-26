@@ -36,10 +36,17 @@ export function haversineKm(
   return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-/** Straight-line stand-in — labelled as a rough estimate, not a routed journey. */
+/**
+ * Crow-flies stand-in with a Sydney detour factor for harbour crossings and
+ * the road/transit grid. Always labelled as a rough estimate in the UI.
+ */
+export const ROUGH_DETOUR_FACTOR = 1.58;
+export const ROUGH_EFFECTIVE_KMH = 16;
+
 export function roughTravelMinutes(distanceKm: number): number {
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) return 8;
-  return Math.max(8, Math.round((distanceKm / 22) * 60 + 6));
+  const routedKm = distanceKm * ROUGH_DETOUR_FACTOR;
+  return Math.max(8, Math.round((routedKm / ROUGH_EFFECTIVE_KMH) * 60 + 7));
 }
 
 export function googleMapsDirectionsUrl(input: {

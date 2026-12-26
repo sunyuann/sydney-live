@@ -3,6 +3,14 @@ import { CAMERA_PRESETS, type CameraPreset } from "@/lib/cameraPresets";
 export const AMBIENT_IDLE_MS = 4000;
 export const AMBIENT_DWELL_MS = 18_000;
 export const AMBIENT_FLY_MS = 4200;
+export const AMBIENT_HINT_MS = 5600;
+
+export const AMBIENT_TOOLTIP =
+  "Auto-tours 5 Sydney views and hides panels after 4s idle. Esc to exit.";
+export const AMBIENT_TOOLTIP_ON =
+  "Ambient tour on · auto-flies 5 Sydney views and hides panels after 4s idle. Esc to exit.";
+export const AMBIENT_HINT =
+  "Ambient tour on · auto-flies views & hides HUD after 4s idle · Esc to exit";
 
 export const AMBIENT_PRESET_IDS = [
   "harbour",

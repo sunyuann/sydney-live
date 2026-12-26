@@ -1,5 +1,7 @@
 "use client";
 
+import { AMBIENT_TOOLTIP, AMBIENT_TOOLTIP_ON } from "@/lib/ambient";
+
 interface AmbientToggleProps {
   active: boolean;
   onToggle: () => void;
@@ -11,12 +13,8 @@ export function AmbientToggle({ active, onToggle }: AmbientToggleProps) {
       type="button"
       className={`ambient-toggle ${active ? "ambient-toggle-on" : ""}`}
       aria-pressed={active}
-      aria-label={
-        active
-          ? "Exit ambient mode. Press Escape to leave."
-          : "Enter ambient mode. Press Escape to leave."
-      }
-      title={active ? "Ambient on · Esc to exit" : "Ambient · Esc to exit"}
+      aria-label={active ? AMBIENT_TOOLTIP_ON : AMBIENT_TOOLTIP}
+      title={active ? AMBIENT_TOOLTIP_ON : AMBIENT_TOOLTIP}
       onClick={onToggle}
     >
       <span className="ambient-toggle-mark" aria-hidden>
