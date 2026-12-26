@@ -9,6 +9,8 @@ export interface TooltipPlaceInput {
   viewportHeight: number;
   /** Left edge of a right-hand overlay to avoid, if present. */
   avoidLeft?: number | null;
+  /** Top edge of a bottom overlay to avoid, if present. */
+  avoidBottom?: number | null;
   margin?: number;
   offsetX?: number;
   offsetY?: number;
@@ -56,7 +58,11 @@ export function placeMapTooltip(input: TooltipPlaceInput): TooltipPlace {
   left = Math.min(Math.max(left, minLeft), maxLeft);
 
   let top = input.y - offsetY;
-  const maxTop = Math.max(margin, input.viewportHeight - margin - tipHeight);
+  const avoidTop =
+    input.avoidBottom != null && Number.isFinite(input.avoidBottom)
+      ? input.avoidBottom - margin
+      : input.viewportHeight - margin;
+  const maxTop = Math.max(margin, Math.min(input.viewportHeight - margin, avoidTop) - tipHeight);
   top = Math.min(Math.max(top, margin), maxTop);
 
   return { left, top, flipped };

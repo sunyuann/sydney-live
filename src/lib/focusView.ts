@@ -10,7 +10,10 @@ export const FOCUS_VIEWS: { id: FocusView; label: string }[] = [
 
 export function readFocusParam(): FocusView | null {
   if (typeof window === "undefined") return null;
-  const value = new URLSearchParams(window.location.search).get("focus");
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("view");
+  const focus = params.get("focus");
+  const value = view ?? focus;
   if (
     value === "live" ||
     value === "sky" ||
@@ -19,6 +22,15 @@ export function readFocusParam(): FocusView | null {
     value === "city"
   ) {
     return value;
+  }
+  if (
+    focus === "live" ||
+    focus === "sky" ||
+    focus === "roads" ||
+    focus === "coast" ||
+    focus === "city"
+  ) {
+    return focus;
   }
   return null;
 }

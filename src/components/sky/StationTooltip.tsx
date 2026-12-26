@@ -21,6 +21,10 @@ export function StationTooltip({
     const tip = tipRef.current;
     const width = tip?.offsetWidth ?? 280;
     const height = tip?.offsetHeight ?? 28;
+    const scrubber = document.querySelector(".sky-scrubber");
+    const avoidBottom = scrubber
+      ? scrubber.getBoundingClientRect().top
+      : null;
     const next = placeMapTooltip({
       x,
       y,
@@ -29,6 +33,7 @@ export function StationTooltip({
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
       avoidLeft: focusPanelAvoidLeft(window.innerWidth),
+      avoidBottom,
     });
     setPlace({ left: next.left, top: next.top });
   }, [station, x, y]);

@@ -2,6 +2,7 @@ import type { CloudLayers } from "@/lib/sunset/types";
 import { demoCloudLayers } from "@/lib/sunset/demo";
 import { featuredSkyDays, nextSkyEvent, todayAndTomorrowWindows } from "./windows";
 import { scoreSkyEvent } from "./score";
+import { demoHourlyProfile } from "./scrubber";
 import type { SkyAtmosphere, SkyForecast } from "./types";
 
 export function demoSkyAtmosphere(): SkyAtmosphere {
@@ -25,6 +26,7 @@ export function buildDemoSky(at = new Date()): SkyForecast {
     nextEvent: nextSkyEvent(at),
     featuredSunrise: featured.sunrise,
     featuredSunset: featured.sunset,
+    hourly: demoHourlyProfile(clouds, atmosphere),
     reason: "Sky feed unavailable — showing computed sun windows with a demo cloud profile.",
   };
 }

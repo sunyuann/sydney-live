@@ -14,6 +14,9 @@ import { FeedDegraded } from "@/components/FeedDegraded";
 import type { StationsSnapshot } from "@/lib/stations/getStations";
 import { BomStationsReadout } from "./BomStationsReadout";
 import { gradeToneClass, SCORE_CLOUD_TOOLTIP } from "@/lib/sky/grade";
+import { CopyViewLink } from "@/components/hud/CopyViewLink";
+import { formatScrubbedSkyScore, skyReadoutAt } from "@/lib/sky/scrubber";
+import { sydneyMinutesNow } from "@/lib/timePreview";
 
 interface SkyPanelProps {
   sky: SkyForecast | null;
@@ -22,6 +25,7 @@ interface SkyPanelProps {
   timePreview: TimePreviewState;
   onPreview: (next: TimePreviewState) => void;
   uv?: UvSnapshot | null;
+  uvLoading?: boolean;
   radar?: RadarSnapshot | null;
   radarOn?: boolean;
   onToggleRadar?: () => void;
@@ -33,6 +37,7 @@ interface SkyPanelProps {
   onRadarScrub?: (index: number) => void;
   runway?: RunwayInference | null;
   stations?: StationsSnapshot | null;
+  viewHref?: string;
 }
 
 function gradeTone(grade: string): string {
@@ -46,6 +51,7 @@ export function SkyPanel({
   timePreview,
   onPreview,
   uv = null,
+  uvLoading = false,
   radar = null,
   radarOn = false,
   onToggleRadar,
@@ -57,7 +63,12 @@ export function SkyPanel({
   onRadarScrub,
   runway = null,
   stations = null,
+  viewHref,
 }: SkyPanelProps) {
+  const previewMinutes =
+    timePreview.mode === "live" ? sydneyMinutesNow() : timePreview.minutes;
+  const previewReadout =
+    timePreview.mode === "preview" ? skyReadoutAt(sky, previewMinutes) : null;
   const windows = sky?.featuredSunset ?? sky?.today;
   const chips = [
     ["Now", null],
@@ -83,6 +94,7 @@ export function SkyPanel({
               Radar
             </button>
           )}
+          {viewHref && <CopyViewLink href={viewHref} compact />}
           <span className="font-[family-name:var(--font-mono)] text-[0.62rem] uppercase tracking-wider text-[var(--text-muted)]">
             {loading && !sky ? "…" : sky?.source === "live" ? "Open-Meteo" : "Windows only"}
           </span>
@@ -95,7 +107,7 @@ export function SkyPanel({
         </p>
       )}
       <div className="mt-2">
-        <UvReadout uv={uv} />
+        <UvReadout uv={uv} loading={uvLoading} />
         {radarOn && (
           <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.56rem] text-[var(--text-muted)]">
             {radar?.source === "live"
@@ -192,6 +204,18 @@ export function SkyPanel({
             <span>Vis {(sky.atmosphere.visibilityM / 1000).toFixed(1)} km</span>
             <span>Humidity {sky.atmosphere.humidity}%</span>
           </div>
+          {previewReadout && (
+            <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
+              Preview cloud {previewReadout.cloudCover}%
+              {previewReadout.score != null
+                ? ` · ${formatScrubbedSkyScore(
+                    previewMinutes,
+                    previewReadout.score,
+                    previewReadout.grade,
+                  )}`
+                : ""}
+            </p>
+          )}
           {windows && (
             <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.58rem] leading-relaxed text-[var(--text-muted)]">
               <span title="Civil dawn — the sky starts to brighten before sunrise.">

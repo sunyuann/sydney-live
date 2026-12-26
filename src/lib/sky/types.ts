@@ -42,6 +42,18 @@ export interface SkyEvent {
   tomorrow: boolean;
 }
 
+export interface SkyHourSample {
+  /** Minutes from Sydney midnight, 0–1439. */
+  minutes: number;
+  cloudCover: number;
+  cloudLow: number;
+  cloudMid: number;
+  cloudHigh: number;
+  humidity: number;
+  visibilityM: number;
+  precipitationMm: number;
+}
+
 export interface SkyForecast {
   source: "live" | "unavailable";
   updatedAt: number;
@@ -54,5 +66,7 @@ export interface SkyForecast {
   nextEvent: SkyEvent;
   featuredSunrise: SkyWindows;
   featuredSunset: SkyWindows;
+  /** Today's hourly Open-Meteo samples, used by the 24h Sky scrubber. */
+  hourly?: SkyHourSample[];
   reason?: string;
 }

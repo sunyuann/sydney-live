@@ -13,6 +13,7 @@ Stage 8: **live Sydney integrations** — ARPANSA UV, TfNSW delays/departures, F
 Stage 9A: follow camera, radar playback, YSSY runway flow, ambient mode.  
 Stage 9B: **AEMO NSW1 grid pulse** and **BoM station wind/gusts**.  
 Stage 10A: **clearer Catch timing, unified sky scores, inspect-only clicks, map key, opt-in location**.  
+Stage 10B: **24h Sky scrubber, simulated timelapse, and shareable view URLs**.  
 Stage 9A: **follow camera, radar playback, inferred YSSY runway flow, and ambient mode**.
 
 ## Run locally
@@ -106,6 +107,7 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Feed pills: **Live** / **Demo fallback** / **Needs key**
 - 10 west-facing Catch spots with fly-to
 - QA: `?forceCatch=make|miss`, `?spot=<spot-id>`, `?forceSunset=epic|poor|clear`, `?forceWeather=rain|cloud|clear`, `?view=2d|3d`, `?focus=live|sky|roads|coast|city`
+- Shareable views: `?view=sky`, `?view=city&cam=bondi`, `?kiosk=1`, `?key=1`, `?mode=2d|3d`
 
 ## Stage 7 features
 
@@ -141,6 +143,13 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Single-click inspects; **Zoom to** or double-click moves the camera
 - Collapsed **Key** legend per view; Catch can use your location after an explicit click
 - Live readouts clamp noisy zeros, label PM2.5, and use a 24-hour Sydney clock
+
+## Stage 10B features
+
+- Sky view: 24-hour scrubber in Sydney local time, with sun phase, cloud cover, and sunrise/sunset score
+- Play / Pause timelapse across the day, with Loop and a compact speed toggle
+- Simulated sky is labelled `Simulated · HH:MM AEDT` with one-tap **Back to Live**; live traffic stays live
+- Shareable URLs: `?view=sky`, `?cam=harbour`, `?kiosk=1`, `?key=1`, plus a tiny **Copy view link** control
 
 ## Stage 9A features
 

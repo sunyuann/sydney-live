@@ -1,6 +1,7 @@
 "use client";
 
 import { AmbientToggle } from "@/components/hud/AmbientToggle";
+import { CopyViewLink } from "@/components/hud/CopyViewLink";
 
 interface ViewToggleProps {
   view: "2d" | "3d";
@@ -8,6 +9,7 @@ interface ViewToggleProps {
   onChange: (view: "2d" | "3d") => void;
   ambient?: boolean;
   onToggleAmbient?: () => void;
+  viewHref?: string;
 }
 
 export function ViewToggle({
@@ -16,6 +18,7 @@ export function ViewToggle({
   onChange,
   ambient = false,
   onToggleAmbient,
+  viewHref,
 }: ViewToggleProps) {
   return (
     <div className="pointer-events-auto">
@@ -44,6 +47,7 @@ export function ViewToggle({
         {onToggleAmbient && (
           <AmbientToggle active={ambient} onToggle={onToggleAmbient} />
         )}
+        {viewHref && <CopyViewLink href={viewHref} compact />}
       </div>
     </div>
   );

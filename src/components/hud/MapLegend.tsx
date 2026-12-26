@@ -20,6 +20,8 @@ interface MapLegendProps {
   shipsOn?: boolean;
   hubsOn?: boolean;
   radarOn?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function Glyph({ src, wide = false }: { src: string; wide?: boolean }) {
@@ -59,17 +61,27 @@ export function MapLegend({
   shipsOn = false,
   hubsOn = false,
   radarOn = false,
+  open: openProp,
+  onOpenChange,
 }: MapLegendProps) {
-  const [open, setOpen] = useState(false);
+  const [openUncontrolled, setOpenUncontrolled] = useState(false);
+  const open = openProp ?? openUncontrolled;
+  const setOpen = (next: boolean | ((value: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(open) : next;
+    if (openProp == null) setOpenUncontrolled(value);
+    onOpenChange?.(value);
+  };
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      if (openProp == null) setOpenUncontrolled(false);
+      onOpenChange?.(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, openProp, onOpenChange]);
 
   return (
     <div className="map-legend pointer-events-auto">
