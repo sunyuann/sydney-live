@@ -1,6 +1,7 @@
 "use client";
 
 import type { HarbourVessel } from "@/lib/vessels";
+import { displayVesselName, vesselKindLabel } from "@/lib/display/publicLabels";
 import { FollowButton } from "@/components/hud/FollowButton";
 import { ZoomButton } from "@/components/hud/ZoomButton";
 
@@ -27,11 +28,7 @@ export function VesselCard({
         <div>
           <p className="inspector-kicker">Harbour ship</p>
           <p className="inspector-title">
-            {vessel.name?.trim()
-              ? vessel.name
-              : vessel.mmsi
-                ? `No name · MMSI ${vessel.mmsi}`
-                : "Unregistered"}
+            {displayVesselName(vessel)}
           </p>
         </div>
         <button type="button" className="inspector-close" onClick={onClose}>
@@ -41,25 +38,27 @@ export function VesselCard({
       <dl className="inspector-grid">
         <div>
           <dt>Type</dt>
-          <dd>{vessel.kind}</dd>
+          <dd>{vesselKindLabel(vessel.kind)}</dd>
         </div>
-        <div>
-          <dt>Speed</dt>
-          <dd title="Knots — nautical miles per hour">
-            {vessel.sogKn != null ? `${vessel.sogKn.toFixed(1)} knots` : "—"}
-          </dd>
-        </div>
-        <div>
-          <dt>Heading</dt>
-          <dd>{vessel.headingDeg != null ? `${Math.round(vessel.headingDeg)}°` : "—"}</dd>
-        </div>
+        {vessel.sogKn != null && (
+          <div>
+            <dt>Speed</dt>
+            <dd>{vessel.sogKn.toFixed(1)} knots</dd>
+          </div>
+        )}
+        {vessel.headingDeg != null && (
+          <div>
+            <dt>Heading</dt>
+            <dd>{Math.round(vessel.headingDeg)}°</dd>
+          </div>
+        )}
         <div>
           <dt>Seen</dt>
           <dd>{ageMin}m ago</dd>
         </div>
       </dl>
       {vessel.destination && (
-        <p className="inspector-status">Dest {vessel.destination}</p>
+        <p className="inspector-status">To {vessel.destination}</p>
       )}
       {(onFollow || onZoom) && (
         <div className="inspector-actions">

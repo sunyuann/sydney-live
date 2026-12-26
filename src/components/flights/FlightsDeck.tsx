@@ -10,6 +10,7 @@ import {
   TextLayer,
 } from "@deck.gl/layers";
 import type { Aircraft } from "@/lib/flights";
+import { displayCallsign } from "@/lib/display/publicLabels";
 import { SYD_RUNWAYS } from "@/lib/flights";
 import {
   dashedRunwayPath,
@@ -201,7 +202,7 @@ export function FlightsDeck({
         : data.filter((d) => d.id === selectedId || d.id === hoveredId),
       pickable: false,
       getPosition: (d) => [d.lng, d.lat],
-      getText: (d) => d.callsign,
+      getText: (d) => displayCallsign(d),
       getSize: 10,
       getColor: [244, 236, 220, 175],
       getPixelOffset: [0, -14],

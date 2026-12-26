@@ -75,7 +75,7 @@ export function CoastPanel({
           <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.62rem] leading-relaxed text-[var(--text-muted)]">
             {bondi
               ? `Bondi swell ${bondi.swellHeightM.toFixed(1)} m / ${bondi.swellPeriodS.toFixed(0)} s · ${Math.round(bondi.swellDirectionDeg)}°`
-              : "Marine —"}
+              : "Marine conditions unavailable"}
             {harbour
               ? ` · Harbour chop ${harbour.waveHeightM.toFixed(1)} m · ${harbour.seaTempC.toFixed(1)}°`
               : ""}
@@ -118,7 +118,9 @@ export function CoastPanel({
             </span>
           </p>
           <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-            Last sample {selectedBeach.sampledAt ? selectedBeach.sampledAt.slice(0, 10) : "—"}
+            {selectedBeach.sampledAt
+              ? `Last sample ${selectedBeach.sampledAt.slice(0, 10)}`
+              : "Sample date unavailable"}
           </p>
           <p className="mt-1 text-[0.7rem] leading-snug text-[var(--text-muted)]">
             {selectedBeach.guidance}

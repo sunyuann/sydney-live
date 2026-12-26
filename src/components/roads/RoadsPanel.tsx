@@ -97,7 +97,7 @@ export function RoadsPanel({
             </p>
           )}
           <p className="mt-1.5 font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
-            Refreshed {traffic ? formatRefreshClock(traffic.updatedAt) : "—"}
+            {traffic ? `Refreshed ${formatRefreshClock(traffic.updatedAt)}` : "Refresh time unavailable"}
           </p>
           {onZoomCamera && (
             <div className="inspector-actions">

@@ -81,7 +81,7 @@ export function CityServicesPanel({
           )}
           <span className="font-[family-name:var(--font-mono)] text-[0.58rem] text-[var(--text-muted)]">
             <span title="NSW Rural Fire Service incidents near Sydney">
-              {rfs ? `${rfs.nearSydney} bushfire` : "Bushfire —"}
+              {rfs ? `${rfs.nearSydney} bushfire` : "Bushfire unavailable"}
             </span>
           </span>
         </span>

@@ -3,6 +3,7 @@ import { coalesce } from "@/lib/serverCache";
 import { inSydneyBbox } from "@/lib/sydney";
 import { buildDemoSnapshot } from "./demoSimulator";
 import { applyTripUpdates, getDelaySnapshot } from "./delays";
+import { attachCachedStopNames } from "./stopLookup";
 import { enrichVehicleKinematics } from "./kinematics";
 import {
   fetchTfNswAlerts,
@@ -245,6 +246,7 @@ async function refreshLiveSnapshot(apiKey: string): Promise<TransitSnapshot> {
     if (delays.status === "live") {
       enriched = applyTripUpdates(enriched, delays.updates);
     }
+    enriched = attachCachedStopNames(enriched);
   } catch {
     /* keep vehicle positions even if trip updates hiccup */
   }
