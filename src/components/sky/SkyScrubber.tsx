@@ -4,6 +4,7 @@ import { formatMinutesHm, sydneyMinutesNow } from "@/lib/timePreview";
 import { sydneyZoneLabel } from "@/lib/nemTime";
 import type { SkyForecast } from "@/lib/sky";
 import {
+  formatScrubbedSkyScore,
   formatSimulatedStamp,
   skyPhaseLabel,
   skyReadoutAt,
@@ -144,10 +145,8 @@ export function SkyScrubber({
         Sun {elev}
         {" · "}
         Cloud {readout.cloudCover}%
-        {readout.event && readout.score != null
-          ? ` · ${readout.event === "sunrise" ? "Sunrise" : "Sunset"} ${readout.score}/100${
-              readout.grade ? ` · ${readout.grade}` : ""
-            }`
+        {readout.score != null
+          ? ` · ${formatScrubbedSkyScore(shown, readout.score, readout.grade)}`
           : ""}
       </p>
       {!live && (

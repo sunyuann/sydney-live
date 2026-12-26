@@ -15,7 +15,7 @@ import type { StationsSnapshot } from "@/lib/stations/getStations";
 import { BomStationsReadout } from "./BomStationsReadout";
 import { gradeToneClass, SCORE_CLOUD_TOOLTIP } from "@/lib/sky/grade";
 import { CopyViewLink } from "@/components/hud/CopyViewLink";
-import { skyReadoutAt } from "@/lib/sky/scrubber";
+import { formatScrubbedSkyScore, skyReadoutAt } from "@/lib/sky/scrubber";
 import { sydneyMinutesNow } from "@/lib/timePreview";
 
 interface SkyPanelProps {
@@ -207,10 +207,12 @@ export function SkyPanel({
           {previewReadout && (
             <p className="mt-2 font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
               Preview cloud {previewReadout.cloudCover}%
-              {previewReadout.event && previewReadout.score != null
-                ? ` · ${previewReadout.event === "sunrise" ? "Sunrise" : "Sunset"} ${previewReadout.score}/100${
-                    previewReadout.grade ? ` · ${previewReadout.grade}` : ""
-                  }`
+              {previewReadout.score != null
+                ? ` · ${formatScrubbedSkyScore(
+                    previewMinutes,
+                    previewReadout.score,
+                    previewReadout.grade,
+                  )}`
                 : ""}
             </p>
           )}

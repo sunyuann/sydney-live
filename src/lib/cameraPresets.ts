@@ -119,3 +119,10 @@ export const CAMERA_PRESETS: CameraPreset[] = [
 export function cameraPresetById(id: string): CameraPreset | undefined {
   return CAMERA_PRESETS.find((preset) => preset.id === id);
 }
+
+/** Cesium pose for a named preset, falling back to the Harbour hero. */
+export function cesiumPoseForPreset(
+  preset: CameraPreset | null | undefined,
+): CameraPreset["cesium"] {
+  return preset?.cesium ?? CAMERA_PRESETS[0]!.cesium;
+}

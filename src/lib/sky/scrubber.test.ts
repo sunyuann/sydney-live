@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { sydneyDateAtMinutes } from "../timePreview";
 import { skyWindowsFor } from "./windows";
 import {
+  formatScrubbedSkyScore,
   formatSimulatedStamp,
   interpolateHourly,
   skyPhaseLabel,
@@ -74,6 +75,7 @@ describe("24h sky scrubber helpers", () => {
       new Date("2026-12-24T00:00:00.000Z"),
     );
     assert.match(stamp, /^Simulated · 19:42 A(E)?DT$/);
+    assert.equal(formatScrubbedSkyScore(19 * 60 + 35, 96, "Epic"), "19:35 sky 96/100 · Epic");
   });
 
   it("reads cloud cover and a sunrise or sunset score at the scrubbed hour", () => {

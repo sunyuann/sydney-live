@@ -124,6 +124,18 @@ export function formatSimulatedStamp(
   return `Simulated · ${formatMinutesHm(minutes)} ${sydneyZoneLabel(at.getTime())}`;
 }
 
+/** Hour-specific sky score, distinct from the featured sunrise/sunset forecast. */
+export function formatScrubbedSkyScore(
+  minutes: number,
+  score: number,
+  grade?: string | null,
+): string {
+  const clock = formatMinutesHm(minutes);
+  return grade?.trim()
+    ? `${clock} sky ${Math.round(score)}/100 · ${grade.trim()}`
+    : `${clock} sky ${Math.round(score)}/100`;
+}
+
 export function formatLiveStamp(now = new Date()): string {
   return `Live · ${formatMinutesHm(sydneyMinutesNow(now))} ${sydneyZoneLabel(now.getTime())}`;
 }

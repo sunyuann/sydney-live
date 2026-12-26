@@ -41,13 +41,12 @@ import type { TrafficCamera, TrafficHazard } from "@/lib/traffic/types";
 import type { RfsIncident } from "@/lib/rfs/normalize";
 import type { StationObservation } from "@/lib/stations/parse";
 import type { HarbourVessel } from "@/lib/vessels";
-import type { CameraPreset } from "@/lib/cameraPresets";
+import { cesiumPoseForPreset, type CameraPreset } from "@/lib/cameraPresets";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { ModeVisibility, TransitMode } from "@/lib/transit/types";
 import type { Aircraft } from "@/lib/flights";
 import { SYD_RUNWAYS } from "@/lib/flights";
 import type { SpotReachability, SunsetSpot } from "@/lib/spots";
-import { SYDNEY } from "@/lib/sydney";
 import { motionStore } from "@/lib/motion/store";
 import {
   rainviewerTileImageUrl,
@@ -538,16 +537,16 @@ export function CesiumSydney({
         });
         tileset.customShader = gradeShader;
 
-        const hero = SYDNEY.cesiumHero;
+        const initialPose = cesiumPoseForPreset(cameraPresetRef.current);
         viewer.camera.setView({
           destination: Cesium.Cartesian3.fromDegrees(
-            hero.lng,
-            hero.lat,
-            hero.height,
+            initialPose.lng,
+            initialPose.lat,
+            initialPose.height,
           ),
           orientation: {
-            heading: Cesium.Math.toRadians(hero.headingDeg),
-            pitch: Cesium.Math.toRadians(hero.pitchDeg),
+            heading: Cesium.Math.toRadians(initialPose.headingDeg),
+            pitch: Cesium.Math.toRadians(initialPose.pitchDeg),
             roll: 0,
           },
         });
@@ -1359,23 +1358,26 @@ export function CesiumSydney({
   useEffect(() => {
     const viewer = viewerRef.current;
     const Cesium = cesiumRef.current;
-    if (!viewer || viewer.isDestroyed() || !Cesium || !cameraPreset) return;
+    if (!viewerReady || !viewer || viewer.isDestroyed() || !Cesium || !cameraPreset) {
+      return;
+    }
     if (followTargetRef.current) return;
     wakesRef.current.clear();
+    const pose = cesiumPoseForPreset(cameraPreset);
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(
-        cameraPreset.cesium.lng,
-        cameraPreset.cesium.lat,
-        cameraPreset.cesium.height,
+        pose.lng,
+        pose.lat,
+        pose.height,
       ),
       orientation: {
-        heading: Cesium.Math.toRadians(cameraPreset.cesium.headingDeg),
-        pitch: Cesium.Math.toRadians(cameraPreset.cesium.pitchDeg),
+        heading: Cesium.Math.toRadians(pose.headingDeg),
+        pitch: Cesium.Math.toRadians(pose.pitchDeg),
         roll: 0,
       },
       duration: 1.8,
     });
-  }, [cameraPreset]);
+  }, [cameraPreset, viewerReady]);
 
 
   useEffect(() => {
