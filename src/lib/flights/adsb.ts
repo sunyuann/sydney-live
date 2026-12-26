@@ -50,12 +50,14 @@ export async function fetchAdsbLol(): Promise<Aircraft[]> {
   for (const ac of data.ac ?? []) {
     if (ac.lat == null || ac.lon == null) continue;
     const { altitudeM: alt, onGround } = altitudeM(ac);
-    const callsign = (ac.flight ?? "").trim() || ac.r || ac.hex || "—";
+    const flight = (ac.flight ?? "").trim();
+    const registration = (ac.r ?? "").trim();
+    const callsign = flight || registration || "Flight";
     aircraft.push({
       id: ac.hex || `${ac.lat},${ac.lon}`,
       callsign,
-      type: (ac.t ?? "").trim() || "—",
-      registration: (ac.r ?? "").trim() || "—",
+      type: (ac.t ?? "").trim(),
+      registration,
       lng: ac.lon,
       lat: ac.lat,
       altitudeM: alt,

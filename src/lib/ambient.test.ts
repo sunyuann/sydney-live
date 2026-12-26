@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  AMBIENT_HINT,
   AMBIENT_IDLE_MS,
+  AMBIENT_TOOLTIP,
   ambientChromeHidden,
   ambientDriftAllowed,
   nextAmbientPreset,
@@ -12,6 +14,13 @@ describe("ambient / kiosk helpers", () => {
     assert.equal(nextAmbientPreset("harbour").id, "bridge");
     assert.equal(nextAmbientPreset("airport").id, "harbour");
     assert.equal(nextAmbientPreset(null).id, "harbour");
+  });
+
+  it("explains the ambient tour in tooltip and hint copy", () => {
+    assert.match(AMBIENT_TOOLTIP, /5 Sydney views/);
+    assert.match(AMBIENT_TOOLTIP, /4s idle/);
+    assert.match(AMBIENT_HINT, /Ambient tour on/);
+    assert.match(AMBIENT_HINT, /Esc to exit/);
   });
 
   it("hides chrome only after idle, and never auto-drifts with reduced motion", () => {

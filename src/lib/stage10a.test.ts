@@ -119,6 +119,7 @@ describe("catch origin fallback", () => {
     assert.equal(granted.origin.source, "user");
     assert.equal(granted.note, null);
     assert.ok(roughTravelMinutes(4.2) >= 8);
+    assert.ok(roughTravelMinutes(4.2) > Math.round((4.2 / 22) * 60 + 6));
   });
 
   it("builds a transit Google Maps link and includes origin when granted", () => {

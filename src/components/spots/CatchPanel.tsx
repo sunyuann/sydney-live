@@ -6,6 +6,7 @@ import type {
   SunsetSpot,
 } from "@/lib/spots";
 import { formatDurationMinutes } from "@/lib/format/duration";
+import { formatHm } from "@/lib/format/clock";
 import { googleMapsDirectionsUrl, type CatchOrigin } from "@/lib/spots/origin";
 import { ZoomButton } from "@/components/hud/ZoomButton";
 
@@ -105,16 +106,24 @@ export function CatchPanel({
           <span
             className="font-[family-name:var(--font-mono)] text-[0.65rem] uppercase tracking-wider text-[var(--text-muted)]"
             title={
-              source === "live"
-                ? "Live timing from the sun clocks"
-                : "Estimated travel times from the demo clocks"
+              fromUser && selectedReach?.routingSource === "tfnsw"
+                ? "Live TfNSW public transport routing from your location"
+                : fromUser
+                  ? "Rough estimate with a Sydney detour factor, not live TfNSW routing"
+                  : source === "live"
+                    ? "Live timing from the sun clocks"
+                    : "Estimated travel times from the demo clocks"
             }
           >
             {loading && !spots.length
               ? "…"
-              : source === "live"
-                ? "Live timing"
-                : "Estimated travel times"}
+              : fromUser && selectedReach?.routingSource === "tfnsw"
+                ? "Live TfNSW"
+                : fromUser
+                  ? "Rough estimate"
+                  : source === "live"
+                    ? "Live timing"
+                    : "Estimated travel times"}
           </span>
           {onClose && (
             <button
@@ -177,20 +186,44 @@ export function CatchPanel({
               {verdictLabel(selectedReach.verdict, eventLabel)}
             </span>
             <span className="font-[family-name:var(--font-mono)] text-[0.68rem] tabular-nums text-[var(--text-muted)]">
-              ~{formatDurationMinutes(selectedReach.totalMinutes)} trip
+              {selectedReach.routingSource === "tfnsw" ? "" : "~"}
+              {formatDurationMinutes(selectedReach.totalMinutes)} trip
             </span>
           </div>
+          {selectedReach.routingSource === "tfnsw" && (
+            <p className="mt-1 font-[family-name:var(--font-body)] text-[0.66rem] leading-snug text-[#f0d2a0]">
+              Live TfNSW public transport
+              {selectedReach.modesSummary ? ` · ${selectedReach.modesSummary}` : ""}
+              {selectedReach.arrivalAt
+                ? ` · arrive ${formatHm(selectedReach.arrivalAt)}`
+                : ""}
+            </p>
+          )}
           {selectedReach.roughEstimate && (
             <p className="mt-1 font-[family-name:var(--font-body)] text-[0.66rem] leading-snug text-[var(--text-muted)]">
               {selectedReach.distanceKm != null
-                ? `${selectedReach.distanceKm.toFixed(1)} km straight-line · rough estimate, not a live route.`
-                : "Rough straight-line estimate, not a live route."}
+                ? `${selectedReach.distanceKm.toFixed(1)} km with a Sydney detour factor · rough estimate, not live TfNSW routing.`
+                : "Rough estimate, not live TfNSW routing."}
             </p>
           )}
           <p className="mt-1.5 font-[family-name:var(--font-body)] text-[0.7rem] leading-snug text-[var(--text-muted)]">
             {selectedReach.summary}
           </p>
-          {!selectedReach.roughEstimate && (
+          {selectedReach.routingSource === "tfnsw" && selectedReach.liveLegs?.length ? (
+            <ul className="mt-2 space-y-1">
+              {selectedReach.liveLegs.map((leg, i) => (
+                <li
+                  key={`${selected.id}-live-leg-${i}`}
+                  className="flex items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-[0.65rem] text-[var(--text-muted)]"
+                >
+                  <span className="truncate text-[var(--text-primary)]/80">
+                    {leg.label}
+                  </span>
+                  <span className="tabular-nums">{formatDurationMinutes(leg.minutes)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : !selectedReach.roughEstimate && selectedReach.routingSource !== "tfnsw" ? (
             <ul className="mt-2 space-y-1">
               {selected.legs.map((leg, i) => (
                 <li
@@ -210,7 +243,7 @@ export function CatchPanel({
                 </span>
               </li>
             </ul>
-          )}
+          ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {onZoom && <ZoomButton onZoom={onZoom} />}
             {mapsHref && (

@@ -50,5 +50,14 @@ describe("simulated sky timelapse helpers", () => {
       timelapseAutoPlayAllowed({ playing: true, hidden: false, skyView: false }),
       false,
     );
+    assert.equal(
+      timelapseAutoPlayAllowed({
+        playing: true,
+        hidden: false,
+        skyView: false,
+        scrubberVisible: true,
+      }),
+      true,
+    );
   });
 });

@@ -31,6 +31,8 @@ export interface SunsetSpot {
   bufferMinutes: number;
 }
 
+export type SpotRoutingSource = "curated" | "tfnsw" | "estimate";
+
 export interface SpotReachability {
   spotId: string;
   totalMinutes: number;
@@ -39,6 +41,10 @@ export interface SpotReachability {
   bufferMinutes: number;
   distanceKm?: number | null;
   roughEstimate?: boolean;
+  routingSource?: SpotRoutingSource;
+  modesSummary?: string | null;
+  arrivalAt?: string | null;
+  liveLegs?: SpotLeg[];
   /** Arrival slack vs golden hour (positive = arrive early) */
   slackGoldenMinutes: number | null;
   slackSunsetMinutes: number | null;

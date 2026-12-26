@@ -3,16 +3,6 @@
 import type { StationObservation } from "@/lib/stations/parse";
 import type { StationsSnapshot } from "@/lib/stations/getStations";
 
-function dash(value: number | null | undefined, digits = 0, suffix = ""): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  return `${value.toFixed(digits)}${suffix}`;
-}
-
-function missingWord(value: number | null | undefined, word: string): string {
-  if (value == null || !Number.isFinite(value)) return word;
-  return "";
-}
-
 function GustSparkline({ station }: { station: StationObservation }) {
   const points = station.gustTrend;
   if (points.length < 3) return null;
@@ -60,7 +50,14 @@ export function BomStationsReadout({
             <p className="truncate text-[0.68rem]">{station.shortName}</p>
             <p className="font-[family-name:var(--font-mono)] text-[0.54rem] text-[var(--text-muted)]">
               {station.source === "live"
-                ? `${dash(station.airTempC, 1, "°")} · ${station.windDir ?? "—"} ${dash(station.windSpdKmh, 0, " km/h")}`
+                ? [
+                    station.airTempC != null ? `${station.airTempC.toFixed(1)}°` : null,
+                    station.windSpdKmh != null
+                      ? `${station.windDir ?? ""} ${Math.round(station.windSpdKmh)} km/h`.trim()
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "Observation pending"
                 : (station.reason ?? "Unavailable")}
             </p>
           </div>
@@ -72,15 +69,21 @@ export function BomStationsReadout({
                   {station.gustKmh != null ? <span>km/h gust</span> : null}
                 </p>
                 <p className="font-[family-name:var(--font-mono)] text-[0.5rem] text-[var(--text-muted)]">
-                  Rain {dash(station.rainTraceMm, 1, " mm")} ·{" "}
-                  {station.pressureHpa != null
-                    ? `${Math.round(station.pressureHpa)} hPa`
-                    : missingWord(station.pressureHpa, "No pressure")}
+                  {[
+                    station.rainTraceMm != null
+                      ? `Rain ${station.rainTraceMm.toFixed(1)} mm`
+                      : null,
+                    station.pressureHpa != null
+                      ? `${Math.round(station.pressureHpa)} hPa`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "No rain or pressure reading"}
                 </p>
               </>
             ) : (
               <p className="font-[family-name:var(--font-mono)] text-[0.54rem] text-[var(--text-muted)]">
-                —
+                Unavailable
               </p>
             )}
             <GustSparkline station={station} />

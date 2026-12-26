@@ -55,6 +55,16 @@ function formatCountdown(ms: number): string {
   return `${s}s`;
 }
 
+/** Compact hours + minutes for golden-hour badges (`3h 12m`, `3h`, `45m`). */
+export function formatGoldenCountdownMinutes(totalMinutes: number): string {
+  const mins = Math.max(1, Math.round(totalMinutes));
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  const minutes = mins % 60;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}
+
 export interface GoldenTelemetry {
   text: string;
   muted: boolean;
@@ -74,7 +84,7 @@ export function goldenTelemetryLabel(
   const sunsetMs = new Date(sunsetAt).getTime() - at.getTime();
   if (goldenMs > 0) {
     const mins = Math.max(1, Math.round(goldenMs / 60_000));
-    return { text: `Golden in ${mins}m`, muted: false };
+    return { text: `Golden in ${formatGoldenCountdownMinutes(mins)}`, muted: false };
   }
   if (sunsetMs + GOLDEN_HOLD_MS > 0) {
     return { text: "Golden now", muted: false };

@@ -15,7 +15,7 @@ const FUEL_COLOR: Record<string, string> = {
 };
 
 function formatMw(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value)) return "—";
+  if (value == null || !Number.isFinite(value)) return "n/a";
   return `${Math.round(value).toLocaleString("en-AU")} MW`;
 }
 
@@ -84,7 +84,7 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
         </div>
         <div>
           <p className={`font-[family-name:var(--font-display)] text-[1.05rem] leading-none ${priceTone(grid.rrp)}`}>
-            {grid.rrp == null ? "—" : grid.rrp.toFixed(0)}
+            {grid.rrp == null ? "n/a" : grid.rrp.toFixed(0)}
             <span className="ml-0.5 text-[0.62rem] text-[var(--text-muted)]">$/MWh</span>
           </p>
           <p className="mt-0.5 font-[family-name:var(--font-mono)] text-[0.52rem] uppercase tracking-wider text-[var(--text-muted)]">
@@ -94,7 +94,7 @@ export function GridPulseCard({ grid }: { grid: GridSnapshot | null }) {
         <div>
           <p className="font-[family-name:var(--font-display)] text-[1.05rem] leading-none">
             {grid.interchangeMw == null
-              ? "—"
+              ? "n/a"
               : Math.round(grid.interchangeMw).toLocaleString("en-AU")}
             <span className="ml-0.5 text-[0.62rem] text-[var(--text-muted)]">MW</span>
           </p>

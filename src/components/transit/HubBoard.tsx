@@ -1,9 +1,25 @@
 "use client";
 
 import { formatDelay } from "@/lib/transit/colors";
+import { cleanDestination, displayRouteName } from "@/lib/transit/labels";
 import type { DepartureBoard } from "@/lib/transit/departures";
+import type { TransitMode } from "@/lib/transit/types";
 import type { TransitHub } from "@/lib/hubs";
 import { ZoomButton } from "@/components/hud/ZoomButton";
+
+function departureMode(mode: string | null): TransitMode {
+  if (
+    mode === "train" ||
+    mode === "nsw_train" ||
+    mode === "metro" ||
+    mode === "light_rail" ||
+    mode === "ferry" ||
+    mode === "bus"
+  ) {
+    return mode;
+  }
+  return "train";
+}
 
 function routeHint(line: string): string {
   const code = line.trim().toUpperCase();
@@ -40,12 +56,12 @@ export function HubBoard({
         </button>
       </div>
       <p className="mt-1 font-[family-name:var(--font-body)] text-[0.62rem] leading-snug text-[var(--text-muted)]">
-        T1 trains · M1 metro · F1 ferry · L2 light rail. Live times use tracking; Sched is the timetable.
+        Live times use vehicle tracking. Scheduled is the timetable.
       </p>
       {loading && !board ? (
         <p className="inspector-meta">Loading board…</p>
       ) : board?.status !== "live" ? (
-        <p className="inspector-meta">{board?.reason ?? "unavailable"}</p>
+        <p className="inspector-meta">{board?.reason ?? "Departures unavailable"}</p>
       ) : (
         <ul className="mt-2 space-y-1.5">
           {board.departures.map((row, i) => {
@@ -57,7 +73,7 @@ export function HubBoard({
                 className="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[0.62rem]"
               >
                 <span title={routeHint(row.line)}>
-                  {row.line} · {row.destination}
+                  {displayRouteName(row.line, departureMode(row.mode))} · {cleanDestination(row.destination, row.line, departureMode(row.mode))}
                   {row.platform ? ` · ${row.platform}` : ""}
                 </span>
                 <span className="hub-board-status text-[var(--text-muted)]">
@@ -68,8 +84,8 @@ export function HubBoard({
                         hour12: false,
                         timeZone: "Australia/Sydney",
                       })
-                    : "—"}
-                  {` · ${live ? "Live" : "Sched"}`}
+                    : "Time TBA"}
+                  {` · ${live ? "Live" : "Scheduled"}`}
                   {row.delaySec != null ? ` · ${formatDelay(row.delaySec)}` : ""}
                 </span>
               </li>

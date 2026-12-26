@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  formatGoldenCountdownMinutes,
   goldenTelemetryLabel,
   sunsetSpotsInWindow,
   sunsetWindowCountdown,
@@ -15,6 +16,17 @@ describe("goldenTelemetryLabel", () => {
     const at = sydneyDateAtMinutes(18 * 60 + 40, new Date("2026-12-24T07:00:00.000Z"));
     const label = goldenTelemetryLabel(at, GOLDEN, SUNSET);
     assert.equal(label?.text, "Golden in 30m");
+    assert.equal(label?.muted, false);
+  });
+
+  it("formats long countdowns as hours and minutes", () => {
+    assert.equal(formatGoldenCountdownMinutes(45), "45m");
+    assert.equal(formatGoldenCountdownMinutes(60), "1h");
+    assert.equal(formatGoldenCountdownMinutes(192), "3h 12m");
+    assert.equal(formatGoldenCountdownMinutes(180), "3h");
+    const at = sydneyDateAtMinutes(16 * 60 + 0, new Date("2026-12-24T07:00:00.000Z"));
+    const label = goldenTelemetryLabel(at, GOLDEN, SUNSET);
+    assert.equal(label?.text, "Golden in 3h 10m");
     assert.equal(label?.muted, false);
   });
 

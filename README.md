@@ -35,6 +35,7 @@ No keys required.
 - `/api/weather` — Open-Meteo (demo fallback)
 - `/api/sunset` — Open-Meteo cloud layers → sunset score (demo fallback)
 - `/api/spots` — curated Catch spots + reachability vs golden hour / sunset
+- `/api/spots/trips?lat=&lng=` — TfNSW Trip Planner journeys from a GPS origin (`TFNSW_API_KEY`; rough detour estimate fallback)
 - `/api/flights` — ADSB.lol over Sydney (cached; demo/stale fallback)
 - `/api/marine` — Open-Meteo Marine for Bondi + Harbour
 - `/api/scene` — whether photoreal 3D / TfNSW are configured
@@ -150,6 +151,14 @@ Photoreal 3D corridors are placed with the Sydney AUSGeoid2020 offset (~22.6 m).
 - Play / Pause timelapse across the day, with Loop and a compact speed toggle
 - Simulated sky is labelled `Simulated · HH:MM AEDT` with one-tap **Back to Live**; live traffic stays live
 - Shareable URLs: `?view=sky`, `?cam=harbour`, `?kiosk=1`, `?key=1`, plus a tiny **Copy view link** control
+
+## Stage 10C features
+
+- Catch **Use my location** asks TfNSW Trip Planner for live public-transport times, with a labelled rough detour estimate when the key or itinerary is missing
+- Golden-hour spots show readable name pins on both the 3D globe and 2D map, with a warm highlight on the selected catch
+- Ambient tooltip and a short hint explain the 5-view tour, 4s HUD fade, and Esc to exit
+- A compact **Timelapse** chip on the default Live / City HUD opens the 24h Sky scrubber without leaving the current view; `?view=sky` still shows it directly
+- Golden-hour badges print hours and minutes (`Golden in 3h 12m`) instead of raw minute counts
 
 ## Stage 9A features
 

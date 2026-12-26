@@ -44,7 +44,9 @@ export function StationTooltip({
   const wind =
     station.windSpdKmh != null
       ? `${station.windDir ?? ""} ${Math.round(station.windSpdKmh)} km/h`.trim()
-      : "wind —";
+      : null;
+  const temp =
+    station.airTempC != null ? `${station.airTempC.toFixed(1)}°` : null;
   return (
     <div
       ref={tipRef}
@@ -57,7 +59,7 @@ export function StationTooltip({
     >
       <span className="map-hover-dot" style={{ background: "#9ec4d4" }} aria-hidden />
       <span>
-        {station.shortName} · {station.airTempC != null ? `${station.airTempC.toFixed(1)}°` : "—"} · {wind} · {gust}
+        {[station.shortName, temp, wind, gust].filter(Boolean).join(" · ")}
       </span>
     </div>
   );

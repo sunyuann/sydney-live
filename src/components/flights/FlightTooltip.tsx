@@ -2,6 +2,7 @@
 
 import type { Aircraft } from "@/lib/flights";
 import { verticalTrend } from "@/lib/flights";
+import { displayCallsign } from "@/lib/display/publicLabels";
 
 import { FollowButton } from "@/components/hud/FollowButton";
 
@@ -39,7 +40,7 @@ export function FlightTooltip({
     >
       <span className="map-hover-dot" style={{ background: "#F4EEE3" }} aria-hidden />
       <span>
-        {aircraft.callsign} · {aircraft.onGround ? "ground" : `${altFt.toLocaleString()} ft`}
+        {displayCallsign(aircraft)} · {aircraft.onGround ? "on ground" : `${altFt.toLocaleString()} ft`}
         {arrow ? ` ${arrow}` : ""}
       </span>
       {onFollow && !aircraft.onGround && (

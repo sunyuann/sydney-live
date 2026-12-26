@@ -2,6 +2,8 @@ import { headingDelta, lerp, offsetByHeading } from "@/lib/motion/interpolate";
 import type { Aircraft } from "@/lib/flights";
 import type { GlideVehicle } from "@/lib/transit/interpolate";
 import type { HarbourVessel } from "@/lib/vessels";
+import { displayCallsign, displayVesselName } from "@/lib/display/publicLabels";
+import { displayRouteName } from "@/lib/transit/labels";
 
 export type FollowKind = "vehicle" | "flight" | "ship";
 
@@ -211,7 +213,7 @@ export function followTargetFromVehicle(vehicle: GlideVehicle): FollowTarget {
   return {
     kind: "vehicle",
     id: vehicle.id,
-    label: vehicle.route || vehicle.id,
+    label: displayRouteName(vehicle.route, vehicle.mode),
   };
 }
 
@@ -219,7 +221,7 @@ export function followTargetFromFlight(aircraft: Aircraft): FollowTarget {
   return {
     kind: "flight",
     id: aircraft.id,
-    label: aircraft.callsign || aircraft.id,
+    label: displayCallsign(aircraft),
   };
 }
 
@@ -227,7 +229,7 @@ export function followTargetFromShip(vessel: HarbourVessel): FollowTarget {
   return {
     kind: "ship",
     id: String(vessel.mmsi),
-    label: vessel.name ?? `MMSI ${vessel.mmsi}`,
+    label: displayVesselName(vessel),
   };
 }
 
