@@ -2,15 +2,21 @@
 
 import type { UvSnapshot } from "@/lib/uv/getUv";
 
-export function UvReadout({ uv }: { uv: UvSnapshot | null }) {
-  if (!uv) {
+export function UvReadout({
+  uv,
+  loading = false,
+}: {
+  uv: UvSnapshot | null;
+  loading?: boolean;
+}) {
+  if (!uv && loading) {
     return (
       <p className="font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
-        UV index —
+        Loading UV…
       </p>
     );
   }
-  if (uv.source !== "live" || uv.index == null) {
+  if (!uv || uv.source !== "live" || uv.index == null) {
     return (
       <p className="font-[family-name:var(--font-mono)] text-[0.6rem] text-[var(--text-muted)]">
         UV index unavailable

@@ -1318,6 +1318,7 @@ export function HomeClient() {
                 setTimePreview(next);
               }}
               uv={uvFeed.data}
+              uvLoading={uvFeed.loading}
               radar={radarFeed.data}
               radarOn={radarOn}
               onToggleRadar={() => {
@@ -1402,6 +1403,7 @@ export function HomeClient() {
                 });
               }}
               uv={uvFeed.data}
+              uvLoading={uvFeed.loading}
               tides={tideFeed.data}
               sharks={sharkFeed.data}
             />

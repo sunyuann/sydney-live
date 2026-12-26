@@ -23,6 +23,7 @@ interface CoastPanelProps {
   selectedBeach: BeachSite | null;
   onCloseBeach: () => void;
   uv?: UvSnapshot | null;
+  uvLoading?: boolean;
   tides?: TideSnapshot | null;
   sharks?: SharkSnapshot | null;
   onZoomBeach?: () => void;
@@ -40,6 +41,7 @@ export function CoastPanel({
   selectedBeach,
   onCloseBeach,
   uv = null,
+  uvLoading = false,
   tides = null,
   sharks = null,
   onZoomBeach,
@@ -85,7 +87,7 @@ export function CoastPanel({
             Harbour ships {vessels?.source === "live" ? `${vessels.vessels.length} live` : vessels?.reason ?? "offline"}
           </p>
           <div className="mt-1.5">
-            <UvReadout uv={uv} />
+            <UvReadout uv={uv} loading={uvLoading} />
           </div>
           <TideSparkline hourly={marine?.hourly} tides={tides} />
           {sharks?.render && (

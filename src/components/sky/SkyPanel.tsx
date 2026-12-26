@@ -25,6 +25,7 @@ interface SkyPanelProps {
   timePreview: TimePreviewState;
   onPreview: (next: TimePreviewState) => void;
   uv?: UvSnapshot | null;
+  uvLoading?: boolean;
   radar?: RadarSnapshot | null;
   radarOn?: boolean;
   onToggleRadar?: () => void;
@@ -50,6 +51,7 @@ export function SkyPanel({
   timePreview,
   onPreview,
   uv = null,
+  uvLoading = false,
   radar = null,
   radarOn = false,
   onToggleRadar,
@@ -105,7 +107,7 @@ export function SkyPanel({
         </p>
       )}
       <div className="mt-2">
-        <UvReadout uv={uv} />
+        <UvReadout uv={uv} loading={uvLoading} />
         {radarOn && (
           <p className="mt-1 font-[family-name:var(--font-mono)] text-[0.56rem] text-[var(--text-muted)]">
             {radar?.source === "live"

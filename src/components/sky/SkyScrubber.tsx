@@ -31,7 +31,6 @@ const MARKS = [
   ["Night", 0],
   ["Sunrise", 6 * 60],
   ["Midday", 12 * 60],
-  ["Golden", 18 * 60 + 30],
   ["Sunset", 19 * 60 + 40],
 ] as const;
 
@@ -107,25 +106,36 @@ export function SkyScrubber({
       </div>
 
       <div className="sky-scrubber-track">
-        <input
-          type="range"
-          min={0}
-          max={1439}
-          step={1}
-          value={Math.round(shown)}
-          aria-label="Scrub Sydney time of day"
-          className="time-scrubber"
-          onChange={(event) => onScrub(Number(event.target.value))}
-        />
+        <div className="sky-scrubber-slider">
+          <input
+            type="range"
+            min={0}
+            max={1439}
+            step={1}
+            value={Math.round(shown)}
+            aria-label="Scrub Sydney time of day"
+            className="time-scrubber"
+            onChange={(event) => onScrub(Number(event.target.value))}
+          />
+          <div className="sky-scrubber-marks" aria-hidden>
+            {MARKS.map(([label, mins], index) => (
+              <span
+                key={label}
+                className={
+                  index === 0
+                    ? "sky-scrubber-mark sky-scrubber-mark-start"
+                    : "sky-scrubber-mark"
+                }
+                style={{ left: `${(mins / 1439) * 100}%` }}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
         <span className="sky-scrubber-clock">
           {formatMinutesHm(shown)}
         </span>
-      </div>
-
-      <div className="sky-scrubber-marks" aria-hidden>
-        {MARKS.map(([label]) => (
-          <span key={label}>{label}</span>
-        ))}
       </div>
 
       <p className="sky-scrubber-readout">

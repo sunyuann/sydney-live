@@ -233,7 +233,7 @@ export function AtmosphericShell({
         <div
           className={`hud-chrome hud-panel pointer-events-auto absolute top-[9.55rem] right-3 left-3 z-20 overflow-y-auto sm:top-[8.1rem] sm:left-auto sm:right-7 sm:w-[19.5rem] ${
             skyScrubberSlot
-              ? "max-h-[min(38vh,340px)] sm:max-h-[min(74vh,680px)]"
+              ? "hud-panel-sky max-h-[min(46vh,404px)] sm:max-h-[min(74vh,680px)]"
               : "max-h-[min(74vh,680px)]"
           }`}
         >
@@ -251,7 +251,7 @@ export function AtmosphericShell({
         <div
           className={`hud-chrome hud-legend absolute left-3 z-30 sm:left-7 ${
             skyScrubberSlot
-              ? "bottom-[13.7rem] sm:bottom-[6.55rem]"
+              ? "bottom-[14.55rem] sm:bottom-[6.55rem]"
               : "bottom-[4.55rem] sm:bottom-[4.85rem]"
           }`}
         >
