@@ -17,7 +17,7 @@ To regenerate media you also need Chrome or Chromium, `playwright-core`, Python 
 | `npm start` | Serve the production build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Node test runner via `tsx --test` — **128** tests in **45** suites |
+| `npm test` | Node test runner via `tsx --test` — **137** tests in **47** suites |
 | `npm run copy-cesium` | Copy Cesium Workers / Assets / Widgets into `public/cesium` |
 | `node scripts/capture-media.mjs` | Capture README stills from a running app |
 | `python3 scripts/build-corridor-shapes.py` | Rebuild OSM-derived corridor shapes (optional) |
@@ -72,7 +72,7 @@ npm run build
 npm audit
 ```
 
-Tests live next to the modules they cover (`src/lib/**/*.test.ts`): URL params, camera presets, ambient mode, GTFS parse, trip updates, stop names, sky scrubber and timelapse, vessel parse, server cache, and more.
+Tests live next to the modules they cover (`src/lib/**/*.test.ts` and `src/components/loading/LoadingScreen.test.ts`): URL params, camera presets, ambient mode, boot readiness, loading-screen markup, GTFS parse, trip updates, stop names, sky scrubber and timelapse, vessel parse, server cache, and more.
 
 ## Project layout
 
@@ -119,7 +119,7 @@ BASE_URL=http://localhost:3000 OUT_DIR=docs/media node scripts/capture-media.mjs
 The script waits for photoreal tiles, rejects blank / lavender frames, and writes:
 
 - `hero-harbour.png`, `bondi-3d.png`, `catch-sunset.png`, `transit-inspector.png`
-- `sky-timelapse.png`, `coast-panel.png`, `roads-panel.png`, `phone.png`
+- `sky-timelapse.png`, `coast-panel.png`, `roads-panel.png`, `phone.png`, `loading-screen.png`
 - scratch: camera presets, day-strip sources (`strip-dawn.png` …), timelapse frames `tl-000.png` …
 
 Encode the day strip and timelapse clip when `ffmpeg` is installed:

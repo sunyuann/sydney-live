@@ -1,6 +1,8 @@
 # How to use Sydney Live
 
-Open **[https://sydney-live.vercel.app](https://sydney-live.vercel.app)** or run the app locally. The first paint is **Live** over Sydney Harbour.
+Open **[https://sydney-live.vercel.app](https://sydney-live.vercel.app)** or run the app locally.
+
+The first paint is a harbour-dusk loading screen: the Sydney Live wordmark, harbour coordinates, and two readiness rows — **Harbour scene** and **Live Sydney feeds**. The screen stays until the map or photoreal tiles signal ready and the core feeds have settled, then it fades into **Live** over Sydney Harbour. If a tile host or API is slow, the window still opens after 12 seconds.
 
 This guide matches the current HUD: five focus views, five camera presets, a 2D / 3D toggle, Catch the Sunset, the 24-hour Sky scrubber, and ambient kiosk mode.
 

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { SydneyMap } from "@/components/SydneyMap";
 import { AtmosphericShell } from "@/components/AtmosphericShell";
+import { LoadingScreen } from "@/components/loading/LoadingScreen";
 import { TransitDeck } from "@/components/transit/TransitDeck";
 import { VehicleTooltip } from "@/components/transit/VehicleTooltip";
 import { InspectorCard } from "@/components/hud/InspectorCard";
@@ -141,6 +142,7 @@ import { formatScoreBadge, gradeFromScore } from "@/lib/sky/grade";
 import { prefersReducedMotion } from "@/lib/motion/interpolate";
 import { motionStore } from "@/lib/motion/store";
 import { usePageVisibility } from "@/hooks/usePageVisibility";
+import { useBootGate } from "@/hooks/useBootGate";
 
 const CesiumSydney = dynamic(
   () => import("@/components/cesium/CesiumSydney").then((m) => m.CesiumSydney),
@@ -223,6 +225,14 @@ export function HomeClient() {
         urlView ??
         (caps.cesiumIonToken ? "3d" : "2d"));
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const onMapReady = useCallback((next: MapLibreMap | null) => {
+    setMap(next);
+    setSceneReady(Boolean(next));
+  }, []);
+  const onCesiumReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYER_VISIBILITY);
   const [sunsetManual, setSunsetManual] = useState(false);
   const [clockMs, setClockMs] = useState(() => Date.now());
@@ -413,6 +423,20 @@ export function HomeClient() {
   setCorridorLinesVisible(layers.lines);
   const showCesium =
     view === "3d" && Boolean(caps.cesiumIonToken) && !cesiumFailed;
+
+  const bootFeeds = {
+    capsSettled: !caps.loading,
+    weatherReady: !weatherFeed.loading,
+    transitReady: !feed.loading,
+    sunsetReady: !sunsetFeed.loading,
+    skyReady: !skyFeed.loading,
+    marineReady: !marineFeed.loading,
+    flightsReady: !layers.flights || !flightsFeed.loading,
+  };
+  const boot = useBootGate({
+    ...bootFeeds,
+    sceneReady: sceneReady && !caps.loading,
+  });
 
   useEffect(() => {
     setWeatherMoodEnabled(layers.weatherMood);
@@ -1027,6 +1051,7 @@ export function HomeClient() {
             }
           }}
           cameraPreset={cameraPreset}
+          onReady={onCesiumReady}
           onSelectVehicle={(v) => {
             setSelectedVehicle(v);
             setSelectedFlight(null);
@@ -1055,6 +1080,7 @@ export function HomeClient() {
           }}
           onFailed={(message) => {
             setCesiumFailed(message);
+            setSceneReady(false);
             setManualView("2d");
             setViewHint(
               "Photoreal 3D could not start — staying on the MapLibre city.",
@@ -1065,7 +1091,7 @@ export function HomeClient() {
         <>
           <SydneyMap
             className="absolute inset-0 h-full w-full"
-            onReady={setMap}
+            onReady={onMapReady}
             radarOn={focusView === "sky" && radarOn}
             radar={radarFeed.data}
             radarFrameIndex={radarSafeIndex}
@@ -1711,6 +1737,15 @@ export function HomeClient() {
             : undefined
         }
       />
+      {boot.mounted ? (
+        <LoadingScreen
+          sceneReady={sceneReady && !caps.loading}
+          feeds={bootFeeds}
+          timedOut={boot.timedOut}
+          exiting={boot.exiting}
+          reducedMotion={boot.reducedMotion}
+        />
+      ) : null}
     </main>
   );
 }

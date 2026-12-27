@@ -98,6 +98,7 @@ interface CesiumSydneyProps {
   onHoverVehicle: (vehicle: GlideVehicle | null, x: number, y: number) => void;
   onHoverFlight: (craft: Aircraft | null, x: number, y: number) => void;
   onFailed: (message: string) => void;
+  onReady?: () => void;
   ships?: HarbourVessel[];
   shipsVisible?: boolean;
   cameras?: TrafficCamera[];
@@ -168,6 +169,7 @@ export function CesiumSydney({
   onHoverVehicle,
   onHoverFlight,
   onFailed,
+  onReady,
   ships = [],
   shipsVisible = false,
   cameras = [],
@@ -251,6 +253,7 @@ export function CesiumSydney({
   );
   const followTargetRef = useRef(followTarget);
   const followCancelRef = useRef(onFollowCancel);
+  const onReadyRef = useRef(onReady);
   const followPoseRef = useRef<ChaseCameraPose | null>(null);
   const runwayFlowRef = useRef(runwayFlow);
 
@@ -294,6 +297,7 @@ export function CesiumSydney({
     followTargetRef.current = followTarget;
     followCancelRef.current = onFollowCancel;
     runwayFlowRef.current = runwayFlow;
+    onReadyRef.current = onReady;
   });
 
   useEffect(() => {
@@ -523,6 +527,7 @@ export function CesiumSydney({
         viewer.scene.primitives.add(tileset);
         tileset.maximumScreenSpaceError = mobile ? 24 : 16;
         setViewerReady(true);
+        onReadyRef.current?.();
 
         const gradeShader = new Cesium.CustomShader({
           lightingModel: Cesium.LightingModel.UNLIT,

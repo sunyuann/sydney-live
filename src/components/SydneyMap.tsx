@@ -162,13 +162,18 @@ export function SydneyMap({
     });
     stopDrift();
 
+    const signalReady = () => {
+      onReady?.(map);
+    };
+    map.on("style.load", signalReady);
     map.on("load", () => {
       unsubscribe = subscribeCityMood((mood) => {
         if (!mapRef.current) return;
         applyMoodToMap(mapRef.current, mood);
       });
-      onReady?.(map);
+      signalReady();
     });
+    if (map.isStyleLoaded()) signalReady();
 
     return () => {
       stopClock();

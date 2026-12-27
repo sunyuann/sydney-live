@@ -2,8 +2,9 @@
 
 # Sydney Live
 
-**A real-time photorealistic 3D window into Sydney.**
-Live transit, flights, harbour vessels, weather, tides, and golden hour — built to sit on a spare monitor or open on your phone.
+**A real-time photorealistic window into Sydney — harbour light, live city, calm glass.**
+
+Sydney Live is a production-grade viewing instrument: Google Photorealistic 3D Tiles when keyed, a complete MapLibre city with zero keys, and a multi-source live pipeline for transit, flights, vessels, weather, tides, and golden hour. It is designed to sit on a spare monitor or open cleanly on a phone.
 
 [Live app →](https://sydney-live.vercel.app) · [Watch the full tour (MP4)](docs/media/demo.mp4) · [How to use](#how-to-use) · [Quick start](#quick-start) · [Docs](#documentation)
 
@@ -24,15 +25,17 @@ Live transit, flights, harbour vessels, weather, tides, and golden hour — buil
 
 ---
 
-## What is Sydney Live?
+## Executive summary
 
 Most city dashboards shout. Sydney Live is a **calm atmospheric window** onto everything happening in Sydney right now: photoreal 3D when a Cesium ion token is set, a MapLibre city shell with zero keys, live trains and ferries, aircraft over YSSY, harbour ships, the real sun, and tonight's sunset score.
+
+The first paint is a harbour-dusk loading screen, not a blank canvas. The window stays covered until the map or 3D scene signals ready **and** the core live feeds have settled — then it dissolves into the city. A 12-second fallback opens the harbour even if a tile host or API is slow.
 
 Leave it fullscreen on a spare display. Glance at it. The harbour light follows the real clock and the sky forecast. A train inspector names the route and the next stop. Catch the Sunset tells you whether you can still make Mrs Macquaries Chair.
 
 It is built to stay readable: ivory type on a harbour-night palette, a 5.5 px attribution strip, and human names instead of GTFS IDs.
 
-> Read more about the thinking behind it in [**docs/design.md**](docs/design.md).
+> Design rationale: [**docs/design.md**](docs/design.md).
 
 ## See it
 
@@ -43,7 +46,7 @@ It is built to stay readable: ivory type on a harbour-night palette, a 5.5 px at
   </tr>
   <tr>
     <td><img src="docs/media/catch-sunset.png" alt="Catch the Sunset panel with Mrs Macquaries Chair selected"><br><sub><b>Catch the Sunset.</b> Selected golden-hour pin, trip time from Circular Quay, and reachability.</sub></td>
-    <td><img src="docs/media/transit-inspector.png" alt="Live train inspector over the harbour"><br><sub><b>Transit inspector.</b> T1 North Shore to Hornbush, heading, speed, delay, Follow, and Zoom to.</sub></td>
+    <td><img src="docs/media/transit-inspector.png" alt="Live train inspector over the harbour"><br><sub><b>Transit inspector.</b> T1 North Shore to Homebush, heading, speed, delay, Follow, and Zoom to.</sub></td>
   </tr>
 </table>
 
@@ -70,6 +73,11 @@ It is built to stay readable: ivory type on a harbour-night palette, a 5.5 px at
   <br><sub>The same window on a phone: Live view, camera presets, Timelapse, and the layer dock.</sub>
 </p>
 
+<p align="center">
+  <img src="docs/media/loading-screen.png" alt="Sydney Live initial loading screen over a harbour-dusk backdrop" width="860">
+  <br><sub><b>Opening the window.</b> Harbour-dusk loading screen with live readiness for the scene and Sydney feeds.</sub>
+</p>
+
 ## Features
 
 | | |
@@ -82,10 +90,11 @@ It is built to stay readable: ivory type on a harbour-night palette, a 5.5 px at
 | **Coast, Roads, and City** | Coast: marine, Beachwatch, Fort Denison tides, SharkSmart. Roads: TfNSW cameras and hazards. City: service alerts, Park&Ride, air quality, RFS incidents, and AEMO NSW1 grid pulse. |
 | **Ambient kiosk mode** | Auto-tours Harbour → Bridge → CBD → Bondi → Airport, fades the HUD after 4 s idle, and keeps the attribution strip. **Esc** exits. `?kiosk=1` starts it. |
 | **Shareable URL presets** | `?view=`, `?cam=`, `?mode=`, `?kiosk=1`, `?key=1`, `?spot=`. **Link** copies the current view. |
+| **Premium first paint** | Harbour-dusk loading screen covers the unready viewport, tracks real scene and feed readiness, then fades out and unmounts. |
 
 ## How to use
 
-Open **[sydney-live.vercel.app](https://sydney-live.vercel.app)**. The default is **Live** over the harbour.
+Open **[sydney-live.vercel.app](https://sydney-live.vercel.app)**. A harbour-dusk loading screen holds until the scene and core live feeds are ready, then the default **Live** view opens over the harbour.
 
 **Focus views** (top centre): `LIVE` · `SKY` · `ROADS` · `COAST` · `CITY`.
 
@@ -146,7 +155,7 @@ flowchart LR
   API --> PUB
 ```
 
-The browser never talks to TfNSW with a secret. Server routes cache, coalesce, and fall back. The client polls on a visibility-aware interval and interpolates vehicle, flight, and ship motion between fixes.
+The browser never talks to TfNSW with a secret. Server routes cache, coalesce, and fall back. The client polls on a visibility-aware interval and interpolates vehicle, flight, and ship motion between fixes. Initial boot waits on the active map engine plus weather, transit, sunset, sky, marine, and flights, with a hard timeout so the loading screen cannot hang.
 
 → [**docs/architecture.md**](docs/architecture.md) · [**docs/data-sources.md**](docs/data-sources.md)
 
@@ -212,12 +221,12 @@ The live app is **[https://sydney-live.vercel.app](https://sydney-live.vercel.ap
 
 | Doc | What's in it |
 | --- | --- |
-| [How to use](docs/how-to-use.md) | Every focus view, layer toggle, camera preset, follow camera, Sky scrubber, Catch the Sunset, ambient mode, URL params, and mobile layout. |
-| [Design](docs/design.md) | Why the window stays calm, palette and type, atmospheric grading, HUD hierarchy, breakpoints, attribution, and human-first labels. |
-| [Architecture](docs/architecture.md) | App Router proxies, dual 3D/2D engines, motion store, polling, graceful degradation, and a map of `src/`. |
+| [How to use](docs/how-to-use.md) | First paint, every focus view, layer toggle, camera preset, follow camera, Sky scrubber, Catch the Sunset, ambient mode, URL params, and mobile layout. |
+| [Design](docs/design.md) | Why the window stays calm, the loading screen, palette and type, atmospheric grading, HUD hierarchy, breakpoints, attribution, and human-first labels. |
+| [Architecture](docs/architecture.md) | Boot readiness, App Router proxies, dual 3D/2D engines, motion store, polling, graceful degradation, and a map of `src/`. |
 | [Data sources](docs/data-sources.md) | Every `/api/*` feed: upstream, auth, cache TTL, fallback, and attribution. |
-| [Development](docs/development.md) | Local setup, `.env.local`, tests (128), lint, typecheck, build, Vercel, and regenerating media. |
-| [Troubleshooting](docs/troubleshooting.md) | 3D falling back to 2D, WebGL, TfNSW 429 / missing key, geolocation, and preview SSO. |
+| [Development](docs/development.md) | Local setup, `.env.local`, tests (137), lint, typecheck, build, Vercel, and regenerating media. |
+| [Troubleshooting](docs/troubleshooting.md) | Loading-screen timeout, 3D falling back to 2D, WebGL, TfNSW 429 / missing key, geolocation, and preview SSO. |
 | [Media](docs/media/) | Screenshots, GIFs, and MP4s captured from the live app. |
 
 ## Tech
