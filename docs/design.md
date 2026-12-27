@@ -74,6 +74,21 @@ The 2D map starts from OpenFreeMap dark and is muted toward a golden-hour harbou
 
 The 24-hour scrubber drives the same mood path, labelled **Simulated**, so you can watch dawn, noon, golden hour, and night without waiting.
 
+## Initial loading screen
+
+The unready viewport never flashes a blank canvas. Until the harbour is ready, a full-screen loading scene holds the same harbour-night palette as the HUD: deep twilight ground, a warm horizon line, ivory wordmark, and harbour coordinates `33.8568° S · 151.2153° E`.
+
+Motion is deliberately quiet. A thin orbital ring carries a slow copper sweep around the bridge-and-sails mark. There is no generic spinner and no fake percentage. Two glass pills report real client state:
+
+| Milestone | Ready when |
+| --- | --- |
+| **Harbour scene** | MapLibre style has loaded, or Cesium has created the viewer and added Google Photorealistic 3D Tiles |
+| **Live Sydney feeds** | Scene capabilities, weather, transit, sunset, sky, marine, and flights have settled — including demo or fallback payloads |
+
+The overlay holds for at least 720 ms so a fast cache does not flicker, then fades with a short blur and scale. During the exit it ignores pointer events and unmounts, leaving no leftover DOM or animation. `prefers-reduced-motion: reduce` stops the orbital sweep and shortens the exit to a plain fade. A 12-second timeout opens the window even if tiles or an upstream stall.
+
+The 5.5 px attribution strip is unchanged and appears with the live scene.
+
 ## HUD hierarchy
 
 1. **Place** — brand and Sydney clock

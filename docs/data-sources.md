@@ -334,3 +334,5 @@ Requests use `timezone=Australia/Sydney`, `cache: "no-store"`, and 8 s timeouts.
 ## Client poll intervals
 
 See [architecture.md](architecture.md#client-hooks-and-polling). Hidden tabs stretch polls to at least 30 s.
+
+The initial loading screen waits on the first settlement of `/api/scene`, `/api/weather`, `/api/transit`, `/api/sunset`, `/api/sky`, `/api/marine`, and `/api/flights`. Later polls do not bring the overlay back.

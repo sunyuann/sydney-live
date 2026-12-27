@@ -8,6 +8,7 @@ Sydney Live is a Next.js App Router app: a single client window, a set of server
 flowchart TB
   subgraph Browser
     HC[HomeClient]
+    BOOT[LoadingScreen + boot gate]
     HUD[AtmosphericShell HUD]
     CES[CesiumSydney]
     MAP[SydneyMap MapLibre]
@@ -31,6 +32,7 @@ flowchart TB
     ION[Cesium ion Google 3D Tiles]
   end
 
+  HC --> BOOT
   HC --> HUD
   HC --> CES
   HC --> MAP
@@ -57,12 +59,26 @@ flowchart TB
 
 ## Startup
 
-1. `src/app/page.tsx` renders `HomeClient` inside `ErrorBoundary` and `Suspense`.
-2. `useSceneCaps` reads `/api/scene`: whether a Cesium token exists, the token string if so, and whether TfNSW is keyed. `/api/scene` never returns `TFNSW_API_KEY`.
-3. Map mode resolves as `manualView ?? urlMode ?? (token ? "3d" : "2d")`. A Cesium failure forces 2D.
-4. View URL params (`src/lib/viewUrl.ts`) set focus, camera, kiosk, and Key.
-5. Always-on feeds start: transit, weather, sunset, spots, sky, marine. Other feeds enable with the matching view, then prefetch after **2200 ms**.
-6. Cesium assets are copied to `public/cesium` by `scripts/copy-cesium.mjs` on `dev` and `build`.
+1. `src/app/page.tsx` renders `HomeClient` inside `ErrorBoundary` and `Suspense`. The Suspense fallback is the same harbour loading screen the client uses.
+2. `LoadingScreen` covers the viewport until `useBootGate` dismisses it.
+3. `useSceneCaps` reads `/api/scene`: whether a Cesium token exists, the token string if so, and whether TfNSW is keyed. `/api/scene` never returns `TFNSW_API_KEY`.
+4. Map mode resolves as `manualView ?? urlMode ?? (token ? "3d" : "2d")`. A Cesium failure forces 2D.
+5. View URL params (`src/lib/viewUrl.ts`) set focus, camera, kiosk, and Key.
+6. Always-on feeds start: transit, weather, sunset, spots, sky, marine, and flights. Other feeds enable with the matching view, then prefetch after **2200 ms**.
+7. Cesium assets are copied to `public/cesium` by `scripts/copy-cesium.mjs` on `dev` and `build`.
+
+### Boot readiness
+
+`src/lib/bootReadiness.ts` is the state machine. The loading screen stays visible until **both** of these are true, or the timeout fires:
+
+| Signal | Source |
+| --- | --- |
+| Scene ready | `SydneyMap` reports MapLibre `style.load` / `load`; `CesiumSydney` reports viewer + tileset ready. A Cesium failure resets the scene and waits for the 2D map. |
+| Core feeds ready | `/api/scene`, `/api/weather`, `/api/transit`, `/api/sunset`, `/api/sky`, `/api/marine`, and `/api/flights` have settled. A failed fetch still counts as settled so a dark upstream cannot trap the overlay. |
+| Minimum hold | **720 ms**, so a warm cache does not flicker |
+| Timeout | **12 000 ms** — the screen never hangs on a slow tile host or API |
+
+Dismiss runs `visible → exiting → gone`. The exit is 880 ms (160 ms with reduced motion), sets `pointer-events: none`, then unmounts.
 
 ## Dual-engine maps
 
@@ -176,12 +192,13 @@ src/
 ├─ components/
 │  ├─ HomeClient.tsx      orchestrator
 │  ├─ AtmosphericShell.tsx
+│  ├─ loading/LoadingScreen.tsx
 │  ├─ SydneyMap.tsx       MapLibre host
 │  ├─ cesium/CesiumSydney.tsx
 │  ├─ hud/                views, cameras, dock, legend, follow, scrubber chip
 │  ├─ sky/ coast/ roads/ city/ spots/ transit/ flights/ vessels/
 │  └─ overlays/           rain, focus decks
-├─ hooks/                 feed pollers, visibility, scene caps
+├─ hooks/                 feed pollers, visibility, scene caps, boot gate
 └─ lib/
    ├─ transit/ flights/ weather/ sky/ sunset/ spots/ marine/ vessels/
    ├─ traffic/ beaches/ alerts/ air/ rfs/ parkride/ radar/ tides/ uv/
@@ -189,6 +206,7 @@ src/
    ├─ cesium/             token, heights, look-at, grade, corridors
    ├─ motion/             interpolate + store
    ├─ viewUrl.ts ambient.ts cameraPresets.ts followCamera.ts
+   ├─ bootReadiness.ts    initial scene + feed gate
    └─ display/publicLabels.ts
 ```
 
