@@ -1,6 +1,6 @@
 /** Initial window readiness — scene + core live feeds, with a hard timeout. */
 
-export const BOOT_TIMEOUT_MS = 12_000;
+export const BOOT_TIMEOUT_MS = 40_000;
 export const BOOT_MIN_VISIBLE_MS = 720;
 export const BOOT_EXIT_MS = 880;
 export const BOOT_EXIT_REDUCED_MS = 160;

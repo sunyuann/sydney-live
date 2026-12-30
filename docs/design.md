@@ -82,10 +82,10 @@ Motion is deliberately quiet. A thin orbital ring carries a slow copper sweep ar
 
 | Milestone | Ready when |
 | --- | --- |
-| **Harbour scene** | MapLibre style has loaded, or Cesium has created the viewer and added Google Photorealistic 3D Tiles |
+| **Harbour scene** | MapLibre tiles for the starting view have loaded, or Cesium photoreal 3D Tiles for the starting view have finished their initial load |
 | **Live Sydney feeds** | Scene capabilities, weather, transit, sunset, sky, marine, and flights have settled — including demo or fallback payloads |
 
-The overlay holds for at least 720 ms so a fast cache does not flicker, then fades with a short blur and scale. During the exit it ignores pointer events and unmounts, leaving no leftover DOM or animation. `prefers-reduced-motion: reduce` stops the orbital sweep and shortens the exit to a plain fade. A 12-second timeout opens the window even if tiles or an upstream stall.
+The overlay holds for at least 720 ms so a fast cache does not flicker, then fades with a short blur and scale. During the exit it ignores pointer events and unmounts, leaving no leftover DOM or animation. `prefers-reduced-motion: reduce` stops the orbital sweep and shortens the exit to a plain fade. A 40-second timeout opens the window even if tiles or an upstream stall.
 
 The 5.5 px attribution strip is unchanged and appears with the live scene.
 

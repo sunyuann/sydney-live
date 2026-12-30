@@ -2,7 +2,7 @@
 
 | Problem | Likely cause | Fix |
 | --- | --- | --- |
-| Loading screen stays up for several seconds | Scene tiles or a core feed is still settling | Wait. The overlay tracks harbour scene and live feeds, then opens. After 12 seconds it dismisses even if a tile host or API is slow. |
+| Loading screen stays up for several seconds | Scene tiles or a core feed is still settling | Wait. The overlay tracks harbour scene tiles and live feeds, then opens. After 40 seconds it dismisses even if a tile host or API is slow. |
 | Map stays 2D after pressing **3D** | No Cesium ion token | Set `NEXT_PUBLIC_CESIUM_ION_TOKEN` or `CESIUM_ION_TOKEN`, restart `npm run dev`, or rebuild if the token is `NEXT_PUBLIC_*`. The hint reads *Set NEXT_PUBLIC_CESIUM_ION_TOKEN to light up photoreal 3D.* |
 | 3D starts, then drops to 2D | Cesium failed to create the viewer or tileset | Check the browser console and WebGL. Confirm the ion token is valid and allowed for your origin. The 2D city stays live. |
 | Photoreal tiles stay lavender or empty | Tiles still streaming, blocked WebGL, or token / ion quota | Wait a few seconds. Enable hardware acceleration. Check `chrome://gpu`. On a headless capture box, SwiftShader flags in `scripts/capture-media.mjs` are expected. |

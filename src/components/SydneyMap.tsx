@@ -118,6 +118,12 @@ export function SydneyMap({
     );
 
     mapRef.current = map;
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("capture") === "1"
+    ) {
+      (window as Window & { __sydneyMap?: MapLibreMapType }).__sydneyMap = map;
+    }
 
     const stopClock = startCityMoodClock(30_000);
     let unsubscribe: (() => void) | undefined;
@@ -162,18 +168,26 @@ export function SydneyMap({
     });
     stopDrift();
 
+    let readySent = false;
     const signalReady = () => {
+      if (readySent) return;
+      readySent = true;
       onReady?.(map);
     };
-    map.on("style.load", signalReady);
+    const tilesReady = () => map.loaded() && map.areTilesLoaded();
+    const maybeReady = () => {
+      if (tilesReady()) signalReady();
+    };
     map.on("load", () => {
       unsubscribe = subscribeCityMood((mood) => {
         if (!mapRef.current) return;
         applyMoodToMap(mapRef.current, mood);
       });
-      signalReady();
+      maybeReady();
+      map.once("idle", signalReady);
     });
-    if (map.isStyleLoaded()) signalReady();
+    map.on("idle", maybeReady);
+    if (map.isStyleLoaded()) maybeReady();
 
     return () => {
       stopClock();

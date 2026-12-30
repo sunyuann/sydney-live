@@ -1075,6 +1075,7 @@ export function HomeClient() {
                 lng: a.lng,
                 lat: a.lat,
                 headingDeg: a.headingDeg,
+                heightM: a.altitudeM,
               });
             }
           }}
@@ -1161,6 +1162,7 @@ export function HomeClient() {
                     lng: a.lng,
                     lat: a.lat,
                     headingDeg: a.headingDeg,
+                    heightM: a.altitudeM,
                   });
                 }
               }
@@ -1611,6 +1613,7 @@ export function HomeClient() {
                   lng: selectedFlight.lng,
                   lat: selectedFlight.lat,
                   headingDeg: selectedFlight.headingDeg,
+                  heightM: selectedFlight.altitudeM,
                 });
               } else if (selectedVehicle) {
                 requestZoom({
