@@ -17,7 +17,7 @@ To regenerate media you also need Chrome or Chromium, `playwright-core`, Python 
 | `npm start` | Serve the production build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Node test runner via `tsx --test` — **137** tests in **47** suites |
+| `npm test` | Node test runner via `tsx --test` — **143** tests in **49** suites |
 | `npm run copy-cesium` | Copy Cesium Workers / Assets / Widgets into `public/cesium` |
 | `node scripts/capture-media.mjs` | Capture README stills from a running app |
 | `python3 scripts/build-corridor-shapes.py` | Rebuild OSM-derived corridor shapes (optional) |
@@ -85,6 +85,7 @@ sydney-live/
 ├─ scripts/
 │  ├─ copy-cesium.mjs
 │  ├─ capture-media.mjs
+│  ├─ capture-clips.mjs
 │  └─ build-corridor-shapes.py
 ├─ docs/               this documentation suite
 ├─ docs/media/         screenshots, GIFs, MP4s
@@ -128,7 +129,13 @@ Encode the day strip and timelapse clip when `ffmpeg` is installed:
 node scripts/capture-media.mjs --assemble
 ```
 
-Tour, views, and the combined demo (`tour.gif` / `tour.mp4`, `views.gif` / `views.mp4`, `demo.mp4`) are longer camera and view sequences. Capture those with the same Chrome + ffmpeg toolchain, then drop the files into `docs/media/` under the names the README expects.
+Tour, views, timelapse, and the combined demo (`tour.gif` / `tour.mp4`, `views.gif` / `views.mp4`, `timelapse.gif` / `timelapse.mp4`, `demo.mp4`) are recorded frame-by-frame at a steady 30 fps with eased camera motion:
+
+```bash
+BASE_URL=http://localhost:3000 OUT_DIR=docs/media node scripts/capture-clips.mjs
+```
+
+The page must be opened with photoreal 3D available. `?capture=1` lets the script set Cesium camera poses between frames so the encode is not a real-time screen grab.
 
 `--help` prints flags. `--out` / `--work` / `--base` override the env vars.
 

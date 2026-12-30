@@ -73,7 +73,8 @@ import {
 import { SYDNEY_BBOX } from "@/lib/sydney";
 import { SYDNEY_HUBS, type TransitHub } from "@/lib/hubs";
 import type { SharkDetection } from "@/lib/sharks/getSharks";
-import { zoomPose3d, type ZoomTarget } from "@/lib/cameraZoom";
+import { zoomCamera3d, type ZoomTarget } from "@/lib/cameraZoom";
+import { waitForTilesetInitialView } from "@/lib/cesium/tilesReady";
 
 interface CesiumSydneyProps {
   token: string;
@@ -132,6 +133,23 @@ interface CesiumSydneyProps {
 }
 
 type CesiumNS = typeof import("cesium");
+
+function flyCesiumZoom(
+  viewer: import("cesium").Viewer,
+  Cesium: CesiumNS,
+  target: ZoomTarget,
+) {
+  const pose = zoomCamera3d(target);
+  viewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromDegrees(pose.lng, pose.lat, pose.height),
+    orientation: {
+      heading: Cesium.Math.toRadians(pose.headingDeg),
+      pitch: Cesium.Math.toRadians(pose.pitchDeg),
+      roll: 0,
+    },
+    duration: pose.duration,
+  });
+}
 
 function verdictColor(verdict: SpotReachability["verdict"] | undefined): string {
   switch (verdict) {
@@ -526,8 +544,6 @@ export function CesiumSydney({
         if (cancelled || viewer.isDestroyed()) return;
         viewer.scene.primitives.add(tileset);
         tileset.maximumScreenSpaceError = mobile ? 24 : 16;
-        setViewerReady(true);
-        onReadyRef.current?.();
 
         const gradeShader = new Cesium.CustomShader({
           lightingModel: Cesium.LightingModel.UNLIT,
@@ -555,6 +571,73 @@ export function CesiumSydney({
             roll: 0,
           },
         });
+        setViewerReady(true);
+        if (
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("capture") === "1"
+        ) {
+          (
+            window as Window & {
+              __sydneyCapture?: {
+                setPose: (pose: {
+                  lng: number;
+                  lat: number;
+                  height: number;
+                  headingDeg: number;
+                  pitchDeg: number;
+                }) => void;
+                getPose: () => {
+                  lng: number;
+                  lat: number;
+                  height: number;
+                  headingDeg: number;
+                  pitchDeg: number;
+                } | null;
+              };
+            }
+          ).__sydneyCapture = {
+            setPose: (pose) => {
+              if (viewer.isDestroyed()) return;
+              viewer.camera.setView({
+                destination: Cesium.Cartesian3.fromDegrees(
+                  pose.lng,
+                  pose.lat,
+                  pose.height,
+                ),
+                orientation: {
+                  heading: Cesium.Math.toRadians(pose.headingDeg),
+                  pitch: Cesium.Math.toRadians(pose.pitchDeg),
+                  roll: 0,
+                },
+              });
+              viewer.scene.requestRender();
+            },
+            getPose: () => {
+              if (viewer.isDestroyed()) return null;
+              const carto = Cesium.Cartographic.fromCartesian(
+                viewer.camera.positionWC,
+              );
+              return {
+                lng: Cesium.Math.toDegrees(carto.longitude),
+                lat: Cesium.Math.toDegrees(carto.latitude),
+                height: carto.height,
+                headingDeg: Cesium.Math.toDegrees(viewer.camera.heading),
+                pitchDeg: Cesium.Math.toDegrees(viewer.camera.pitch),
+              };
+            },
+          };
+        }
+        const tilesReady = await waitForTilesetInitialView(tileset, 36_000);
+        if (cancelled || viewer.isDestroyed()) return;
+        if (tilesReady) {
+          onReadyRef.current?.();
+        } else {
+          const onLateTiles = () => {
+            tileset.initialTilesLoaded.removeEventListener(onLateTiles);
+            if (!cancelled && !viewer.isDestroyed()) onReadyRef.current?.();
+          };
+          tileset.initialTilesLoaded.addEventListener(onLateTiles);
+        }
         viewer.scene.fog.enabled = true;
         viewer.scene.fog.density = 0.00028;
         if (viewer.scene.skyAtmosphere) {
@@ -734,20 +817,7 @@ export function CesiumSydney({
             const picked = viewer.scene.pick(click.position);
             const id = picked?.id?.id as string | undefined;
             const zoom = (target: ZoomTarget) => {
-              const pose = zoomPose3d(target);
-              viewer.camera.flyTo({
-                destination: Cesium.Cartesian3.fromDegrees(
-                  target.lng,
-                  target.lat,
-                  pose.heightM,
-                ),
-                orientation: {
-                  heading: Cesium.Math.toRadians(pose.headingDeg),
-                  pitch: Cesium.Math.toRadians(pose.pitchDeg),
-                  roll: 0,
-                },
-                duration: pose.duration,
-              });
+              flyCesiumZoom(viewer, Cesium, target);
             };
             if (id?.startsWith("spot:") || id?.startsWith("spotlabel:") || id?.startsWith("spothalo:")) {
               const spot = spotsRef.current.find((item) => item.id === id.slice(id.indexOf(":") + 1));
@@ -795,6 +865,7 @@ export function CesiumSydney({
                   lng: a.lng,
                   lat: a.lat,
                   headingDeg: a.headingDeg,
+                  heightM: a.altitudeM,
                 });
               }
               return;
@@ -1404,20 +1475,7 @@ export function CesiumSydney({
     const Cesium = cesiumRef.current;
     if (!viewer || viewer.isDestroyed() || !Cesium || !zoomRequest) return;
     if (followTargetRef.current) return;
-    const pose = zoomPose3d(zoomRequest.target);
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(
-        zoomRequest.target.lng,
-        zoomRequest.target.lat,
-        pose.heightM,
-      ),
-      orientation: {
-        heading: Cesium.Math.toRadians(pose.headingDeg),
-        pitch: Cesium.Math.toRadians(pose.pitchDeg),
-        roll: 0,
-      },
-      duration: pose.duration,
-    });
+    flyCesiumZoom(viewer, Cesium, zoomRequest.target);
   }, [zoomRequest]);
 
   useEffect(() => {

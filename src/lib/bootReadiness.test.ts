@@ -66,7 +66,7 @@ describe("boot readiness state machine", () => {
   });
 
   it("falls back after the timeout so a slow tile or API cannot hang the screen", () => {
-    assert.equal(BOOT_TIMEOUT_MS, 12_000);
+    assert.equal(BOOT_TIMEOUT_MS, 40_000);
     assert.equal(
       bootCanDismiss({ ...waiting, timedOut: true, elapsedMs: BOOT_TIMEOUT_MS }),
       true,

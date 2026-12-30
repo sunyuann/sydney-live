@@ -73,10 +73,10 @@ flowchart TB
 
 | Signal | Source |
 | --- | --- |
-| Scene ready | `SydneyMap` reports MapLibre `style.load` / `load`; `CesiumSydney` reports viewer + tileset ready. A Cesium failure resets the scene and waits for the 2D map. |
+| Scene ready | `SydneyMap` reports MapLibre tiles loaded / idle; `CesiumSydney` reports the photoreal tileset's initial view loaded. A Cesium failure resets the scene and waits for the 2D map. |
 | Core feeds ready | `/api/scene`, `/api/weather`, `/api/transit`, `/api/sunset`, `/api/sky`, `/api/marine`, and `/api/flights` have settled. A failed fetch still counts as settled so a dark upstream cannot trap the overlay. |
 | Minimum hold | **720 ms**, so a warm cache does not flicker |
-| Timeout | **12 000 ms** — the screen never hangs on a slow tile host or API |
+| Timeout | **40 000 ms** — the screen never hangs on a slow tile host or API |
 
 Dismiss runs `visible → exiting → gone`. The exit is 880 ms (160 ms with reduced motion), sets `pointer-events: none`, then unmounts.
 

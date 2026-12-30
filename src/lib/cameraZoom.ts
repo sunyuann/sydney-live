@@ -1,3 +1,12 @@
+import { cesiumLookAtPose, type CesiumLookAtPose } from "@/lib/cesium/lookAt";
+import {
+  hubEllipsoidM,
+  spotEllipsoidM,
+  sydneyEllipsoidHeight,
+  vehicleEllipsoidM,
+} from "@/lib/cesium/heights";
+import { offsetByHeading } from "@/lib/motion/interpolate";
+
 export type ZoomKind =
   | "spot"
   | "vehicle"
@@ -17,6 +26,8 @@ export interface ZoomTarget {
   headingDeg?: number | null;
   aspect?: string | null;
   zoom2d?: number | null;
+  /** Ellipsoid height of the look-at point, metres. */
+  heightM?: number | null;
 }
 
 export interface ZoomPose2d {
@@ -30,6 +41,10 @@ export interface ZoomPose3d {
   heightM: number;
   pitchDeg: number;
   headingDeg: number;
+  duration: number;
+}
+
+export interface ZoomCamera3d extends CesiumLookAtPose {
   duration: number;
 }
 
@@ -107,4 +122,52 @@ export function zoomPose3d(target: ZoomTarget): ZoomPose3d {
     default:
       return { heightM: 860, pitchDeg: -28, headingDeg: 200, duration: 1.5 };
   }
+}
+
+/** Default look-at height when the caller did not supply one. */
+export function zoomTargetHeightM(target: ZoomTarget): number {
+  if (target.heightM != null && Number.isFinite(target.heightM)) {
+    return target.heightM;
+  }
+  switch (target.kind) {
+    case "flight":
+      return sydneyEllipsoidHeight(420);
+    case "hub":
+      return hubEllipsoidM();
+    case "spot":
+      return spotEllipsoidM();
+    case "vehicle":
+      return vehicleEllipsoidM("train");
+    case "ship":
+      return sydneyEllipsoidHeight(8);
+    default:
+      return sydneyEllipsoidHeight(18);
+  }
+}
+
+/**
+ * Stand the Cesium camera back from the target so the location sits in the
+ * centre of the view at the pose's height, pitch, and heading.
+ *
+ * `zoomPose3d().heightM` is the camera altitude. Flying the camera *to* the
+ * target coordinates at that altitude looks past the point along the pitch.
+ */
+export function zoomCamera3d(target: ZoomTarget): ZoomCamera3d {
+  const pose = zoomPose3d(target);
+  const targetHeight = zoomTargetHeightM(target);
+  const cameraHeight = Math.max(pose.heightM, targetHeight + 180);
+  const pitchRad = (Math.abs(pose.pitchDeg) * Math.PI) / 180;
+  const heightAbove = Math.max(80, cameraHeight - targetHeight);
+  const horizM = heightAbove / Math.tan(Math.max(0.12, pitchRad));
+  const stand = offsetByHeading(
+    target.lng,
+    target.lat,
+    (pose.headingDeg + 180) % 360,
+    horizM,
+  );
+  const look = cesiumLookAtPose(
+    { lng: stand.lng, lat: stand.lat, height: cameraHeight },
+    { lng: target.lng, lat: target.lat, height: targetHeight },
+  );
+  return { ...look, duration: pose.duration };
 }

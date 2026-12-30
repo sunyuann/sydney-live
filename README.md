@@ -29,7 +29,7 @@ Sydney Live is a production-grade viewing instrument: Google Photorealistic 3D T
 
 Most city dashboards shout. Sydney Live is a **calm atmospheric window** onto everything happening in Sydney right now: photoreal 3D when a Cesium ion token is set, a MapLibre city shell with zero keys, live trains and ferries, aircraft over YSSY, harbour ships, the real sun, and tonight's sunset score.
 
-The first paint is a harbour-dusk loading screen, not a blank canvas. The window stays covered until the map or 3D scene signals ready **and** the core live feeds have settled — then it dissolves into the city. A 12-second fallback opens the harbour even if a tile host or API is slow.
+The first paint is a harbour-dusk loading screen, not a blank canvas. The window stays covered until the map tiles or photoreal 3D tiles for the starting view are actually loaded **and** the core live feeds have settled — then it dissolves into the city. A 40-second fallback opens the harbour even if a tile host or API is slow.
 
 Leave it fullscreen on a spare display. Glance at it. The harbour light follows the real clock and the sky forecast. A train inspector names the route and the next stop. Catch the Sunset tells you whether you can still make Mrs Macquaries Chair.
 
